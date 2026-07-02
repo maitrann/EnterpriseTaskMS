@@ -27,13 +27,14 @@
           type="text"
           [value]="search()"
           placeholder="Tìm theo tên công việc hoặc mô tả..."
-          (input)="search.set($any($event.target).value)" />
+          (input)="onSearchChange($any($event.target).value)" />
       </label>
 
       <div class="select-field">
         <app-custom-select
           [options]="priorityFilterOptions"
           [value]="filterPriority()"
+          [searchable]="false"
           helperLabel="Mức ưu tiên"
           placeholder="Tất cả"
           searchPlaceholder="Tìm mức ưu tiên..."
@@ -42,7 +43,25 @@
     </div>
 
     <div class="toolbar-meta">
-      <span class="result-pill ui-pill ui-pill-info">{{ filteredTasks().length }} công việc</span>
+      <span class="result-pill ui-pill ui-pill-info">{{ taskPage()?.totalItems ?? filteredTasks().length }} công việc</span>
+      <span class="result-pill ui-pill ui-pill-muted" *ngIf="isTaskListLoading()">Dang tai</span>
+      <div class="pager-controls" aria-label="Phan trang cong viec">
+        <button
+          class="ui-button-ghost"
+          type="button"
+          [disabled]="currentPage() <= 1 || isTaskListLoading()"
+          (click)="goToPage(currentPage() - 1)">
+          Truoc
+        </button>
+        <span class="pager-label">{{ pageLabel() }}</span>
+        <button
+          class="ui-button-ghost"
+          type="button"
+          [disabled]="currentPage() >= totalPages() || isTaskListLoading()"
+          (click)="goToPage(currentPage() + 1)">
+          Sau
+        </button>
+      </div>
       <button class="ui-button-primary" type="button" (click)="openCreateModal()">Tạo công việc</button>
       <button class="ghost-btn ui-button-ghost" type="button" (click)="clearFilters()">Xóa bộ lọc</button>
     </div>

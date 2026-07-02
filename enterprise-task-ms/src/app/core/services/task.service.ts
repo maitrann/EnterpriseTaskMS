@@ -7,7 +7,7 @@ import {
   getTaskStatusLabel
 } from '../constants/task-status.constants';
 import { EntityId } from '../models/common-id.model';
-import { DuplicateTaskRequest, UpdateTaskRequest } from '../models/task-api-contract.model';
+import { ApiPagedResult, DuplicateTaskRequest, TaskListQuery, UpdateTaskRequest } from '../models/task-api-contract.model';
 import { CreateTaskInput, TaskFormOptions } from '../models/task-form.model';
 import { TaskActivity } from '../models/task-activity.model';
 import { SubTask, SubTaskInput } from '../models/subtask.model';
@@ -22,17 +22,28 @@ export type TaskActionResult = {
   task?: Task;
 };
 
+const DEFAULT_TASK_LIST_QUERY: Required<Pick<TaskListQuery, 'page' | 'pageSize' | 'sortBy' | 'sortDirection'>> = {
+  page: 1,
+  pageSize: 20,
+  sortBy: 'CreatedAt',
+  sortDirection: 'Desc'
+};
+
 @Injectable({ providedIn: 'root' })
 export class TaskService {
   private readonly authService = inject(AuthService);
   private readonly taskApi = inject(TaskApiClient);
   private readonly taskState = inject(TaskStateStore);
   private pendingTaskRollback?: { tasks: Task[]; activities: TaskActivity[] };
+  private taskListRequestId = 0;
 
   readonly tasks = this.taskState.tasks;
   readonly activities = this.taskState.activities;
   readonly formOptions = this.taskState.formOptions;
   readonly mutationError = signal<string | null>(null);
+  readonly taskListQuery = signal<TaskListQuery>({ ...DEFAULT_TASK_LIST_QUERY });
+  readonly taskPage = signal<ApiPagedResult<Task> | null>(null);
+  readonly isTaskListLoading = signal(false);
 
   readonly activeTasks = computed(() =>
     this.tasks().filter((task) => !TASK_TERMINAL_STATUS_IDS.includes(task.statusId ?? -1))
@@ -43,15 +54,67 @@ export class TaskService {
   }
 
   async loadFromApi() {
-    try {
-      const { tasks, activities, formOptions } = await this.taskApi.loadSnapshot();
+    await this.loadTaskList(this.taskListQuery(), { includeSnapshotData: true });
+  }
 
-      this.tasks.set(tasks.map((task) => this.normalizeTask(task)));
-      this.activities.set(activities.map((activity) => ({ ...activity, createdAt: new Date(activity.createdAt) })));
-      this.formOptions.set(formOptions);
+  async loadTaskList(query: TaskListQuery = this.taskListQuery(), options: { includeSnapshotData?: boolean } = {}) {
+    const normalizedQuery = this.normalizeTaskListQuery(query);
+    const requestId = ++this.taskListRequestId;
+    this.taskListQuery.set(normalizedQuery);
+    this.isTaskListLoading.set(true);
+
+    try {
+      if (options.includeSnapshotData) {
+        const { taskPage, activities, formOptions } = await this.taskApi.loadSnapshot(normalizedQuery);
+        if (requestId !== this.taskListRequestId) {
+          return;
+        }
+
+        if (taskPage.items.length || taskPage.totalItems > 0 || !this.tasks().length) {
+          this.applyTaskPage(taskPage);
+        }
+
+        if (activities.length) {
+          this.activities.set(activities.map((activity) => ({ ...activity, createdAt: new Date(activity.createdAt) })));
+        }
+
+        if (this.hasFormOptions(formOptions)) {
+          this.formOptions.set(formOptions);
+        }
+      } else {
+        const taskPage = await this.taskApi.loadTasks(normalizedQuery);
+        if (requestId !== this.taskListRequestId) {
+          return;
+        }
+
+        this.applyTaskPage(taskPage);
+      }
     } catch {
       // Keep the seeded mock state visible when the API is not running yet.
+    } finally {
+      if (requestId === this.taskListRequestId) {
+        this.isTaskListLoading.set(false);
+      }
     }
+  }
+
+  updateTaskListQuery(patch: TaskListQuery) {
+    return this.loadTaskList({
+      ...this.taskListQuery(),
+      ...patch
+    });
+  }
+
+  private hasFormOptions(formOptions: TaskFormOptions) {
+    return [
+      formOptions.taskTypes,
+      formOptions.departments,
+      formOptions.users,
+      formOptions.priorities,
+      formOptions.urgencyLevels,
+      formOptions.securityLevels,
+      formOptions.sources
+    ].some((items) => items.length > 0);
   }
 
   getAll() {
@@ -1322,6 +1385,26 @@ export class TaskService {
 
   private getListSignature(value?: string[]) {
     return [...(value ?? [])].sort().join('|');
+  }
+
+  private normalizeTaskListQuery(query: TaskListQuery): TaskListQuery {
+    const page = Math.max(1, Number(query.page ?? DEFAULT_TASK_LIST_QUERY.page));
+    const pageSize = Math.min(100, Math.max(1, Number(query.pageSize ?? DEFAULT_TASK_LIST_QUERY.pageSize)));
+
+    return {
+      ...query,
+      page,
+      pageSize,
+      sortBy: query.sortBy ?? DEFAULT_TASK_LIST_QUERY.sortBy,
+      sortDirection: query.sortDirection ?? DEFAULT_TASK_LIST_QUERY.sortDirection,
+      search: query.search?.trim() || undefined
+    };
+  }
+
+  private applyTaskPage(taskPage: ApiPagedResult<Task>) {
+    const items = taskPage.items.map((task) => this.normalizeTask(task));
+    this.taskPage.set({ ...taskPage, items });
+    this.tasks.set(items);
   }
 
   private normalizeTask(task: Task): Task {

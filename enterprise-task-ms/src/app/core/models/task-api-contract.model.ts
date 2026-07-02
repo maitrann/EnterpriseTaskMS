@@ -3,6 +3,31 @@ import { Task } from './task.model';
 
 export type ApiDate = string | null;
 
+export interface ApiPagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export type TaskSortBy = 'CreatedAt' | 'UpdatedAt' | 'DueDate' | 'Priority' | 'Progress' | 'Title';
+export type TaskSortDirection = 'Asc' | 'Desc';
+
+export interface TaskListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  statusId?: BigIntId;
+  priorityId?: BigIntId;
+  departmentId?: BigIntId;
+  assigneeId?: EntityId;
+  dueFrom?: ApiDate;
+  dueTo?: ApiDate;
+  sortBy?: TaskSortBy;
+  sortDirection?: TaskSortDirection;
+}
+
 export interface TaskCreateResponse {
   id: EntityId;
 }

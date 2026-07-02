@@ -151,6 +151,7 @@
 
 .actions-cell {
   justify-content: flex-start;
+  min-width: 160px;
   white-space: nowrap;
 }
 
@@ -163,9 +164,14 @@
 
 :host ::ng-deep .form-select {
   width: 100%;
+  min-width: 0;
   border-color: var(--etms-border);
   background: var(--etms-surface);
   color: var(--etms-text-primary);
+}
+
+:host ::ng-deep .actions-cell .p-button {
+  min-width: 72px;
 }
 
 :host ::ng-deep .form-select .p-select-label {

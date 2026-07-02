@@ -4,7 +4,7 @@ namespace EnterpriseTask.Application.Tasks;
 
 public interface ITaskQueries
 {
-    Task<IReadOnlyList<TaskDto>> GetTasksAsync(Guid actorUserId, CancellationToken cancellationToken);
+    Task<PagedResult<TaskDto>> GetTasksAsync(Guid actorUserId, TaskListQuery query, CancellationToken cancellationToken);
 
     Task<TaskDto?> GetTaskAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken);
 

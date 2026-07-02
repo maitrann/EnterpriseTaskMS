@@ -135,7 +135,8 @@
 }
 
 .management-cell {
-  width: 310px;
+  min-width: 320px;
+  width: 320px;
 }
 
 .cell-summary {
@@ -188,18 +189,16 @@
 }
 
 .inline-action {
-  display: flex;
+  display: grid;
   align-items: center;
+  grid-template-columns: minmax(180px, 1fr) auto;
   gap: 8px;
-}
-
-.inline-action select {
-  min-width: 0;
-  flex: 1;
+  min-height: 38px;
 }
 
 .actions-cell {
-  width: 110px;
+  min-width: 96px;
+  width: 96px;
   white-space: nowrap;
 }
 
@@ -264,6 +263,7 @@
 
 :host ::ng-deep .cell-select {
   width: 100%;
+  min-width: 0;
 }
 
 :host ::ng-deep .toolbar-select {
@@ -289,6 +289,14 @@
 :host ::ng-deep .cell-select .p-select-label {
   font-size: 0.82rem;
   padding: 7px 10px;
+}
+
+:host ::ng-deep .inline-action .p-button {
+  min-width: 52px;
+}
+
+:host ::ng-deep .actions-cell .p-button {
+  min-width: 62px;
 }
 
 :host ::ng-deep .cell-select.p-disabled,

@@ -6,23 +6,52 @@ namespace EnterpriseTask.Infrastructure.Tasks;
 
 public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : PostgresQueryBase(dbContext), ITaskQueries
 {
-    public Task<IReadOnlyList<TaskDto>> GetTasksAsync(Guid actorUserId, CancellationToken cancellationToken)
+    public async Task<PagedResult<TaskDto>> GetTasksAsync(Guid actorUserId, TaskListQuery query, CancellationToken cancellationToken)
     {
-        return GetTaskRowsAsync(actorUserId, taskId: null, cancellationToken);
+        var page = Math.Max(query.Page, 1);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+        var offset = (page - 1) * pageSize;
+        var countParameters = CreateTaskFilterParameters(actorUserId, taskId: null, query, pageSize: null, offset: null);
+        var pageParameters = CreateTaskFilterParameters(actorUserId, taskId: null, query, pageSize, offset);
+        var countSql = $"""
+            SELECT COUNT(*)::int AS total
+            FROM tasks t
+            WHERE {TaskVisibilitySql}
+              AND {TaskFilterSql};
+            """;
+        var total = (await QueryAsync(
+            countSql,
+            reader => reader.GetInt32Value("total"),
+            countParameters,
+            cancellationToken)).Single();
+
+        var items = await GetTaskRowsAsync(
+            pageParameters,
+            GetTaskOrderBySql(query.SortBy, query.SortDirection) + " LIMIT @pageSize::int OFFSET @offset::int",
+            includeFilters: true,
+            cancellationToken);
+
+        return new PagedResult<TaskDto>(items, page, pageSize, total);
     }
 
     public async Task<TaskDto?> GetTaskAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken)
     {
-        var tasks = await GetTaskRowsAsync(actorUserId, taskId, cancellationToken);
+        var tasks = await GetTaskRowsAsync(
+            CreateTaskFilterParameters(actorUserId, taskId, query: null, pageSize: null, offset: null),
+            "ORDER BY t.created_at DESC, t.id DESC",
+            includeFilters: false,
+            cancellationToken);
         return tasks.SingleOrDefault();
     }
 
     private async Task<IReadOnlyList<TaskDto>> GetTaskRowsAsync(
-        Guid actorUserId,
-        Guid? taskId,
+        IReadOnlyList<(string Name, object? Value)> parameters,
+        string orderAndPageSql,
+        bool includeFilters,
         CancellationToken cancellationToken)
     {
-        const string tasksSql = """
+        var filterSql = includeFilters ? $" AND {TaskFilterSql}" : string.Empty;
+        var tasksSql = $"""
             SELECT
               t.id, t.code, t.project_id, t.parent_task_id, t.title, t.description, t.task_type,
               t.department_id, t.status_id, t.priority_id, t.urgency_level, t.security_level,
@@ -36,66 +65,9 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
               COALESCE((SELECT array_agg(tags.name ORDER BY tags.name) FROM task_tags JOIN tags ON tags.id = task_tags.tag_id WHERE task_tags.task_id = t.id), ARRAY[]::text[]) AS tags,
               COALESCE((SELECT array_agg(content ORDER BY created_at DESC) FROM task_comments WHERE task_id = t.id), ARRAY[]::text[]) AS processing_notes
             FROM tasks t
-            WHERE
-              (@taskId IS NULL OR t.id = @taskId)
-              AND t.archived_at IS NULL
-              AND (
-                EXISTS (
-                  SELECT 1
-                  FROM user_roles ur
-                  JOIN roles r ON r.id = ur.role_id
-                  WHERE ur.user_id = @actorUserId
-                    AND r.code IN ('admin', 'director')
-                )
-                OR (
-                  (
-                    t.created_by = @actorUserId
-                    OR t.reporter_id = @actorUserId
-                    OR EXISTS (
-                      SELECT 1
-                      FROM task_assignments ta
-                      WHERE ta.task_id = t.id
-                        AND ta.user_id = @actorUserId
-                    )
-                    OR (
-                      t.department_id IS NOT NULL
-                      AND EXISTS (
-                        SELECT 1
-                        FROM user_roles ur
-                        JOIN roles r ON r.id = ur.role_id
-                        WHERE ur.user_id = @actorUserId
-                          AND r.code = 'manager'
-                      )
-                      AND (
-                        EXISTS (
-                          SELECT 1
-                          FROM profiles me
-                          WHERE me.id = @actorUserId
-                            AND me.department_id = t.department_id
-                        )
-                        OR EXISTS (
-                          SELECT 1
-                          FROM user_department_scopes uds
-                          WHERE uds.user_id = @actorUserId
-                            AND uds.department_id = t.department_id
-                        )
-                      )
-                    )
-                  )
-                  AND (
-                    t.is_confidential = FALSE
-                    OR t.created_by = @actorUserId
-                    OR t.reporter_id = @actorUserId
-                    OR EXISTS (
-                      SELECT 1
-                      FROM task_assignments ta
-                      WHERE ta.task_id = t.id
-                        AND ta.user_id = @actorUserId
-                    )
-                  )
-                )
-              )
-            ORDER BY t.created_at DESC, t.id DESC;
+            WHERE {TaskVisibilitySql}
+            {filterSql}
+            {orderAndPageSql};
             """;
 
         var tasks = (await QueryAsync(tasksSql, reader => new TaskDto(
@@ -130,7 +102,7 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
             reader.GetNullableDecimal("actual_hours"),
             reader.GetDateTimeOffsetValue("created_at"),
             reader.GetNullableDateTimeOffset("updated_at")),
-            [("@actorUserId", actorUserId), ("@taskId", taskId)],
+            parameters,
             cancellationToken)).ToList();
 
         var visibleTaskIds = tasks.Select(task => task.Id).ToArray();
@@ -149,6 +121,165 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
             })
             .ToList();
     }
+
+    private static IReadOnlyList<(string Name, object? Value)> CreateTaskFilterParameters(
+        Guid actorUserId,
+        Guid? taskId,
+        TaskListQuery? query,
+        int? pageSize,
+        int? offset)
+    {
+        var search = string.IsNullOrWhiteSpace(query?.Search) ? null : query.Search.Trim();
+
+        var parameters = new List<(string Name, object? Value)>
+        {
+            ("@actorUserId", actorUserId),
+            ("@taskId", taskId)
+        };
+
+        if (query is not null)
+        {
+            parameters.AddRange(
+            [
+                ("@searchPattern", search is null ? null : $"%{EscapeLikePattern(search)}%"),
+                ("@statusId", query.StatusId),
+                ("@priorityId", query.PriorityId),
+                ("@departmentId", query.DepartmentId),
+                ("@assigneeId", query.AssigneeId),
+                ("@dueFrom", query.DueFrom),
+                ("@dueTo", query.DueTo)
+            ]);
+        }
+
+        if (pageSize is not null && offset is not null)
+        {
+            parameters.Add(("@pageSize", pageSize));
+            parameters.Add(("@offset", offset));
+        }
+
+        return parameters;
+    }
+
+    private static string GetTaskOrderBySql(TaskSortBy sortBy, TaskSortDirection direction)
+    {
+        var descending = direction == TaskSortDirection.Desc;
+        return sortBy switch
+        {
+            TaskSortBy.UpdatedAt => descending
+                ? "ORDER BY COALESCE(t.updated_at, t.created_at) DESC, t.id DESC"
+                : "ORDER BY COALESCE(t.updated_at, t.created_at) ASC, t.id ASC",
+            TaskSortBy.DueDate => descending
+                ? "ORDER BY t.due_date DESC NULLS LAST, t.id DESC"
+                : "ORDER BY t.due_date ASC NULLS LAST, t.id ASC",
+            TaskSortBy.Priority => descending
+                ? "ORDER BY t.priority_id DESC NULLS LAST, t.id DESC"
+                : "ORDER BY t.priority_id ASC NULLS LAST, t.id ASC",
+            TaskSortBy.Progress => descending
+                ? "ORDER BY t.progress DESC, t.id DESC"
+                : "ORDER BY t.progress ASC, t.id ASC",
+            TaskSortBy.Title => descending
+                ? "ORDER BY lower(t.title) DESC, t.id DESC"
+                : "ORDER BY lower(t.title) ASC, t.id ASC",
+            TaskSortBy.CreatedAt when !descending => "ORDER BY t.created_at ASC, t.id ASC",
+            _ => "ORDER BY t.created_at DESC, t.id DESC"
+        };
+    }
+
+    private static string EscapeLikePattern(string value)
+    {
+        return value
+            .Replace(@"\", @"\\", StringComparison.Ordinal)
+            .Replace("%", @"\%", StringComparison.Ordinal)
+            .Replace("_", @"\_", StringComparison.Ordinal);
+    }
+
+    private const string TaskFilterSql = """
+        (@searchPattern::text IS NULL OR (
+          t.code ILIKE @searchPattern::text ESCAPE '\'
+          OR t.title ILIKE @searchPattern::text ESCAPE '\'
+          OR t.description ILIKE @searchPattern::text ESCAPE '\'
+          OR EXISTS (
+            SELECT 1
+            FROM task_tags tt
+            JOIN tags tag ON tag.id = tt.tag_id
+            WHERE tt.task_id = t.id
+              AND tag.name ILIKE @searchPattern::text ESCAPE '\'
+          )
+        ))
+        AND (@statusId::bigint IS NULL OR t.status_id = @statusId::bigint)
+        AND (@priorityId::bigint IS NULL OR t.priority_id = @priorityId::bigint)
+        AND (@departmentId::bigint IS NULL OR t.department_id = @departmentId::bigint)
+        AND (@assigneeId::uuid IS NULL OR EXISTS (
+          SELECT 1
+          FROM task_assignments assignee_filter
+          WHERE assignee_filter.task_id = t.id
+            AND assignee_filter.assignment_type = 'assignee'
+            AND assignee_filter.user_id = @assigneeId::uuid
+        ))
+        AND (@dueFrom::date IS NULL OR (t.due_date IS NOT NULL AND t.due_date >= @dueFrom::date))
+        AND (@dueTo::date IS NULL OR (t.due_date IS NOT NULL AND t.due_date <= @dueTo::date))
+        """;
+
+    private const string TaskVisibilitySql = """
+        (@taskId::uuid IS NULL OR t.id = @taskId::uuid)
+        AND t.archived_at IS NULL
+        AND (
+          EXISTS (
+            SELECT 1
+            FROM user_roles ur
+            JOIN roles r ON r.id = ur.role_id
+            WHERE ur.user_id = @actorUserId::uuid
+              AND r.code IN ('admin', 'director')
+          )
+          OR (
+            (
+              t.created_by = @actorUserId::uuid
+              OR t.reporter_id = @actorUserId::uuid
+              OR EXISTS (
+                SELECT 1
+                FROM task_assignments ta
+                WHERE ta.task_id = t.id
+                  AND ta.user_id = @actorUserId::uuid
+              )
+              OR (
+                t.department_id IS NOT NULL
+                AND EXISTS (
+                  SELECT 1
+                  FROM user_roles ur
+                  JOIN roles r ON r.id = ur.role_id
+                  WHERE ur.user_id = @actorUserId::uuid
+                    AND r.code = 'manager'
+                )
+                AND (
+                  EXISTS (
+                    SELECT 1
+                    FROM profiles me
+                    WHERE me.id = @actorUserId::uuid
+                      AND me.department_id = t.department_id
+                  )
+                  OR EXISTS (
+                    SELECT 1
+                    FROM user_department_scopes uds
+                    WHERE uds.user_id = @actorUserId::uuid
+                      AND uds.department_id = t.department_id
+                  )
+                )
+              )
+            )
+            AND (
+              t.is_confidential = FALSE
+              OR t.created_by = @actorUserId::uuid
+              OR t.reporter_id = @actorUserId::uuid
+              OR EXISTS (
+                SELECT 1
+                FROM task_assignments ta
+                WHERE ta.task_id = t.id
+                  AND ta.user_id = @actorUserId::uuid
+              )
+            )
+          )
+        )
+        """;
 
     public Task<IReadOnlyList<TaskActivityDto>> GetActivitiesAsync(Guid actorUserId, CancellationToken cancellationToken)
     {

@@ -484,6 +484,232 @@
   color: #6ee7b7;
 }
 
+.p-select,
+.p-multiselect {
+  display: inline-flex !important;
+  align-items: center !important;
+  min-height: 36px !important;
+  border: 1px solid var(--etms-border) !important;
+  border-radius: 14px !important;
+  background: var(--etms-surface) !important;
+  color: var(--etms-text-primary) !important;
+  box-shadow: none !important;
+  vertical-align: middle !important;
+}
+
+.p-select:not(.p-disabled):hover,
+.p-multiselect:not(.p-disabled):hover,
+.p-select.p-focus,
+.p-multiselect.p-focus {
+  border-color: color-mix(in srgb, var(--etms-primary) 44%, var(--etms-border)) !important;
+  box-shadow: 0 0 0 3px var(--etms-primary-soft) !important;
+}
+
+.p-select-label,
+.p-multiselect-label {
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  min-height: 34px !important;
+  padding: 7px 10px !important;
+  color: var(--etms-text-primary) !important;
+  line-height: 1.25 !important;
+}
+
+.p-select-dropdown,
+.p-multiselect-dropdown {
+  width: 34px !important;
+  min-width: 34px !important;
+  color: var(--etms-text-secondary) !important;
+}
+
+.p-select-overlay,
+.p-multiselect-overlay {
+  z-index: 1200 !important;
+  border: 1px solid var(--etms-border) !important;
+  border-radius: 14px !important;
+  background: var(--etms-surface) !important;
+  color: var(--etms-text-primary) !important;
+  box-shadow: var(--etms-shadow-soft) !important;
+  overflow: hidden !important;
+}
+
+.p-select-list,
+.p-multiselect-list,
+.p-select-list-container,
+.p-multiselect-list-container {
+  margin: 0 !important;
+  padding: 6px !important;
+  background: var(--etms-surface) !important;
+  color: var(--etms-text-primary) !important;
+}
+
+.p-select-option,
+.p-multiselect-option {
+  min-height: 34px !important;
+  border-radius: 10px !important;
+  padding: 8px 10px !important;
+  background: transparent !important;
+  color: var(--etms-text-primary) !important;
+  line-height: 1.25 !important;
+}
+
+.p-select-option:not(.p-select-option-selected):not(.p-disabled):hover,
+.p-multiselect-option:not(.p-multiselect-option-selected):not(.p-disabled):hover,
+.p-select-option.p-focus,
+.p-multiselect-option.p-focus {
+  background: var(--etms-primary-soft) !important;
+  color: var(--etms-text-primary) !important;
+}
+
+.p-select-option-selected,
+.p-multiselect-option-selected {
+  background: var(--etms-accent-soft) !important;
+  color: var(--etms-primary) !important;
+}
+
+.p-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 34px !important;
+  border: 1px solid var(--etms-border) !important;
+  border-radius: 12px !important;
+  padding: 0 12px !important;
+  background: var(--etms-surface) !important;
+  color: var(--etms-text-primary) !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+
+.p-button:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--etms-primary) 42%, var(--etms-border)) !important;
+  background: var(--etms-primary-soft) !important;
+  color: var(--etms-primary) !important;
+}
+
+.p-button-danger,
+.p-button.p-button-danger {
+  border-color: color-mix(in srgb, #ef4444 30%, var(--etms-border)) !important;
+  background: var(--etms-danger-soft) !important;
+  color: #b91c1c !important;
+}
+
+.p-button-success,
+.p-button.p-button-success {
+  border-color: color-mix(in srgb, #22c55e 30%, var(--etms-border)) !important;
+  background: var(--etms-success-soft) !important;
+  color: #047857 !important;
+}
+
+.p-tag {
+  display: inline-flex !important;
+  align-items: center !important;
+  min-height: 24px !important;
+  border-radius: 999px !important;
+  padding: 4px 9px !important;
+  font-size: 0.72rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+}
+
+.p-paginator {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--etms-text-secondary) !important;
+  padding: 14px 16px !important;
+}
+
+.p-paginator-content {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  border: 1px solid var(--etms-border) !important;
+  border-radius: 18px !important;
+  background: var(--etms-surface) !important;
+  padding: 8px 10px !important;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04) !important;
+}
+
+.p-paginator-current {
+  margin: 0 4px !important;
+  color: var(--etms-text-secondary) !important;
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+}
+
+.p-paginator-pages {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+.p-paginator-page,
+.p-paginator-first,
+.p-paginator-prev,
+.p-paginator-next,
+.p-paginator-last {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 34px !important;
+  width: 34px !important;
+  height: 34px !important;
+  border: 1px solid transparent !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: var(--etms-text-secondary) !important;
+  font-size: 0.86rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+}
+
+.p-paginator-page:not(.p-disabled):not(.p-paginator-page-selected):hover,
+.p-paginator-first:not(.p-disabled):hover,
+.p-paginator-prev:not(.p-disabled):hover,
+.p-paginator-next:not(.p-disabled):hover,
+.p-paginator-last:not(.p-disabled):hover {
+  border-color: var(--etms-border) !important;
+  background: var(--etms-primary-soft) !important;
+  color: var(--etms-primary) !important;
+}
+
+.p-paginator-page-selected,
+.p-paginator-page.p-highlight {
+  border-color: color-mix(in srgb, var(--etms-primary) 32%, var(--etms-border)) !important;
+  background: var(--etms-primary-soft) !important;
+  color: var(--etms-primary) !important;
+}
+
+.p-paginator .p-disabled {
+  opacity: 0.35 !important;
+}
+
+.p-paginator-rpp-dropdown {
+  width: 70px !important;
+  min-height: 34px !important;
+  border-radius: 12px !important;
+}
+
+.p-paginator-rpp-dropdown .p-select-label {
+  min-height: 32px !important;
+  padding-block: 6px !important;
+  font-size: 0.84rem !important;
+}
+
+.p-paginator-rpp-dropdown .p-select-dropdown {
+  width: 30px !important;
+  min-width: 30px !important;
+}
+
 :root[data-theme='dark'] .p-select-overlay,
 :root[data-theme='dark'] .p-multiselect-overlay {
   border-color: var(--etms-border-strong) !important;

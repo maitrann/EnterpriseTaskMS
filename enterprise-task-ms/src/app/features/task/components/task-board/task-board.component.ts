@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   CdkDragDrop,
   DragDropModule,
@@ -14,6 +16,7 @@ import {
   TASK_STATUS_DEFINITIONS
 } from '../../../../core/constants/task-status.constants';
 import { CreateTaskInput } from '../../../../core/models/task-form.model';
+import { TaskListQuery } from '../../../../core/models/task-api-contract.model';
 import { Task } from '../../../../core/models/task.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ProjectService } from '../../../../core/services/project.service';
@@ -26,6 +29,8 @@ import { TaskCardComponent } from '../task-card/task-card.component';
 import { TaskCreateModalComponent } from '../task-create-modal/task-create-modal.component';
 import { TaskDetailDrawerComponent } from '../task-detail-drawer/task-detail-drawer.component';
 import { TaskEditModalComponent } from '../task-edit-modal/task-edit-modal.component';
+
+type TaskStatusView = 'focus' | 'active' | 'closing' | 'all';
 
 @Component({
   selector: 'app-task-board',
@@ -42,7 +47,10 @@ import { TaskEditModalComponent } from '../task-edit-modal/task-edit-modal.compo
   templateUrl: './task-board.component.html',
   styleUrl: './task-board.component.scss'
 })
-export class TaskBoardComponent {
+export class TaskBoardComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly authService = inject(AuthService);
   private readonly projectService = inject(ProjectService);
   private readonly taskService = inject(TaskService);
@@ -67,6 +75,8 @@ export class TaskBoardComponent {
 
   readonly tasks = this.taskService.tasks;
   readonly formOptions = this.taskService.formOptions;
+  readonly taskPage = this.taskService.taskPage;
+  readonly isTaskListLoading = this.taskService.isTaskListLoading;
 
   readonly selectedTask = signal<Task | null>(null);
   readonly editingTask = signal<Task | null>(null);
@@ -75,7 +85,7 @@ export class TaskBoardComponent {
 
   readonly search = signal('');
   readonly filterPriority = signal<number | null>(null);
-  readonly statusView = signal<'focus' | 'active' | 'closing' | 'all'>('focus');
+  readonly statusView = signal<TaskStatusView>('focus');
 
   readonly projectOptions = computed(() => this.projectService.getProjectOptions());
   readonly priorityFilterOptions: CustomSelectOption<number | null>[] = [
@@ -118,20 +128,20 @@ export class TaskBoardComponent {
     return this.statuses.filter((status) => visibleIds.includes(status.id as never));
   });
 
-  readonly filteredTasks = computed(() => {
-    const keyword = this.search().toLowerCase().trim();
-    const priority = this.filterPriority();
+  readonly filteredTasks = computed(() => this.tasks());
+  readonly currentPage = computed(() => this.taskPage()?.page ?? this.taskService.taskListQuery().page ?? 1);
+  readonly pageSize = computed(() => this.taskPage()?.pageSize ?? this.taskService.taskListQuery().pageSize ?? 20);
+  readonly totalItems = computed(() => this.taskPage()?.totalItems ?? this.filteredTasks().length);
+  readonly totalPages = computed(() => Math.max(1, this.taskPage()?.totalPages ?? 1));
+  readonly pageLabel = computed(() => {
+    const total = this.totalItems();
+    if (!total) {
+      return '0-0 / 0';
+    }
 
-    return this.tasks().filter((task) => {
-      const matchSearch =
-        !keyword ||
-        task.title.toLowerCase().includes(keyword) ||
-        (task.description ?? '').toLowerCase().includes(keyword);
-
-      const matchPriority = !priority || task.priorityId === priority;
-
-      return matchSearch && matchPriority;
-    });
+    const start = (this.currentPage() - 1) * this.pageSize() + 1;
+    const end = Math.min(start + this.filteredTasks().length - 1, total);
+    return `${start}-${end} / ${total}`;
   });
 
   readonly summaryCards = computed(() => {
@@ -160,8 +170,42 @@ export class TaskBoardComponent {
     ];
   });
 
+  ngOnInit() {
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const search = params.get('search') ?? '';
+        const priority = this.parseNumberParam(params.get('priority'));
+        const page = this.parseNumberParam(params.get('page')) ?? 1;
+        const pageSize = this.parseNumberParam(params.get('pageSize')) ?? 20;
+        const statusView = this.parseStatusView(params.get('statusView'));
+
+        this.search.set(search);
+        this.filterPriority.set(priority);
+        this.statusView.set(statusView);
+
+        const query: TaskListQuery = {
+          page,
+          pageSize,
+          search: search || undefined,
+          priorityId: priority ?? undefined,
+          sortBy: 'CreatedAt',
+          sortDirection: 'Desc'
+        };
+
+        void this.taskService.loadTaskList(query);
+      });
+  }
+
   onPriorityChange(value: string | number | null | Array<string | number>) {
-    this.filterPriority.set(typeof value === 'number' ? value : null);
+    const priority = typeof value === 'number' ? value : null;
+    this.filterPriority.set(priority);
+    void this.updateQueryParams({ priority, page: 1 });
+  }
+
+  onSearchChange(value: string) {
+    this.search.set(value);
+    void this.updateQueryParams({ search: value.trim() || null, page: 1 });
   }
 
   clearFilters() {
@@ -169,10 +213,17 @@ export class TaskBoardComponent {
     this.filterPriority.set(null);
     this.statusView.set('focus');
     this.transitionMessage.set('');
+    void this.updateQueryParams({ search: null, priority: null, statusView: null, page: null, pageSize: null });
   }
 
-  setStatusView(view: 'focus' | 'active' | 'closing' | 'all') {
+  setStatusView(view: TaskStatusView) {
     this.statusView.set(view);
+    void this.updateQueryParams({ statusView: view === 'focus' ? null : view, page: 1 });
+  }
+
+  goToPage(page: number) {
+    const nextPage = Math.min(Math.max(page, 1), this.totalPages());
+    void this.updateQueryParams({ page: nextPage === 1 ? null : nextPage });
   }
 
   getTasks(statusId: number) {
@@ -254,6 +305,7 @@ export class TaskBoardComponent {
     this.selectedTask.set(task);
     this.statusView.set('all');
     this.transitionMessage.set('');
+    void this.taskService.loadTaskList();
   }
 
   handleTaskArchived(taskId: Task['id']) {
@@ -262,6 +314,7 @@ export class TaskBoardComponent {
     }
 
     this.transitionMessage.set('');
+    void this.taskService.loadTaskList();
   }
 
   getDueState(task: Task): 'normal' | 'warning' | 'overdue' {
@@ -327,5 +380,44 @@ export class TaskBoardComponent {
 
   canEditTask(task: Task) {
     return this.authService.canEditTask(task);
+  }
+
+  private updateQueryParams(params: {
+    search?: string | null;
+    priority?: number | null;
+    statusView?: TaskStatusView | null;
+    page?: number | null;
+    pageSize?: number | null;
+  }) {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        search: params.search === undefined ? this.search().trim() || null : params.search,
+        priority: params.priority === undefined ? this.filterPriority() : params.priority,
+        statusView: params.statusView === undefined
+          ? (this.statusView() === 'focus' ? null : this.statusView())
+          : params.statusView,
+        page: params.page === undefined
+          ? (this.currentPage() > 1 ? this.currentPage() : null)
+          : params.page,
+        pageSize: params.pageSize === undefined
+          ? (this.pageSize() !== 20 ? this.pageSize() : null)
+          : params.pageSize
+      },
+      replaceUrl: true
+    });
+  }
+
+  private parseNumberParam(value: string | null) {
+    if (!value) {
+      return null;
+    }
+
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  private parseStatusView(value: string | null): TaskStatusView {
+    return value === 'active' || value === 'closing' || value === 'all' ? value : 'focus';
   }
 }

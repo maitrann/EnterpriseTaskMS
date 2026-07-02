@@ -24,6 +24,22 @@ public sealed class TasksControllerTests
     }
 
     [Fact]
+    public async Task Get_ReturnsPagedTaskContract()
+    {
+        var expected = CreateTask(TaskId);
+        var controller = CreateController(new RecordingTaskQueries(expected), new FixedCurrentUserContext(ActorUserId));
+
+        var result = await controller.Get(new TaskListQuery(Page: 2, PageSize: 10, Search: "detail"), CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var page = Assert.IsType<PagedResult<TaskDto>>(ok.Value);
+        Assert.Equal(2, page.Page);
+        Assert.Equal(10, page.PageSize);
+        Assert.Equal(1, page.TotalItems);
+        Assert.Same(expected, Assert.Single(page.Items));
+    }
+
+    [Fact]
     public async Task GetById_ReturnsNotFoundWhenTaskIsMissingOrNotVisible()
     {
         var controller = CreateController(new RecordingTaskQueries(task: null), new FixedCurrentUserContext(ActorUserId));
@@ -148,9 +164,10 @@ public sealed class TasksControllerTests
 
     private sealed class RecordingTaskQueries(TaskDto? task) : ITaskQueries
     {
-        public Task<IReadOnlyList<TaskDto>> GetTasksAsync(Guid actorUserId, CancellationToken cancellationToken)
+        public Task<PagedResult<TaskDto>> GetTasksAsync(Guid actorUserId, TaskListQuery query, CancellationToken cancellationToken)
         {
-            return Task.FromResult<IReadOnlyList<TaskDto>>(task is null ? [] : [task]);
+            IReadOnlyList<TaskDto> items = task is null ? [] : [task];
+            return Task.FromResult(new PagedResult<TaskDto>(items, query.Page, query.PageSize, items.Count));
         }
 
         public Task<TaskDto?> GetTaskAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken)

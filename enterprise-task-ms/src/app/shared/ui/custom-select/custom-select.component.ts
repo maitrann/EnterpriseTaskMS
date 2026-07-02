@@ -27,6 +27,7 @@ export class CustomSelectComponent {
   @Input() emptyLabel = 'Không có lựa chọn';
   @Input() helperLabel = '';
   @Input() disabled = false;
+  @Input() searchable = true;
   @Input() size: 'default' | 'compact' = 'default';
 
   @Output() valueChange = new EventEmitter<string | number | null | Array<string | number>>();

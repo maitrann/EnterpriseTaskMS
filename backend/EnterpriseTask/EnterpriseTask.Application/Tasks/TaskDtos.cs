@@ -2,6 +2,35 @@ using EnterpriseTask.Application.Common;
 
 namespace EnterpriseTask.Application.Tasks;
 
+public sealed record TaskListQuery(
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    long? StatusId = null,
+    long? PriorityId = null,
+    long? DepartmentId = null,
+    Guid? AssigneeId = null,
+    DateOnly? DueFrom = null,
+    DateOnly? DueTo = null,
+    TaskSortBy SortBy = TaskSortBy.CreatedAt,
+    TaskSortDirection SortDirection = TaskSortDirection.Desc);
+
+public enum TaskSortBy
+{
+    CreatedAt,
+    UpdatedAt,
+    DueDate,
+    Priority,
+    Progress,
+    Title
+}
+
+public enum TaskSortDirection
+{
+    Asc,
+    Desc
+}
+
 public sealed record TaskDto(
     Guid Id,
     string Code,

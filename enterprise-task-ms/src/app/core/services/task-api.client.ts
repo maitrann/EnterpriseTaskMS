@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../constants/app.constants';
 import { EntityId } from '../models/common-id.model';
 import {
   AddTaskCommentRequest,
+  ApiPagedResult,
   ArchiveTaskRequest,
   CreateSubTaskRequest,
   CreateTaskExtensionRequest,
@@ -14,6 +15,7 @@ import {
   ReviewTaskExtensionRequest,
   TaskCreateResponse,
   TaskDuplicateResponse,
+  TaskListQuery,
   TaskMutationResponse,
   TransferTaskAssigneeRequest,
   UpdateSubTaskRequest,
@@ -28,14 +30,22 @@ import { Task } from '../models/task.model';
 export class TaskApiClient {
   constructor(private readonly http: HttpClient) {}
 
-  async loadSnapshot() {
-    const [tasks, activities, formOptions] = await Promise.all([
-      firstValueFrom(this.http.get<Task[]>(`${API_BASE_URL}/tasks`)),
+  async loadSnapshot(query: TaskListQuery = { page: 1, pageSize: 20, sortBy: 'CreatedAt', sortDirection: 'Desc' }) {
+    const [taskPage, activities, formOptions] = await Promise.all([
+      this.loadTasks(query),
       firstValueFrom(this.http.get<TaskActivity[]>(`${API_BASE_URL}/tasks/activities`)),
       firstValueFrom(this.http.get<TaskFormOptions>(`${API_BASE_URL}/tasks/form-options`))
     ]);
 
-    return { tasks, activities, formOptions };
+    return { taskPage, activities, formOptions };
+  }
+
+  loadTasks(query: TaskListQuery = {}) {
+    return firstValueFrom(
+      this.http.get<ApiPagedResult<Task>>(`${API_BASE_URL}/tasks`, {
+        params: this.toQueryParams(query)
+      })
+    );
   }
 
   getTask(taskId: EntityId) {
@@ -90,5 +100,13 @@ export class TaskApiClient {
 
   deleteSubtask(taskId: EntityId, subtaskId: EntityId) {
     return firstValueFrom(this.http.delete<TaskMutationResponse>(`${API_BASE_URL}/tasks/${taskId}/subtasks/${subtaskId}`));
+  }
+
+  private toQueryParams(query: TaskListQuery) {
+    return Object.fromEntries(
+      Object.entries(query)
+        .filter(([, value]) => value !== undefined && value !== null && value !== '')
+        .map(([key, value]) => [key, String(value)])
+    );
   }
 }

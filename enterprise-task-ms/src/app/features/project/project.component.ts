@@ -20,7 +20,10 @@ export class ProjectComponent {
   private readonly projectService = inject(ProjectService);
   private readonly taskService = inject(TaskService);
 
-  readonly overviews = this.projectService.overviews;
+  readonly projects = this.projectService.projects;
+  readonly overviews = computed(() =>
+    this.projects().map((project) => this.projectService.createOverview(project, this.taskService.tasks()))
+  );
   readonly formOptions = this.taskService.formOptions;
   readonly selectedProjectId = signal<EntityId>(1);
   readonly selectedTask = signal<Task | null>(null);

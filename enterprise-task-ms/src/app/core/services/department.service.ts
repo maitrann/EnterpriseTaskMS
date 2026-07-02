@@ -53,9 +53,10 @@ export class DepartmentService {
 
   async loadFromApi() {
     try {
-      this.departmentCards.set(
-        await firstValueFrom(this.http.get<DepartmentCard[]>(`${API_BASE_URL}/departments/cards`))
-      );
+      const departmentCards = await firstValueFrom(this.http.get<DepartmentCard[]>(`${API_BASE_URL}/departments/cards`));
+      if (departmentCards.length) {
+        this.departmentCards.set(departmentCards);
+      }
     } catch {
       // Keep mock cards while the API is offline.
     }
@@ -63,9 +64,10 @@ export class DepartmentService {
 
   async loadOptions() {
     try {
-      this.departmentOptions.set(
-        await firstValueFrom(this.http.get<DepartmentOption[]>(`${API_BASE_URL}/departments/options`))
+      const departmentOptions = await firstValueFrom(
+        this.http.get<DepartmentOption[]>(`${API_BASE_URL}/departments/options`)
       );
+      this.departmentOptions.set(departmentOptions);
     } catch {
       this.departmentOptions.set([]);
     }

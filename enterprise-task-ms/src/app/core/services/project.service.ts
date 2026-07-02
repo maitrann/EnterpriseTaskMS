@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { API_BASE_URL } from '../constants/app.constants';
@@ -7,7 +7,6 @@ import { TASK_STATUS_IDS, TASK_TERMINAL_STATUS_IDS } from '../constants/task-sta
 import { EntityId } from '../models/common-id.model';
 import { Project } from '../models/project.model';
 import { Task } from '../models/task.model';
-import { TaskService } from './task.service';
 
 export interface ProjectOverview {
   project: Project;
@@ -83,20 +82,17 @@ const PROJECT_MOCK: Project[] = [
 export class ProjectService {
   readonly projects = signal<Project[]>(PROJECT_MOCK.map((project) => ({ ...project })));
 
-  readonly overviews = computed(() =>
-    this.projects().map((project) => this.createOverview(project, this.taskService.tasks()))
-  );
-
-  constructor(
-    private readonly taskService: TaskService,
-    private readonly http: HttpClient
-  ) {
+  constructor(private readonly http: HttpClient) {
     void this.loadFromApi();
   }
 
   async loadFromApi() {
     try {
       const projects = await firstValueFrom(this.http.get<Project[]>(`${API_BASE_URL}/projects`));
+      if (!projects.length) {
+        return;
+      }
+
       this.projects.set(
         projects.map((project) => ({
           ...project,
@@ -119,15 +115,10 @@ export class ProjectService {
   }
 
   getOverview(projectId: EntityId) {
-    const project = this.projects().find((item) => item.id === projectId);
-    return project ? this.createOverview(project, this.taskService.tasks()) : null;
+    return this.projects().find((item) => item.id === projectId) ?? null;
   }
 
-  getTasksByProjectId(projectId: EntityId) {
-    return this.taskService.tasks().filter((task) => task.projectId === projectId);
-  }
-
-  private createOverview(project: Project, tasks: Task[]): ProjectOverview {
+  createOverview(project: Project, tasks: Task[]): ProjectOverview {
     const projectTasks = tasks.filter((task) => task.projectId === project.id);
     const completionRate = projectTasks.length
       ? Math.round(projectTasks.reduce((sum, task) => sum + task.progress, 0) / projectTasks.length)
@@ -139,7 +130,7 @@ export class ProjectService {
       taskCount: projectTasks.length,
       completionRate,
       overdueCount: projectTasks.filter((task) => this.isOverdue(task)).length,
-      activeCount: projectTasks.filter((task) => !TASK_TERMINAL_STATUS_IDS.includes(task.statusId ?? -1)).length
+      activeCount: projectTasks.filter((task) => !this.isTerminalTask(task)).length
     };
   }
 
@@ -153,5 +144,9 @@ export class ProjectService {
     }
 
     return new Date(task.dueDate).getTime() < Date.now();
+  }
+
+  private isTerminalTask(task: Task) {
+    return TASK_TERMINAL_STATUS_IDS.includes(task.statusId ?? -1);
   }
 }

@@ -17,10 +17,12 @@ public sealed class TasksController(
     ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<TaskDto>>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<PagedResult<TaskDto>>> Get(
+        [FromQuery] TaskListQuery query,
+        CancellationToken cancellationToken)
     {
         return TryGetActorId(out var actorUserId)
-            ? Ok(await taskQueries.GetTasksAsync(actorUserId, cancellationToken))
+            ? Ok(await taskQueries.GetTasksAsync(actorUserId, query, cancellationToken))
             : Unauthorized();
     }
 
