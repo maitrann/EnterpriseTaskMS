@@ -543,17 +543,28 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         }, cancellationToken);
     }
 
-    public async Task<TaskCreateResult> CreateSubTaskAsync(Guid actorUserId, Guid taskId, CreateSubTaskRequest request, CancellationToken cancellationToken)
+    public async Task<TaskSubTaskMutationResult> CreateSubTaskAsync(Guid actorUserId, Guid taskId, CreateSubTaskRequest request, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
         if (!access.Exists)
         {
-            return new TaskCreateResult(TaskCommandResult.NotFound);
+            return new TaskSubTaskMutationResult(TaskCommandResult.NotFound);
         }
 
         if (!access.CanAccess || !access.HasPermission)
         {
-            return new TaskCreateResult(TaskCommandResult.Forbidden);
+            return new TaskSubTaskMutationResult(TaskCommandResult.Forbidden);
+        }
+
+        var integrityResult = await ValidateSubTaskIntegrityAsync(
+            actorUserId,
+            taskId,
+            request.AssigneeId,
+            request.DueDate,
+            cancellationToken);
+        if (integrityResult != TaskCommandResult.Success)
+        {
+            return new TaskSubTaskMutationResult(integrityResult);
         }
 
         const string sql = """
@@ -564,79 +575,245 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
             """;
         var progress = TaskProgressPolicy.Normalize(request.Progress ?? 0);
 
-        var id = await ExecuteScalarAsync<Guid>(sql,
-            [
-                ("@taskId", taskId),
-                ("@title", request.Title.Trim()),
-                ("@assigneeId", request.AssigneeId),
-                ("@dueDate", request.DueDate),
-                ("@progress", progress),
-                ("@done", progress == 100)
-            ],
-            cancellationToken);
+        return await ExecuteInTransactionAsync(async () =>
+        {
+            var id = await ExecuteScalarAsync<Guid>(sql,
+                [
+                    ("@taskId", taskId),
+                    ("@title", request.Title.Trim()),
+                    ("@assigneeId", request.AssigneeId),
+                    ("@dueDate", request.DueDate),
+                    ("@progress", progress),
+                    ("@done", progress == 100)
+                ],
+                cancellationToken);
 
-        return new TaskCreateResult(TaskCommandResult.Success, id);
+            await ApplySubtaskRollupAsync(taskId, cancellationToken);
+
+            return new TaskSubTaskMutationResult(TaskCommandResult.Success, id);
+        }, cancellationToken);
     }
 
-    public async Task<TaskCommandResult> UpdateSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, UpdateSubTaskRequest request, CancellationToken cancellationToken)
+    public async Task<TaskSubTaskMutationResult> UpdateSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, UpdateSubTaskRequest request, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
         if (!access.Exists || !await SubTaskExistsAsync(taskId, subTaskId, cancellationToken))
         {
-            return TaskCommandResult.NotFound;
+            return new TaskSubTaskMutationResult(TaskCommandResult.NotFound);
         }
 
         if (!access.CanAccess || !access.HasPermission)
         {
-            return TaskCommandResult.Forbidden;
+            return new TaskSubTaskMutationResult(TaskCommandResult.Forbidden);
+        }
+
+        var integrityResult = await ValidateSubTaskIntegrityAsync(
+            actorUserId,
+            taskId,
+            request.AssigneeId,
+            request.DueDate,
+            cancellationToken);
+        if (integrityResult != TaskCommandResult.Success)
+        {
+            return new TaskSubTaskMutationResult(integrityResult);
         }
 
         int? progress = request.Progress is null ? null : TaskProgressPolicy.Normalize(request.Progress.Value);
-        var affected = await ExecuteAsync(
-            """
-            UPDATE subtasks
-            SET title = COALESCE(@title, title),
-                assignee_id = COALESCE(@assigneeId, assignee_id),
-                due_date = COALESCE(@dueDate, due_date),
-                progress = COALESCE(@progress, progress),
-                done = COALESCE(@done, done),
-                completed_at = CASE WHEN COALESCE(@done, done) = TRUE THEN COALESCE(completed_at, now()) ELSE NULL END,
-                updated_at = now()
-            WHERE id = @subTaskId AND task_id = @taskId;
-            """,
-            [
-                ("@title", request.Title?.Trim()),
-                ("@assigneeId", request.AssigneeId),
-                ("@dueDate", request.DueDate),
-                ("@progress", progress),
-                ("@done", request.Done),
-                ("@subTaskId", subTaskId),
-                ("@taskId", taskId)
-            ],
-            cancellationToken);
+        return await ExecuteInTransactionAsync(async () =>
+        {
+            var affected = await ExecuteAsync(
+                """
+                UPDATE subtasks
+                SET title = COALESCE(@title, title),
+                    assignee_id = COALESCE(@assigneeId, assignee_id),
+                    due_date = COALESCE(@dueDate, due_date),
+                    progress = COALESCE(@progress, progress),
+                    done = COALESCE(@done, done),
+                    completed_at = CASE WHEN COALESCE(@done, done) = TRUE THEN COALESCE(completed_at, now()) ELSE NULL END,
+                    updated_at = now()
+                WHERE id = @subTaskId AND task_id = @taskId;
+                """,
+                [
+                    ("@title", request.Title?.Trim()),
+                    ("@assigneeId", request.AssigneeId),
+                    ("@dueDate", request.DueDate),
+                    ("@progress", progress),
+                    ("@done", request.Done),
+                    ("@subTaskId", subTaskId),
+                    ("@taskId", taskId)
+                ],
+                cancellationToken);
 
-        return affected > 0 ? TaskCommandResult.Success : TaskCommandResult.NotFound;
+            if (affected == 0)
+            {
+                return new TaskSubTaskMutationResult(TaskCommandResult.NotFound);
+            }
+
+            await ApplySubtaskRollupAsync(taskId, cancellationToken);
+
+            return new TaskSubTaskMutationResult(TaskCommandResult.Success);
+        }, cancellationToken);
     }
 
-    public async Task<TaskCommandResult> DeleteSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, CancellationToken cancellationToken)
+    public async Task<TaskSubTaskMutationResult> DeleteSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
         if (!access.Exists || !await SubTaskExistsAsync(taskId, subTaskId, cancellationToken))
         {
-            return TaskCommandResult.NotFound;
+            return new TaskSubTaskMutationResult(TaskCommandResult.NotFound);
         }
 
         if (!access.CanAccess || !access.HasPermission)
         {
-            return TaskCommandResult.Forbidden;
+            return new TaskSubTaskMutationResult(TaskCommandResult.Forbidden);
         }
 
-        var affected = await ExecuteAsync(
-            "DELETE FROM subtasks WHERE id = @subTaskId AND task_id = @taskId;",
-            [("@subTaskId", subTaskId), ("@taskId", taskId)],
-            cancellationToken);
+        return await ExecuteInTransactionAsync(async () =>
+        {
+            var affected = await ExecuteAsync(
+                "DELETE FROM subtasks WHERE id = @subTaskId AND task_id = @taskId;",
+                [("@subTaskId", subTaskId), ("@taskId", taskId)],
+                cancellationToken);
 
-        return affected > 0 ? TaskCommandResult.Success : TaskCommandResult.NotFound;
+            if (affected == 0)
+            {
+                return new TaskSubTaskMutationResult(TaskCommandResult.NotFound);
+            }
+
+            await ApplySubtaskRollupAsync(taskId, cancellationToken);
+
+            return new TaskSubTaskMutationResult(TaskCommandResult.Success);
+        }, cancellationToken);
+    }
+
+    private async Task ApplySubtaskRollupAsync(Guid taskId, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            WITH subtask_rollup AS (
+                SELECT
+                    COUNT(*)::int AS subtask_count,
+                    COALESCE(ROUND(AVG(LEAST(GREATEST(progress, 0), 100)))::int, 0) AS aggregate_progress,
+                    COALESCE(BOOL_AND(done), FALSE) AS all_done
+                FROM subtasks
+                WHERE task_id = @taskId
+            )
+            UPDATE tasks t
+            SET progress = CASE
+                    WHEN t.subtask_progress_auto_sync = TRUE AND subtask_rollup.subtask_count > 0
+                        THEN subtask_rollup.aggregate_progress
+                    ELSE t.progress
+                END,
+                parent_completion_suggested = CASE
+                    WHEN subtask_rollup.subtask_count > 0
+                        AND subtask_rollup.all_done = TRUE
+                        AND CASE
+                                WHEN t.subtask_progress_auto_sync = TRUE THEN subtask_rollup.aggregate_progress
+                                ELSE t.progress
+                            END = 100
+                        AND t.status_id NOT IN (@completedStatusId, @closedStatusId, @cancelledStatusId)
+                        THEN TRUE
+                    ELSE FALSE
+                END,
+                updated_at = now()
+            FROM subtask_rollup
+            WHERE t.id = @taskId;
+            """;
+
+        await ExecuteAsync(
+            sql,
+            [
+                ("@taskId", taskId),
+                ("@completedStatusId", TaskStatusIds.Completed),
+                ("@closedStatusId", TaskStatusIds.Closed),
+                ("@cancelledStatusId", TaskStatusIds.Cancelled)
+            ],
+            cancellationToken);
+    }
+
+    private async Task<TaskCommandResult> ValidateSubTaskIntegrityAsync(
+        Guid actorUserId,
+        Guid taskId,
+        Guid? assigneeId,
+        DateOnly? dueDate,
+        CancellationToken cancellationToken)
+    {
+        if (assigneeId is not null)
+        {
+            if (assigneeId.Value != actorUserId
+                && !await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskAssign, cancellationToken))
+            {
+                return TaskCommandResult.Forbidden;
+            }
+
+            var assignee = await GetActiveUserDepartmentAsync(assigneeId.Value, cancellationToken);
+            if (!assignee.Exists)
+            {
+                return TaskCommandResult.NotFound;
+            }
+
+            if (!await taskAccessReader.CanUseDepartmentAsync(actorUserId, assignee.DepartmentId, cancellationToken))
+            {
+                return TaskCommandResult.Forbidden;
+            }
+        }
+
+        if (dueDate is null)
+        {
+            return TaskCommandResult.Success;
+        }
+
+        var parentDueDate = await GetTaskDueDateAsync(taskId, cancellationToken);
+        var canOverrideDueDate = await ActorHasSubTaskDueDateOverrideRoleAsync(actorUserId, cancellationToken)
+            || await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskOverrideSubtaskDueDate, cancellationToken);
+
+        return SubTaskIntegrityPolicy.CanUseDueDate(parentDueDate, dueDate, canOverrideDueDate)
+            ? TaskCommandResult.Success
+            : TaskCommandResult.Conflict;
+    }
+
+    private async Task<(bool Exists, long? DepartmentId)> GetActiveUserDepartmentAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT COALESCE(department_id::text, '')
+            FROM profiles
+            WHERE id = @userId
+              AND is_active = TRUE;
+            """;
+
+        var departmentIdValue = await ExecuteScalarAsync<string?>(sql, [("@userId", userId)], cancellationToken);
+        if (departmentIdValue is null)
+        {
+            return (false, null);
+        }
+
+        return string.IsNullOrWhiteSpace(departmentIdValue)
+            ? (true, null)
+            : (true, long.Parse(departmentIdValue));
+    }
+
+    private async Task<DateOnly?> GetTaskDueDateAsync(Guid taskId, CancellationToken cancellationToken)
+    {
+        const string sql = "SELECT due_date::text FROM tasks WHERE id = @taskId;";
+        var dueDateValue = await ExecuteScalarAsync<string?>(sql, [("@taskId", taskId)], cancellationToken);
+        return string.IsNullOrWhiteSpace(dueDateValue) ? null : DateOnly.Parse(dueDateValue);
+    }
+
+    private async Task<bool> ActorHasSubTaskDueDateOverrideRoleAsync(Guid actorUserId, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT EXISTS (
+                SELECT 1
+                FROM user_roles ur
+                JOIN roles r ON r.id = ur.role_id
+                WHERE ur.user_id = @actorUserId
+                  AND r.code IN ('admin', 'manager')
+            );
+            """;
+
+        return await ExecuteScalarAsync<bool>(
+            sql,
+            [("@actorUserId", actorUserId)],
+            cancellationToken);
     }
 
     private async Task ReplaceSingleAssignmentAsync(

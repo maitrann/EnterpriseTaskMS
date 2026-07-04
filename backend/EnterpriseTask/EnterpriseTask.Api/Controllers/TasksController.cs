@@ -187,33 +187,35 @@ public sealed class TasksController(
         }
 
         var result = await taskCommands.CreateSubTaskAsync(actorUserId, id, request, cancellationToken);
-        return ToCreateActionResult(result);
+        return await ToSubTaskMutationActionResultAsync(actorUserId, id, result, cancellationToken);
     }
 
     [HttpPut("{id:guid}/subtasks/{subTaskId:guid}")]
     [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]
     [EnableRateLimiting("ApiMutation")]
-    public async Task<IActionResult> UpdateSubTask(Guid id, Guid subTaskId, UpdateSubTaskRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult> UpdateSubTask(Guid id, Guid subTaskId, UpdateSubTaskRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetActorId(out var actorUserId))
         {
             return Unauthorized();
         }
 
-        return ToActionResult(await taskCommands.UpdateSubTaskAsync(actorUserId, id, subTaskId, request, cancellationToken));
+        var result = await taskCommands.UpdateSubTaskAsync(actorUserId, id, subTaskId, request, cancellationToken);
+        return await ToSubTaskMutationActionResultAsync(actorUserId, id, result, cancellationToken);
     }
 
     [HttpDelete("{id:guid}/subtasks/{subTaskId:guid}")]
     [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]
     [EnableRateLimiting("ApiMutation")]
-    public async Task<IActionResult> DeleteSubTask(Guid id, Guid subTaskId, CancellationToken cancellationToken)
+    public async Task<ActionResult> DeleteSubTask(Guid id, Guid subTaskId, CancellationToken cancellationToken)
     {
         if (!TryGetActorId(out var actorUserId))
         {
             return Unauthorized();
         }
 
-        return ToActionResult(await taskCommands.DeleteSubTaskAsync(actorUserId, id, subTaskId, cancellationToken));
+        var result = await taskCommands.DeleteSubTaskAsync(actorUserId, id, subTaskId, cancellationToken);
+        return await ToSubTaskMutationActionResultAsync(actorUserId, id, result, cancellationToken);
     }
 
     private bool TryGetActorId(out Guid actorUserId)
@@ -282,5 +284,28 @@ public sealed class TasksController(
                 title: "Task not found",
                 detail: "The requested task or related resource was not found.")
         };
+    }
+
+    private async Task<ActionResult> ToSubTaskMutationActionResultAsync(
+        Guid actorUserId,
+        Guid taskId,
+        TaskSubTaskMutationResult result,
+        CancellationToken cancellationToken)
+    {
+        if (result.Result != TaskCommandResult.Success)
+        {
+            return ToCreateActionResult(new TaskCreateResult(result.Result, result.Id));
+        }
+
+        var task = result.Task ?? await taskQueries.GetTaskAsync(actorUserId, taskId, cancellationToken);
+        if (task is null)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Task not found",
+                detail: "The subtask was saved, but the refreshed task snapshot could not be loaded.");
+        }
+
+        return Ok(new { id = result.Id, task });
     }
 }

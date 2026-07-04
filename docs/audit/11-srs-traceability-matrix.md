@@ -25,8 +25,8 @@
 | TASK-04 | Task | Filter/search/sort/paging | MVP | PARTIAL - task list query DTO supports page, bounded pageSize, filters, due range, keyword and sort, and task count/page are SQL-backed with scope predicates and typed nullable SQL params | PARTIAL - task board has typed query state, URL params, server totals and prev/next paging controls; multi-status server filtering is still local | PARTIAL - indexes exist, but no query-plan/index validation for new predicates yet | PARTIAL - `GET /api/tasks` returns `PagedResult<TaskDto>` from scoped SQL count/page queries | PARTIAL - API controller test covers paged response contract and automated builds/tests pass; no live DB paging/scope integration fixture yet | PARTIAL | PARTIAL | Backend SQL paging and frontend paging URL state exist, but DB plan/leakage fixtures, browser verification and multi-status server filtering are not done | Add live DB paging/scope/index verification and decide multi-status query contract | L | High |
 | TASK-05 | Task | Confidential task access | MVP | IMPLEMENTED - query, access reader and policy queries enforce related/admin rules | IMPLEMENTED - inaccessible rows are not surfaced; edit UI is additionally gated | IMPLEMENTED - `tasks.is_confidential`, `can_access_task` | IMPLEMENTED - checks apply to implemented task operations | MISSING | IMPLEMENTED - audits 02/03/10 document the rule | IMPLEMENTED | No known functional blocker; IDOR tests are still absent | Add employee/manager/admin confidential-task API tests | M | Critical |
 | TASK-06 | Task | Copy/similar task | MVP | PARTIAL - `DuplicateAsync` returns persisted duplicate contract and copies selected people/subtasks/attachments, but omits comments/activity/extensions | IMPLEMENTED - duplicate/create-similar wait for API result before adding copied task | IMPLEMENTED - target tables support copied records | IMPLEMENTED - `POST /api/tasks/{id}/duplicate` returns `{ id, task }` | PARTIAL - API contract test covers duplicate response | PARTIAL | PARTIAL | Copy contract is persisted, but final semantics for comments/activity/extensions and real attachment storage remain incomplete | Finalize copy semantics once attachment storage/comment retention policy is defined | M | Medium |
-| SUBTASK-01 | Subtask | CRUD and due-date rule | MVP | IMPLEMENTED - task controller and commands implement create/update/delete | PARTIAL - detail drawer invokes subtask actions; optimistic failure can be silent | IMPLEMENTED - `subtasks` and due-date trigger | IMPLEMENTED - subtask routes exist | MISSING | IMPLEMENTED | PARTIAL | DB authorization helper context and silent FE failures are not verified end-to-end | Add friendly validation, error rollback and DB integration tests | M | High |
-| SUBTASK-02 | Subtask | Parent progress calculation | MVP | MISSING - no calculation/update flow | PARTIAL - UI displays progress but does not derive parent progress | PARTIAL - flag `subtask_progress_auto_sync` exists without implementation | MISSING | MISSING | PARTIAL | MISSING | Completing subtasks does not recalculate or suggest parent completion | Implement transaction-safe aggregate and pending-review suggestion | M | High |
+| SUBTASK-01 | Subtask | CRUD and due-date rule | MVP | IMPLEMENTED - task controller and commands implement create/update/delete with command-level due-date and assignee preflight | PARTIAL - detail drawer awaits subtask API results and rolls back on failure, but live browser verification is still pending | IMPLEMENTED - `subtasks` due-date trigger remains the DB safety net | IMPLEMENTED - subtask routes return refreshed task snapshots and map integrity conflicts to mutation conflict responses | PARTIAL - domain policy and API controller tests cover contract/rules; no DB/API integration fixture yet | IMPLEMENTED | PARTIAL | DB trigger/auth context, concurrent updates and live FE behavior are not verified end-to-end | Add DB/browser verification and concurrency tests | M | High |
+| SUBTASK-02 | Subtask | Parent progress calculation | MVP | PARTIAL - subtask create/update/delete run parent progress and completion-suggestion rollup in the command transaction and expose refreshed snapshots | PARTIAL - drawer/service consume server snapshots after subtask mutations; live browser verification is still pending | PARTIAL - `subtask_progress_auto_sync` is honored by command SQL, but DB-backed concurrency tests are still missing | PARTIAL | PARTIAL - domain policy tests cover aggregate/suggestion rules and API tests cover snapshot response; no DB integration fixture yet | PARTIAL | PARTIAL | Backend aggregate and FE snapshot adoption exist, but live DB/concurrency/browser verification remains incomplete | Add DB/browser verification and representative concurrency tests | M | High |
 | COLLAB-01 | Collaboration | Comment and mention | MVP | PARTIAL - comment REST endpoint exists; no mention parsing/notification | PARTIAL - feedback composer and timeline exist, not threaded/realtime | PARTIAL - comment/activity structures exist; runtime activity writes are incomplete | PARTIAL - comment endpoint only | MISSING | PARTIAL | PARTIAL | Basic comments work, mentions and reliable activity propagation do not | Define comment DTO, mentions, recipients, audit and tests | L | High |
 | COLLAB-02 | Collaboration | Internal/public note | MVP | MISSING - no visibility semantics in command/API | MISSING - no visibility selector | PARTIAL - schema-level fields may support messages, but no verified note flow | MISSING | MISSING | PARTIAL | MISSING | Notes cannot be classified or access-controlled as internal/public | Add visibility model, authorization, UI indicator and tests | M | Medium |
 | FILE-01 | File | Secure attachment upload/download | MVP | MISSING - no storage provider/controller | MISSING - token/name placeholders only; no file input/progress/download | PARTIAL - `attachments` and RLS exist | MISSING | MISSING | PARTIAL | MISSING | Schema and duplicate SQL create the appearance of support, but no file bytes ever flow | Add storage abstraction, validation/scanning policy and authorized APIs/UI | XL | Critical |
@@ -630,6 +630,81 @@ Verification:
 - A temporary current-binary API instance built and listened on `http://localhost:5265`, but request handling in the Codex sandbox failed before controller execution because Windows EventLog/DataProtection logging could not write in the sandbox. This blocks full local live API/browser verification in this session, not the compiled P1-05 query contract.
 
 Traceability note: `TASK-04`, `SEARCH-01` and `NFR-01` move forward for the task board: the contract, scoped SQL count/page query, typed FE state and paging controls are in place and compile/test. They remain `PARTIAL` until a normal restarted backend verifies live DB paging/search/scope behavior, representative `EXPLAIN` plans are captured, and the same bounded-list pattern is applied to remaining main list surfaces.
+
+### P1-06A - Subtask Contract + Current Flow Audit
+
+Evidence added after P1-05E:
+- Current backend subtask flow: `TasksController` exposes `POST /api/tasks/{id}/subtasks`, `PUT /api/tasks/{id}/subtasks/{subTaskId}` and `DELETE /api/tasks/{id}/subtasks/{subTaskId}` behind `task.update` policy and `ApiMutation` rate limiting.
+- Current command behavior: `PostgresTaskCommands` persists subtask create/update/delete directly, normalizes subtask progress through `TaskProgressPolicy`, but does not update parent task progress or `parent_completion_suggested` in the same transaction.
+- Current API contract gap: create returns only `TaskCreateResult`/`{ id }`; update/delete return `204 NoContent`, so the frontend cannot adopt a canonical persisted parent snapshot after a subtask mutation.
+- Current frontend flow: `TaskService` performs optimistic local subtask rollup through `withSubtaskRollup()` and calls subtask APIs in the background; failures can leave the drawer relying on local state rather than a refreshed server task.
+- Follow-up contract: backend and frontend now have named `TaskSubTaskMutationResult` / `TaskSubTaskMutationResponse` types for the P1-06D contract shape `{ id?, task }`, where `task` is the refreshed parent task snapshot after transaction-safe subtask aggregation.
+
+Verification:
+- This slice is contract/audit only; aggregate behavior, controller response wiring and DB-backed subtask integration tests remain P1-06B/P1-06E.
+
+Traceability note: `SUBTASK-01` remains `PARTIAL` because live DB authorization/due-date behavior is not yet covered. `SUBTASK-02` remains `MISSING` for backend runtime behavior until P1-06B recalculates parent progress and completion suggestion in the committed subtask transaction.
+
+### P1-06B - Backend Parent Progress Aggregate
+
+Evidence added after P1-06A:
+- Domain aggregate policy: `TaskProgressPolicy` now calculates normalized subtask average progress and exposes the parent-completion suggestion rule for all-done, 100% and non-terminal parent states.
+- Backend command behavior: `PostgresTaskCommands` wraps subtask create/update/delete mutations in `ExecuteInTransactionAsync()` and applies one parent rollup update after the committed subtask change.
+- Rollup semantics: when `subtask_progress_auto_sync` is true and at least one subtask exists, parent `progress` becomes the rounded average of normalized subtask progress. Empty subtask sets leave parent progress unchanged and clear `parent_completion_suggested`.
+- Completion suggestion: parent `parent_completion_suggested` is set only when at least one subtask exists, all subtasks are done, the effective parent progress is 100, and the parent status is not completed, closed or cancelled.
+
+Verification:
+- Domain tests cover empty set, 0/50/100-style aggregate values, clamping and completion-suggestion gates.
+- DB integration, concurrent mutation and browser refresh verification remain P1-06E.
+
+Traceability note: `SUBTASK-02` moves from `MISSING` to `PARTIAL` because backend aggregate behavior is now implemented in the command transaction. It cannot move to `IMPLEMENTED` until subtask API responses return the refreshed task snapshot, the frontend consumes that snapshot, and DB-backed integration/concurrency tests pass.
+
+### P1-06C - Integrity Rules
+
+Evidence added after P1-06B:
+- Permission constant: `PermissionCodes.TaskOverrideSubtaskDueDate` centralizes the seeded `task.override_subtask_due_date` code used by the subtask due-date exception path.
+- Domain integrity policy: `SubTaskIntegrityPolicy.CanUseDueDate()` codifies the parent/subtask due-date boundary, including empty dates and override permission.
+- Backend command preflight: `PostgresTaskCommands` validates subtask assignee targets before create/update. Assigning another user requires `task.assign`, the assignee must be an active profile, and the actor must be allowed to use the assignee department when one exists.
+- Due-date preflight: subtask due dates after the parent task due date now return `TaskCommandResult.Conflict` unless the actor is admin/manager or has `task.override_subtask_due_date`.
+- DB guard retained: the existing `trg_subtasks_validate_due_date` migration trigger still protects writes that bypass the application command path or race with parent task changes.
+
+Verification:
+- Domain tests cover null parent/subtask dates, before/equal/after parent due date and override allowance.
+- API tests compile against the command changes using isolated test output.
+- Live DB/API checks for trigger auth context, concurrent parent due-date changes and frontend rollback messaging remain P1-06E.
+
+Traceability note: `SUBTASK-01` improves because the due-date and assignee integrity rules are now enforced before the write path instead of relying only on DB exceptions. It remains `PARTIAL` until DB-backed and browser verification prove the trigger context and frontend error handling.
+
+### P1-06D - API Snapshot + Frontend Adoption
+
+Evidence added after P1-06C:
+- Backend API contract: subtask create/update/delete command methods now return `TaskSubTaskMutationResult`, and `TasksController` responds with `{ id?, task }` after loading the refreshed parent task snapshot.
+- API regression coverage: controller tests verify create/update subtask responses include the refreshed task snapshot.
+- Frontend API client: `TaskApiClient` now types subtask create/update/delete responses as `TaskSubTaskMutationResponse`.
+- Frontend adoption: `TaskService` subtask actions await the API response, replace local task state with the normalized server snapshot and roll back the optimistic state on failure.
+- Drawer adoption: `TaskDetailDrawerComponent` awaits subtask actions and updates its open drawer from the returned task snapshot, so progress, subtask list and parent completion suggestion follow the backend result.
+
+Verification:
+- API tests compile and pass against the new subtask snapshot contract.
+- Angular production build passes with the typed frontend contract and async drawer methods.
+- Live browser mutation verification remains P1-06E because it needs the running backend/database.
+
+Traceability note: `SUBTASK-01` and `SUBTASK-02` now have backend snapshot response and frontend adoption, but remain `PARTIAL` until live DB/browser verification proves the trigger, transaction aggregate and drawer refresh behavior against Supabase.
+
+### P1-06E - Verification
+
+Evidence added after P1-06D:
+- Backend domain verification passed: `dotnet test backend\EnterpriseTask\EnterpriseTask.Domain.Tests\EnterpriseTask.Domain.Tests.csproj --no-restore` returned 89 passed tests, including progress aggregate and subtask due-date integrity policy coverage.
+- Backend API contract verification passed: `dotnet test backend\EnterpriseTask\EnterpriseTask.Api.Tests\EnterpriseTask.Api.Tests.csproj --no-restore -p:BaseOutputPath=...\p1-06e-test\api-bin\ -p:BaseIntermediateOutputPath=...\p1-06e-test\api-obj\` exited 0, covering the subtask snapshot response shape.
+- Frontend build verification passed: `npm.cmd run build` completed successfully with initial bundle `367.20 kB`.
+- Frontend unit verification passed: `npm.cmd test -- --watch=false` passed 2 tests.
+- Local live-server probe found no listener on `https://localhost:7154` or `http://localhost:4200`, so no browser/API mutation smoke could run against an already-started backend/frontend instance.
+- Attempting to self-host the API from the sandbox with `dotnet run` / API build hit NuGet `NU1301` TLS/authentication failures before the API could start. This is a sandbox/live-run blocker, not a failing automated test result.
+
+Verification gap:
+- Live Supabase mutation check still needs a normal local backend/frontend run outside the sandbox: login, create or open a task, create/update/delete subtasks, verify parent progress and `parent_completion_suggested` in the drawer, and confirm due-date conflict handling.
+
+Traceability note: P1-06 automated verification is green for domain policy, API contract and Angular compile/unit checks. `SUBTASK-01` and `SUBTASK-02` remain `PARTIAL` because DB-backed trigger/context, concurrent mutation and browser mutation behavior were not proven live in this session.
 
 ## Overall Verdict
 

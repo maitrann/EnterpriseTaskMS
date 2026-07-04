@@ -70,3 +70,5 @@ public enum TaskCommandResult
 public sealed record TaskCreateResult(TaskCommandResult Result, Guid? Id = null);
 
 public sealed record TaskDuplicateResult(TaskCommandResult Result, Guid? Id = null, TaskDto? Task = null);
+
+public sealed record TaskSubTaskMutationResult(TaskCommandResult Result, Guid? Id = null, TaskDto? Task = null);

@@ -7,7 +7,13 @@ import {
   getTaskStatusLabel
 } from '../constants/task-status.constants';
 import { EntityId } from '../models/common-id.model';
-import { ApiPagedResult, DuplicateTaskRequest, TaskListQuery, UpdateTaskRequest } from '../models/task-api-contract.model';
+import {
+  ApiPagedResult,
+  DuplicateTaskRequest,
+  TaskListQuery,
+  TaskSubTaskMutationResponse,
+  UpdateTaskRequest
+} from '../models/task-api-contract.model';
 import { CreateTaskInput, TaskFormOptions } from '../models/task-form.model';
 import { TaskActivity } from '../models/task-activity.model';
 import { SubTask, SubTaskInput } from '../models/subtask.model';
@@ -488,7 +494,7 @@ export class TaskService {
     return result;
   }
 
-  createSubtask(taskId: EntityId, input: SubTaskInput) {
+  async createSubtask(taskId: EntityId, input: SubTaskInput): Promise<TaskActionResult> {
     const task = this.getById(taskId);
 
     if (!task) {
@@ -538,9 +544,8 @@ export class TaskService {
     );
 
     if (result.success) {
-      this.persistTaskMutation(
-        this.taskApi
-        .createSubtask(taskId, {
+      return await this.persistSubtaskMutation(
+        this.taskApi.createSubtask(taskId, {
           title,
           assigneeId: input.assigneeId,
           dueDate: this.toApiDate(input.dueDate),
@@ -552,7 +557,7 @@ export class TaskService {
     return result;
   }
 
-  updateSubtask(taskId: EntityId, subtaskId: EntityId, changes: Partial<SubTaskInput>) {
+  async updateSubtask(taskId: EntityId, subtaskId: EntityId, changes: Partial<SubTaskInput>): Promise<TaskActionResult> {
     const task = this.getById(taskId);
 
     if (!task) {
@@ -611,9 +616,8 @@ export class TaskService {
     );
 
     if (result.success) {
-      this.persistTaskMutation(
-        this.taskApi
-        .updateSubtask(taskId, subtaskId, {
+      return await this.persistSubtaskMutation(
+        this.taskApi.updateSubtask(taskId, subtaskId, {
           title,
           assigneeId: changes.assigneeId === undefined ? subtask.assigneeId : changes.assigneeId,
           dueDate: this.toApiDate(dueDate),
@@ -626,7 +630,7 @@ export class TaskService {
     return result;
   }
 
-  toggleSubtaskDone(taskId: EntityId, subtaskId: EntityId) {
+  async toggleSubtaskDone(taskId: EntityId, subtaskId: EntityId): Promise<TaskActionResult> {
     const task = this.getById(taskId);
 
     if (!task) {
@@ -668,9 +672,8 @@ export class TaskService {
     );
 
     if (result.success) {
-      this.persistTaskMutation(
-        this.taskApi
-        .updateSubtask(taskId, subtaskId, {
+      return await this.persistSubtaskMutation(
+        this.taskApi.updateSubtask(taskId, subtaskId, {
           progress: nextDone ? 100 : 0,
           done: nextDone
         })
@@ -680,7 +683,7 @@ export class TaskService {
     return result;
   }
 
-  deleteSubtask(taskId: EntityId, subtaskId: EntityId) {
+  async deleteSubtask(taskId: EntityId, subtaskId: EntityId): Promise<TaskActionResult> {
     const task = this.getById(taskId);
 
     if (!task) {
@@ -711,7 +714,7 @@ export class TaskService {
     );
 
     if (result.success) {
-      this.persistTaskMutation(this.taskApi.deleteSubtask(taskId, subtaskId));
+      return await this.persistSubtaskMutation(this.taskApi.deleteSubtask(taskId, subtaskId));
     }
 
     return result;
@@ -1368,6 +1371,35 @@ export class TaskService {
         this.activities.set(rollback.activities);
         this.mutationError.set('Thao tác chưa được lưu vì API từ chối hoặc mất kết nối. Trạng thái đã được hoàn tác.');
       });
+  }
+
+  private async persistSubtaskMutation(operation: Promise<TaskSubTaskMutationResponse>): Promise<TaskActionResult> {
+    const rollback = {
+      tasks: this.pendingTaskRollback?.tasks ?? this.tasks(),
+      activities: this.pendingTaskRollback?.activities ?? this.activities()
+    };
+    this.pendingTaskRollback = undefined;
+    this.mutationError.set(null);
+
+    try {
+      const response = await operation;
+      const persistedTask = this.normalizeTask(response.task);
+      this.tasks.update((tasks) => tasks.map((task) => (task.id === persistedTask.id ? persistedTask : task)));
+
+      return {
+        success: true,
+        task: persistedTask
+      };
+    } catch {
+      this.tasks.set(rollback.tasks);
+      this.activities.set(rollback.activities);
+      this.mutationError.set('Thao tác chưa được lưu vì API từ chối hoặc mất kết nối. Trạng thái đã được hoàn tác.');
+
+      return {
+        success: false,
+        message: 'Thao tác chưa được lưu. Vui lòng kiểm tra API hoặc thử lại.'
+      };
+    }
   }
 
   private formatDate(value: Date) {

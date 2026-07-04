@@ -36,6 +36,11 @@ export interface TaskDuplicateResponse extends TaskCreateResponse {
   task: Task;
 }
 
+export interface TaskSubTaskMutationResponse {
+  id?: EntityId;
+  task: Task;
+}
+
 export type TaskMutationResponse = void;
 
 export interface CreateTaskRequest {

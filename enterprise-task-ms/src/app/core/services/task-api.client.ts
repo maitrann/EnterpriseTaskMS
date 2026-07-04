@@ -17,6 +17,7 @@ import {
   TaskDuplicateResponse,
   TaskListQuery,
   TaskMutationResponse,
+  TaskSubTaskMutationResponse,
   TransferTaskAssigneeRequest,
   UpdateSubTaskRequest,
   UpdateTaskRequest,
@@ -91,15 +92,17 @@ export class TaskApiClient {
   }
 
   createSubtask(taskId: EntityId, payload: CreateSubTaskRequest) {
-    return firstValueFrom(this.http.post<TaskCreateResponse>(`${API_BASE_URL}/tasks/${taskId}/subtasks`, payload));
+    return firstValueFrom(this.http.post<TaskSubTaskMutationResponse>(`${API_BASE_URL}/tasks/${taskId}/subtasks`, payload));
   }
 
   updateSubtask(taskId: EntityId, subtaskId: EntityId, payload: UpdateSubTaskRequest) {
-    return firstValueFrom(this.http.put<TaskMutationResponse>(`${API_BASE_URL}/tasks/${taskId}/subtasks/${subtaskId}`, payload));
+    return firstValueFrom(
+      this.http.put<TaskSubTaskMutationResponse>(`${API_BASE_URL}/tasks/${taskId}/subtasks/${subtaskId}`, payload)
+    );
   }
 
   deleteSubtask(taskId: EntityId, subtaskId: EntityId) {
-    return firstValueFrom(this.http.delete<TaskMutationResponse>(`${API_BASE_URL}/tasks/${taskId}/subtasks/${subtaskId}`));
+    return firstValueFrom(this.http.delete<TaskSubTaskMutationResponse>(`${API_BASE_URL}/tasks/${taskId}/subtasks/${subtaskId}`));
   }
 
   private toQueryParams(query: TaskListQuery) {

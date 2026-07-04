@@ -92,6 +92,46 @@ public sealed class TasksControllerTests
         Assert.IsType<NoContentResult>(result);
     }
 
+    [Fact]
+    public async Task CreateSubTask_ReturnsRefreshedTaskSnapshot()
+    {
+        var subTaskId = Guid.Parse("44444444-4444-4444-4444-444444444444");
+        var refreshedTask = CreateTask(TaskId);
+        var commands = new NoopTaskCommands
+        {
+            CreateSubTaskResult = new TaskSubTaskMutationResult(TaskCommandResult.Success, subTaskId)
+        };
+        var controller = CreateController(new RecordingTaskQueries(refreshedTask), new FixedCurrentUserContext(ActorUserId), commands);
+
+        var result = await controller.CreateSubTask(TaskId, new CreateSubTaskRequest("Subtask", null, null, 50), CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.NotNull(ok.Value);
+        var id = Assert.IsType<Guid>(ok.Value.GetType().GetProperty("id")?.GetValue(ok.Value));
+        var task = Assert.IsType<TaskDto>(ok.Value.GetType().GetProperty("task")?.GetValue(ok.Value));
+        Assert.Equal(subTaskId, id);
+        Assert.Same(refreshedTask, task);
+    }
+
+    [Fact]
+    public async Task UpdateSubTask_ReturnsRefreshedTaskSnapshot()
+    {
+        var refreshedTask = CreateTask(TaskId);
+        var commands = new NoopTaskCommands
+        {
+            UpdateSubTaskResult = new TaskSubTaskMutationResult(TaskCommandResult.Success)
+        };
+        var controller = CreateController(new RecordingTaskQueries(refreshedTask), new FixedCurrentUserContext(ActorUserId), commands);
+
+        var result = await controller.UpdateSubTask(TaskId, Guid.NewGuid(), new UpdateSubTaskRequest("Updated", null, null, 100, true), CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.NotNull(ok.Value);
+        Assert.Null(ok.Value.GetType().GetProperty("id")?.GetValue(ok.Value));
+        var task = Assert.IsType<TaskDto>(ok.Value.GetType().GetProperty("task")?.GetValue(ok.Value));
+        Assert.Same(refreshedTask, task);
+    }
+
     private static TasksController CreateController(ITaskQueries queries, ICurrentUserContext currentUser, ITaskCommands? commands = null)
     {
         commands ??= new NoopTaskCommands();
@@ -192,6 +232,12 @@ public sealed class TasksControllerTests
 
         public TaskCommandResult ArchiveResult { get; init; } = TaskCommandResult.Success;
 
+        public TaskSubTaskMutationResult CreateSubTaskResult { get; init; } = new(TaskCommandResult.Success, TaskId);
+
+        public TaskSubTaskMutationResult UpdateSubTaskResult { get; init; } = new(TaskCommandResult.Success);
+
+        public TaskSubTaskMutationResult DeleteSubTaskResult { get; init; } = new(TaskCommandResult.Success);
+
         public Task<TaskCreateResult> CreateAsync(Guid actorUserId, CreateTaskRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(new TaskCreateResult(TaskCommandResult.Success, TaskId));
 
@@ -219,14 +265,14 @@ public sealed class TasksControllerTests
         public Task<TaskCommandResult> ReviewExtensionAsync(Guid actorUserId, Guid taskId, Guid requestId, ReviewTaskExtensionRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(TaskCommandResult.Success);
 
-        public Task<TaskCreateResult> CreateSubTaskAsync(Guid actorUserId, Guid taskId, CreateSubTaskRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(new TaskCreateResult(TaskCommandResult.Success, TaskId));
+        public Task<TaskSubTaskMutationResult> CreateSubTaskAsync(Guid actorUserId, Guid taskId, CreateSubTaskRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(CreateSubTaskResult);
 
-        public Task<TaskCommandResult> UpdateSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, UpdateSubTaskRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(TaskCommandResult.Success);
+        public Task<TaskSubTaskMutationResult> UpdateSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, UpdateSubTaskRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(UpdateSubTaskResult);
 
-        public Task<TaskCommandResult> DeleteSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, CancellationToken cancellationToken) =>
-            Task.FromResult(TaskCommandResult.Success);
+        public Task<TaskSubTaskMutationResult> DeleteSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, CancellationToken cancellationToken) =>
+            Task.FromResult(DeleteSubTaskResult);
     }
 
     private sealed class AllowAllTaskPolicyQueries : ITaskPolicyQueries

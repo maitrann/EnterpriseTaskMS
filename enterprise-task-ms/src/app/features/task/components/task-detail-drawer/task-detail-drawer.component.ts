@@ -155,13 +155,13 @@ export class TaskDetailDrawerComponent {
     }
   }
 
-  addSubtask() {
+  async addSubtask() {
     const title = this.newSubtaskTitle().trim();
     if (!title) {
       return;
     }
 
-    const result = this.taskService.createSubtask(this.task.id, {
+    const result = await this.taskService.createSubtask(this.task.id, {
       title,
       assigneeId: this.newSubtaskAssigneeId() ?? undefined,
       dueDate: this.fromDateInputValue(this.newSubtaskDueDate()),
@@ -178,12 +178,12 @@ export class TaskDetailDrawerComponent {
     }
   }
 
-  toggleSubtask(subtask: SubTask) {
-    this.applySubtaskResult(this.taskService.toggleSubtaskDone(this.task.id, subtask.id), 'Đã cập nhật nhiệm vụ con.');
+  async toggleSubtask(subtask: SubTask) {
+    this.applySubtaskResult(await this.taskService.toggleSubtaskDone(this.task.id, subtask.id), 'Đã cập nhật nhiệm vụ con.');
   }
 
-  deleteSubtask(id: EntityId) {
-    this.applySubtaskResult(this.taskService.deleteSubtask(this.task.id, id), 'Đã xóa nhiệm vụ con.');
+  async deleteSubtask(id: EntityId) {
+    this.applySubtaskResult(await this.taskService.deleteSubtask(this.task.id, id), 'Đã xóa nhiệm vụ con.');
   }
 
   acceptTask() {
@@ -323,7 +323,7 @@ export class TaskDetailDrawerComponent {
     this.editingTitle.set(subtask.title);
   }
 
-  saveEdit(subtask: SubTask) {
+  async saveEdit(subtask: SubTask) {
     const nextTitle = this.editingTitle().trim();
     if (!nextTitle) {
       this.cancelEdit();
@@ -331,30 +331,30 @@ export class TaskDetailDrawerComponent {
     }
 
     this.applySubtaskResult(
-      this.taskService.updateSubtask(this.task.id, subtask.id, { title: nextTitle }),
+      await this.taskService.updateSubtask(this.task.id, subtask.id, { title: nextTitle }),
       'Đã cập nhật nhiệm vụ con.'
     );
 
     this.editingSubtaskId.set(null);
   }
 
-  updateSubtaskProgress(subtask: SubTask, value: string | number) {
+  async updateSubtaskProgress(subtask: SubTask, value: string | number) {
     this.applySubtaskResult(
-      this.taskService.updateSubtask(this.task.id, subtask.id, { progress: Number(value) }),
+      await this.taskService.updateSubtask(this.task.id, subtask.id, { progress: Number(value) }),
       'Đã cập nhật tiến độ nhiệm vụ con.'
     );
   }
 
-  updateSubtaskAssignee(subtask: SubTask, value: EntityId | null) {
+  async updateSubtaskAssignee(subtask: SubTask, value: EntityId | null) {
     this.applySubtaskResult(
-      this.taskService.updateSubtask(this.task.id, subtask.id, { assigneeId: value ?? undefined }),
+      await this.taskService.updateSubtask(this.task.id, subtask.id, { assigneeId: value ?? undefined }),
       'Đã cập nhật người xử lý nhiệm vụ con.'
     );
   }
 
-  updateSubtaskDueDate(subtask: SubTask, value: string) {
+  async updateSubtaskDueDate(subtask: SubTask, value: string) {
     this.applySubtaskResult(
-      this.taskService.updateSubtask(this.task.id, subtask.id, { dueDate: this.fromDateInputValue(value) }),
+      await this.taskService.updateSubtask(this.task.id, subtask.id, { dueDate: this.fromDateInputValue(value) }),
       'Đã cập nhật deadline nhiệm vụ con.'
     );
   }

@@ -5,6 +5,7 @@ public static class PermissionCodes
     public const string TaskCreate = "task.create";
     public const string TaskUpdate = "task.update";
     public const string TaskAssign = "task.assign";
+    public const string TaskOverrideSubtaskDueDate = "task.override_subtask_due_date";
     public const string TaskClose = "task.close";
     public const string TaskReopen = "task.reopen";
     public const string CommentCreate = "comment.create";
