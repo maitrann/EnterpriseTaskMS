@@ -80,7 +80,7 @@ export class ProjectComponent {
       return 'Chưa chọn';
     }
 
-    return this.formOptions().users.find((user) => user.id === userId)?.label ?? `NV-${String(userId).slice(0, 8)}`;
+    return this.formOptions().users.find((user) => user.id === userId)?.label ?? 'Chưa phân công';
   }
 
   getDueClass(task: Task) {

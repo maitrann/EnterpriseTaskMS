@@ -1,4 +1,6 @@
 <div class="modal-backdrop" (click)="close.emit()">
+  <p-confirmDialog styleClass="etms-confirm-dialog"></p-confirmDialog>
+
   <section class="modal" (click)="$event.stopPropagation()">
     <header class="modal-header">
       <div class="header-copy">
@@ -181,11 +183,19 @@
             <span class="ui-pill ui-pill-info">{{ statusLabel }}</span>
           </div>
 
-          <input class="progress-slider" type="range" min="0" max="100" [(ngModel)]="task.progress" />
+          <input
+            class="progress-slider"
+            type="range"
+            min="0"
+            max="100"
+            [ngModel]="task.progress"
+            (ngModelChange)="updateProgress($event)" />
 
           <div class="progress-bar">
             <div class="progress-fill" [style.width.%]="task.progress"></div>
           </div>
+
+          <small class="field-helper progress-guard" *ngIf="progressGuardMessage()">{{ progressGuardMessage() }}</small>
         </div>
       </section>
 

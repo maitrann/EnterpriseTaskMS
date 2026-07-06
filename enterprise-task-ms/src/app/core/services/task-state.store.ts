@@ -1,5 +1,6 @@
 import { Inject, Injectable, signal } from '@angular/core';
 
+import { ENABLE_MOCK_FALLBACK } from '../constants/app.constants';
 import { TASK_DATA_SOURCE, TaskDataSource } from '../data-sources/task.datasource';
 import { TaskFormOptions } from '../models/task-form.model';
 import { TaskActivity } from '../models/task-activity.model';
@@ -20,8 +21,10 @@ export class TaskStateStore {
   });
 
   constructor(@Inject(TASK_DATA_SOURCE) taskDataSource: TaskDataSource) {
-    this.tasks.set(taskDataSource.getTasks());
-    this.activities.set(taskDataSource.getTaskActivities());
-    this.formOptions.set(taskDataSource.getTaskFormOptions());
+    if (ENABLE_MOCK_FALLBACK) {
+      this.tasks.set(taskDataSource.getTasks());
+      this.activities.set(taskDataSource.getTaskActivities());
+      this.formOptions.set(taskDataSource.getTaskFormOptions());
+    }
   }
 }

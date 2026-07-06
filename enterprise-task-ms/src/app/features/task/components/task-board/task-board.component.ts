@@ -8,6 +8,8 @@ import {
   moveItemInArray,
   transferArrayItem
 } from '@angular/cdk/drag-drop';
+import { MessageService } from 'primeng/api';
+import { ToastModule } from 'primeng/toast';
 
 import {
   canTransitionTaskStatus,
@@ -39,11 +41,13 @@ type TaskStatusView = 'focus' | 'active' | 'closing' | 'all';
     CommonModule,
     DragDropModule,
     CustomSelectComponent,
+    ToastModule,
     TaskCardComponent,
     TaskCreateModalComponent,
     TaskDetailDrawerComponent,
     TaskEditModalComponent
   ],
+  providers: [MessageService],
   templateUrl: './task-board.component.html',
   styleUrl: './task-board.component.scss'
 })
@@ -54,6 +58,7 @@ export class TaskBoardComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly projectService = inject(ProjectService);
   private readonly taskService = inject(TaskService);
+  private readonly messageService = inject(MessageService);
   private readonly statusPresets = {
     focus: [
       TASK_STATUS_IDS.MOI_TAO,
@@ -193,7 +198,9 @@ export class TaskBoardComponent implements OnInit {
           sortDirection: 'Desc'
         };
 
-        void this.taskService.loadTaskList(query);
+        void this.taskService.loadTaskList(query, {
+          includeSnapshotData: this.formOptions().departments.length === 0
+        });
       });
   }
 
@@ -271,10 +278,27 @@ export class TaskBoardComponent implements OnInit {
     this.isCreateModalOpen.set(false);
   }
 
-  createTask(payload: CreateTaskInput) {
-    const createdTask = this.taskService.createTask(payload);
-    this.isCreateModalOpen.set(false);
-    this.selectedTask.set(createdTask);
+  async createTask(payload: CreateTaskInput) {
+    const result = await this.taskService.createTask(payload);
+
+    if (result.success && result.task) {
+      this.transitionMessage.set('');
+      this.messageService.add({
+        severity: 'success',
+        summary: 'Tạo công việc thành công',
+        detail: result.task.title
+      });
+      this.isCreateModalOpen.set(false);
+      this.selectedTask.set(result.task);
+      return;
+    }
+
+    this.transitionMessage.set(result.message ?? 'Không thể tạo công việc.');
+    this.messageService.add({
+      severity: 'error',
+      summary: 'Không thể tạo công việc',
+      detail: result.message ?? 'Vui lòng kiểm tra API hoặc thử lại.'
+    });
   }
 
   closeEditModal() {

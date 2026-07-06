@@ -10,3 +10,250 @@ html, body {
   background: var(--etms-bg-app);
   color: var(--etms-text-primary);
 }
+
+.prime-custom-select-panel {
+  max-width: min(420px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid var(--etms-border);
+  border-radius: 8px;
+  background: var(--etms-surface);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+  color: var(--etms-text-primary);
+}
+
+.prime-custom-select-panel .p-select-list,
+.prime-custom-select-panel .p-multiselect-list {
+  padding: 6px;
+}
+
+.prime-custom-select-panel .p-select-option,
+.prime-custom-select-panel .p-multiselect-option {
+  min-height: 42px;
+  align-items: center;
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: var(--etms-text-primary);
+  font-size: 0.88rem;
+}
+
+.prime-custom-select-panel .p-select-option:not(.p-disabled):hover,
+.prime-custom-select-panel .p-multiselect-option:not(.p-disabled):hover,
+.prime-custom-select-panel .p-select-option.p-focus,
+.prime-custom-select-panel .p-multiselect-option.p-focus {
+  background: var(--etms-primary-soft);
+  color: #1d4ed8;
+}
+
+.prime-custom-select-panel .p-select-option.p-select-option-selected,
+.prime-custom-select-panel .p-multiselect-option.p-multiselect-option-selected {
+  background: rgba(20, 184, 166, 0.1);
+  color: var(--etms-text-primary);
+  font-weight: 700;
+}
+
+.prime-custom-select-panel .p-select-filter,
+.prime-custom-select-panel .p-multiselect-filter {
+  width: 100%;
+  border: 1px solid var(--etms-border);
+  border-radius: 8px;
+  background: var(--etms-surface);
+  padding: 9px 10px;
+  color: var(--etms-text-primary);
+  outline: 0;
+}
+
+.prime-custom-select-panel .p-select-filter:enabled:focus,
+.prime-custom-select-panel .p-multiselect-filter:enabled:focus,
+.prime-custom-select-panel .p-inputtext:enabled:focus {
+  border-color: rgba(37, 99, 235, 0.48);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  outline: 0;
+}
+
+.prime-custom-select-panel .p-select-filter-container,
+.prime-custom-select-panel .p-multiselect-filter-container {
+  padding: 8px;
+}
+
+.etms-toast.p-toast {
+  width: min(380px, calc(100vw - 32px));
+}
+
+.etms-toast .p-toast-message {
+  overflow: hidden;
+  border: 1px solid var(--etms-border-strong);
+  border-radius: 12px;
+  background: var(--etms-surface);
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.16);
+  color: var(--etms-text-primary);
+}
+
+.etms-toast .p-toast-message-content {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 14px 14px 16px;
+}
+
+.etms-toast .p-toast-message-icon {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 0.95rem;
+}
+
+.etms-toast .p-toast-summary {
+  display: block;
+  color: var(--etms-text-primary);
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.etms-toast .p-toast-detail {
+  margin-top: 4px;
+  color: var(--etms-text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.etms-toast .p-toast-close-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  color: var(--etms-text-secondary);
+}
+
+.etms-toast .p-toast-close-button:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--etms-text-primary);
+}
+
+.etms-toast .p-toast-message-success {
+  border-color: rgba(16, 185, 129, 0.32);
+  background: linear-gradient(90deg, #ecfdf5 0%, #ffffff 56%);
+  box-shadow: 0 18px 42px rgba(5, 150, 105, 0.14);
+}
+
+.etms-toast .p-toast-message-success .p-toast-message-icon {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.etms-toast .p-toast-message-error {
+  border-color: rgba(239, 68, 68, 0.32);
+  background: linear-gradient(90deg, #fef2f2 0%, #ffffff 56%);
+  box-shadow: 0 18px 42px rgba(220, 38, 38, 0.12);
+}
+
+.etms-toast .p-toast-message-error .p-toast-message-icon {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.etms-toast .p-toast-message-warn {
+  border-color: rgba(245, 158, 11, 0.34);
+  background: linear-gradient(90deg, #fffbeb 0%, #ffffff 56%);
+}
+
+.etms-toast .p-toast-message-warn .p-toast-message-icon {
+  background: #f59e0b;
+  color: #ffffff;
+}
+
+.etms-toast .p-toast-message-info {
+  border-color: rgba(37, 99, 235, 0.28);
+  background: linear-gradient(90deg, #eff6ff 0%, #ffffff 56%);
+}
+
+.etms-toast .p-toast-message-info .p-toast-message-icon {
+  background: var(--etms-primary);
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .etms-toast .p-toast-message {
+  background: var(--etms-surface);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.32);
+}
+
+:root[data-theme='dark'] .etms-toast .p-toast-message-success {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.18) 0%, var(--etms-surface) 62%);
+}
+
+:root[data-theme='dark'] .etms-toast .p-toast-message-error {
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.16) 0%, var(--etms-surface) 62%);
+}
+
+:root[data-theme='dark'] .etms-toast .p-toast-message-warn {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.16) 0%, var(--etms-surface) 62%);
+}
+
+:root[data-theme='dark'] .etms-toast .p-toast-message-info {
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.16) 0%, var(--etms-surface) 62%);
+}
+
+.etms-confirm-dialog {
+  width: min(440px, calc(100vw - 32px));
+  border: 1px solid var(--etms-border-strong);
+  border-radius: 12px;
+  background: var(--etms-surface);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  color: var(--etms-text-primary);
+}
+
+.etms-confirm-dialog .p-dialog-header,
+.etms-confirm-dialog .p-dialog-content,
+.etms-confirm-dialog .p-dialog-footer {
+  background: transparent;
+  color: var(--etms-text-primary);
+}
+
+.etms-confirm-dialog .p-dialog-header {
+  padding: 18px 20px 8px;
+}
+
+.etms-confirm-dialog .p-dialog-title {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.etms-confirm-dialog .p-dialog-content {
+  padding: 12px 20px;
+  color: var(--etms-text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.etms-confirm-dialog .p-confirmdialog-icon {
+  color: #f59e0b;
+}
+
+.etms-confirm-dialog .p-dialog-footer {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 8px 20px 18px;
+}
+
+.etms-confirm-dialog .p-button {
+  min-height: 38px;
+  border-radius: 999px;
+  padding: 0 16px;
+  font-weight: 800;
+}
+
+.etms-confirm-dialog .p-confirmdialog-accept-button {
+  border-color: #0f172a;
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.etms-confirm-dialog .p-confirmdialog-reject-button {
+  border-color: var(--etms-border-strong);
+  background: var(--etms-surface);
+  color: var(--etms-text-primary);
+}

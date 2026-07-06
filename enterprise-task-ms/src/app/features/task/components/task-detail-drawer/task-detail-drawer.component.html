@@ -257,6 +257,10 @@
       </div>
 
       <div class="subtask-list">
+        <div class="subtask-empty" *ngIf="!subtasks().length">
+          Chưa có nhiệm vụ con cho công việc này.
+        </div>
+
         <div class="subtask-item" *ngFor="let sub of subtasks()">
           <div class="subtask-main">
             <input type="checkbox" [checked]="sub.done" (change)="toggleSubtask(sub)" />
@@ -356,7 +360,7 @@
         </div>
       </div>
 
-      <app-task-activity-timeline [activities]="taskActivities()"></app-task-activity-timeline>
+      <app-task-activity-timeline [activities]="taskActivities()" [users]="formOptions.users"></app-task-activity-timeline>
     </section>
   </div>
 </aside>

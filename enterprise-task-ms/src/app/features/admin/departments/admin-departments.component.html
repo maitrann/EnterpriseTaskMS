@@ -57,9 +57,10 @@
       </label>
 
       <label class="field compact">
-        <span>Mã phòng ban</span>
+        <span>Mã phòng ban *</span>
         <input
           type="text"
+          required
           [ngModel]="form().code ?? ''"
           (ngModelChange)="updateForm('code', $event || null)"
           placeholder="VD: HR" />

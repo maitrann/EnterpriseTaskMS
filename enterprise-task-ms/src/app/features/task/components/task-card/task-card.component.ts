@@ -2,6 +2,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
 import { TASK_STATUS_IDS } from '../../../../core/constants/task-status.constants';
+import { TaskMemberOption } from '../../../../core/models/task-form.model';
 import { Task } from '../../../../core/models/task.model';
 
 @Component({
@@ -14,6 +15,7 @@ import { Task } from '../../../../core/models/task.model';
 export class TaskCardComponent {
   @Input() task!: Task;
   @Input() canEdit = true;
+  @Input() users: TaskMemberOption[] = [];
 
   @Output() open = new EventEmitter<Task>();
   @Output() edit = new EventEmitter<void>();
@@ -73,7 +75,11 @@ export class TaskCardComponent {
   }
 
   get assigneeLabel() {
-    return `NV-${String(this.task.assigneeId ?? 0).padStart(2, '0')}`;
+    if (!this.task.assigneeId) {
+      return 'Chưa phân công';
+    }
+
+    return this.users.find((user) => user.id === this.task.assigneeId)?.label ?? 'Chưa phân công';
   }
 
   get estimatedLabel() {

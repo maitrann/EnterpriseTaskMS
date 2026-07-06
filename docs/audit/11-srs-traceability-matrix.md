@@ -706,6 +706,16 @@ Verification gap:
 
 Traceability note: P1-06 automated verification is green for domain policy, API contract and Angular compile/unit checks. `SUBTASK-01` and `SUBTASK-02` remain `PARTIAL` because DB-backed trigger/context, concurrent mutation and browser mutation behavior were not proven live in this session.
 
+### P1-06F - Parent Progress Edit Guard
+
+Evidence added after P1-06E:
+- Backend edit-path guard: `PostgresTaskCommands.UpdateAsync` now reconciles manual parent progress edits with `subtask_progress_auto_sync`. With exactly one subtask, the command synchronizes that subtask progress/done state to the parent value and reapplies the parent rollup in the same transaction.
+- Multi-subtask invariant: when a task has two or more subtasks, `PUT /api/tasks/{id}` rejects direct parent progress edits that diverge from the aggregate, unless the request explicitly confirms completing all subtasks at `100%`.
+- Frontend guard: `TaskEditModalComponent` mirrors the backend rule before save. One-subtask parent progress edits update that subtask draft; two-or-more-subtask edits are blocked with a PrimeNG confirmation only for the "complete all" case, otherwise users are directed to edit individual subtask progress.
+- API contract: `UpdateTaskRequest` / Angular `UpdateTaskRequest` include `confirmCompleteSubtasks` so completing multiple subtasks from the parent progress slider requires an explicit user confirmation.
+
+Traceability note: `SUBTASK-02` remains `PARTIAL` because the drift guard is now implemented in backend and frontend, but live Supabase/browser verification and DB-backed concurrency tests are still outstanding.
+
 ## Overall Verdict
 
 The repository is a credible full-stack foundation and supports a focused task/request demo, but it is not yet an end-to-end implementation of the SRS. The most valuable next work is to add DB-backed integration tests for auth refresh/replay, transaction rollback and authorization scope, then complete server-side list contracts. Realtime/jobs/files/reports and AI should remain explicitly marked as roadmap capabilities until runtime paths and tests exist.

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { API_BASE_URL } from '../constants/app.constants';
+import { API_BASE_URL, ENABLE_MOCK_FALLBACK } from '../constants/app.constants';
 import { TASK_STATUS_IDS, TASK_TERMINAL_STATUS_IDS } from '../constants/task-status.constants';
 import { EntityId } from '../models/common-id.model';
 import { Project } from '../models/project.model';
@@ -80,7 +80,7 @@ const PROJECT_MOCK: Project[] = [
 
 @Injectable({ providedIn: 'root' })
 export class ProjectService {
-  readonly projects = signal<Project[]>(PROJECT_MOCK.map((project) => ({ ...project })));
+  readonly projects = signal<Project[]>(ENABLE_MOCK_FALLBACK ? PROJECT_MOCK.map((project) => ({ ...project })) : []);
 
   constructor(private readonly http: HttpClient) {
     void this.loadFromApi();
@@ -103,7 +103,9 @@ export class ProjectService {
         }))
       );
     } catch {
-      // Keep mock projects while the API is offline.
+      if (!ENABLE_MOCK_FALLBACK) {
+        this.projects.set([]);
+      }
     }
   }
 

@@ -98,7 +98,12 @@ public sealed record TaskActivityDto(
     string? NewValue,
     DateTimeOffset CreatedAt);
 
-public sealed record TaskMemberOptionDto(Guid Id, string Label, string Role, long? DepartmentId);
+public sealed record TaskMemberOptionDto(
+    Guid Id,
+    string Label,
+    string Role,
+    long? DepartmentId,
+    IReadOnlyList<long> ScopedDepartmentIds);
 
 public sealed record TaskDepartmentOptionDto(long Id, string Label);
 

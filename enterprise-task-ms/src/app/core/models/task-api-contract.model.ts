@@ -67,6 +67,7 @@ export interface UpdateTaskRequest extends CreateTaskRequest {
   statusId?: BigIntId;
   progress: number;
   actualHours?: number;
+  confirmCompleteSubtasks?: boolean;
 }
 
 export interface UpdateTaskStatusRequest {

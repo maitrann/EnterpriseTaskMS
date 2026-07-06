@@ -39,7 +39,8 @@ public sealed record UpdateTaskRequest(
     string? SecurityLevel,
     Guid[]? CollaboratorIds,
     Guid[]? WatcherIds,
-    string[]? Tags);
+    string[]? Tags,
+    bool ConfirmCompleteSubtasks = false);
 
 public sealed record UpdateTaskStatusRequest(long StatusId, string? Note);
 

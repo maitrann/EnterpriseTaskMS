@@ -60,6 +60,7 @@ export interface Task {
   archivedAt?: Date;
   archivedBy?: EntityId;
   archiveReason?: string;
+  confirmCompleteSubtasks?: boolean;
   createdAt: Date;
   updatedAt?: Date;
 }

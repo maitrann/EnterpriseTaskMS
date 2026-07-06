@@ -376,6 +376,16 @@ textarea.action-input {
   font-weight: 700;
 }
 
+.subtask-empty {
+  padding: 14px 16px;
+  border: 1px dashed var(--etms-border-strong);
+  border-radius: 8px;
+  background: rgba(248, 250, 252, 0.72);
+  color: var(--etms-text-secondary);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
 .subtask-item {
   display: flex;
   flex-direction: column;

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, Input, signal } from '@angular/core';
 
 import { TaskActivity } from '../../../../core/models/task-activity.model';
+import { TaskMemberOption } from '../../../../core/models/task-form.model';
 
 @Component({
   selector: 'app-task-activity-timeline',
@@ -15,6 +16,8 @@ export class TaskActivityTimelineComponent {
     this._activities.set(value ?? []);
   }
 
+  @Input() users: TaskMemberOption[] = [];
+
   private readonly _activities = signal<TaskActivity[]>([]);
 
   readonly activitiesSorted = computed(() =>
@@ -24,8 +27,48 @@ export class TaskActivityTimelineComponent {
     )
   );
 
+  getActorLabel(activity: TaskActivity) {
+    if (activity.actorLabel) {
+      return activity.actorLabel;
+    }
+
+    if (!activity.userId) {
+      return 'Hệ thống';
+    }
+
+    return this.users.find((user) => user.id === activity.userId)?.label ?? 'Người dùng';
+  }
+
+  getValueLabel(value?: string) {
+    if (!value) {
+      return '';
+    }
+
+    const userId = value.match(/^User\s+(.+)$/i)?.[1]?.trim();
+    if (!userId) {
+      return value;
+    }
+
+    return this.users.find((user) => user.id === userId)?.label ?? 'Người dùng';
+  }
+
+  getOldValueFallback(activity: TaskActivity) {
+    return activity.actionType === 'subtask_create' ? 'Tạo mới' : 'Truoc do';
+  }
+
   getActionText(activity: TaskActivity) {
     switch (activity.actionType) {
+      case 'CREATE_TASK':
+      case 'create_task':
+        return 'tạo công việc';
+      case 'subtask_create':
+        return 'thêm nhiệm vụ con';
+      case 'subtask_update':
+        return 'cập nhật nhiệm vụ con';
+      case 'subtask_toggle':
+        return 'đổi trạng thái nhiệm vụ con';
+      case 'subtask_delete':
+        return 'xóa nhiệm vụ con';
       case 'status_change':
         return 'cập nhật trạng thái';
       case 'priority_change':

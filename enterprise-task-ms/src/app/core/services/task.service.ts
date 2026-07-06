@@ -96,7 +96,7 @@ export class TaskService {
         this.applyTaskPage(taskPage);
       }
     } catch {
-      // Keep the seeded mock state visible when the API is not running yet.
+      // Keep the current state unchanged when the API is not reachable.
     } finally {
       if (requestId === this.taskListRequestId) {
         this.isTaskListLoading.set(false);
@@ -149,68 +149,18 @@ export class TaskService {
       }));
   }
 
-  createTask(input: CreateTaskInput) {
-    const rollbackTasks = this.tasks();
-    const rollbackActivities = this.activities();
-    const nextId = this.createLocalId();
-    const now = new Date();
-    const nextTask: Task = {
-      id: nextId,
-      code: `CV-${this.formatLocalCode(nextId)}`,
-      projectId: input.projectId,
-      parentTaskId: input.parentTaskId,
-      title: input.title.trim(),
-      description: input.description?.trim(),
-      taskType: input.taskType,
-      departmentId: input.departmentId,
-      statusId: 1,
-      priorityId: input.priorityId ?? 2,
-      urgencyLevel: input.urgencyLevel,
-      securityLevel: input.securityLevel,
-      reporterId: this.authService.user()?.id ?? 1,
-      assigneeId: input.assigneeId,
-      collaboratorIds: [...(input.collaboratorIds ?? [])],
-      watcherIds: [...input.watcherIds],
-      startDate: input.startDate,
-      dueDate: input.dueDate,
-      progress: 0,
-      source: input.source,
-      attachmentNames: [...input.attachmentNames],
-      tags: [...input.tags],
-      processingNotes: [],
-      extensionRequests: [],
-      subtasks: [],
-      subtaskProgressAutoSync: true,
-      estimatedHours: input.estimatedHours ?? 0,
-      actualHours: 0,
-      createdAt: now,
-      updatedAt: now
-    };
+  async createTask(input: CreateTaskInput): Promise<TaskActionResult> {
+    this.mutationError.set(null);
 
-    this.tasks.update((tasks) => [nextTask, ...tasks]);
-
-    this.activities.update((activities) => [
-      {
-        id: Date.now(),
-        taskId: nextTask.id,
-        userId: 1,
-        actionType: 'CREATE_TASK',
-        newValue: nextTask.title,
-        createdAt: now
-      },
-      ...activities
-    ]);
-
-    this.persistTaskMutation(
-      this.taskApi
-      .createTask({
+    try {
+      const response = await this.taskApi.createTask({
         title: input.title,
         description: input.description,
         taskType: input.taskType,
-        projectId: input.projectId,
-        parentTaskId: input.parentTaskId,
+        projectId: this.toApiUuid(input.projectId),
+        parentTaskId: this.toApiUuid(input.parentTaskId),
         departmentId: input.departmentId,
-        assigneeId: input.assigneeId,
+        assigneeId: this.toApiUuid(input.assigneeId),
         priorityId: input.priorityId,
         urgencyLevel: input.urgencyLevel,
         securityLevel: input.securityLevel,
@@ -218,15 +168,27 @@ export class TaskService {
         dueDate: this.toApiDate(input.dueDate),
         estimatedHours: input.estimatedHours,
         source: input.source,
-        collaboratorIds: input.collaboratorIds,
-        watcherIds: input.watcherIds,
+        collaboratorIds: this.toApiUuids(input.collaboratorIds),
+        watcherIds: this.toApiUuids(input.watcherIds),
         tags: input.tags
-      }),
-      rollbackTasks,
-      rollbackActivities
-    );
+      });
 
-    return nextTask;
+      const persistedTask = await this.taskApi.getTask(response.id).then((task) => this.normalizeTask(task));
+      this.tasks.update((tasks) => [persistedTask, ...tasks.filter((task) => task.id !== persistedTask.id)]);
+      this.recordActivity(persistedTask.id, 'CREATE_TASK', undefined, persistedTask.title);
+
+      return {
+        success: true,
+        task: persistedTask
+      };
+    } catch {
+      this.mutationError.set('Khong the tao cong viec. Vui long kiem tra API hoac thu lai.');
+
+      return {
+        success: false,
+        message: 'Khong the tao cong viec. Vui long kiem tra API hoac thu lai.'
+      };
+    }
   }
 
   acceptTask(taskId: EntityId) {
@@ -539,7 +501,7 @@ export class TaskService {
           subtasks: [...subtasks, nextSubtask]
         }),
       'subtask_create',
-      undefined,
+      'Tạo mới',
       title
     );
 
@@ -588,6 +550,20 @@ export class TaskService {
     }
 
     const progress = this.normalizeProgress(changes.progress ?? subtask.progress);
+    const activityChange = this.getSubtaskActivityChange(subtask, {
+      title,
+      assigneeId: changes.assigneeId === undefined ? subtask.assigneeId : changes.assigneeId,
+      dueDate,
+      progress
+    });
+
+    if (!activityChange) {
+      return {
+        success: true,
+        task
+      };
+    }
+
     const now = Date.now();
 
     const result = this.applyTaskAction(
@@ -611,8 +587,8 @@ export class TaskService {
           )
         }),
       'subtask_update',
-      subtask.title,
-      title
+      activityChange.oldValue,
+      activityChange.newValue
     );
 
     if (result.success) {
@@ -667,8 +643,8 @@ export class TaskService {
           )
         }),
       'subtask_toggle',
-      subtask.done ? 'Done' : 'Open',
-      nextDone ? 'Done' : 'Open'
+      subtask.done ? 'Hoàn thành' : 'Chưa hoàn thành',
+      nextDone ? 'Hoàn thành' : 'Chưa hoàn thành'
     );
 
     if (result.success) {
@@ -710,7 +686,7 @@ export class TaskService {
         }),
       'subtask_delete',
       subtask.title,
-      undefined
+      'Đã xóa'
     );
 
     if (result.success) {
@@ -1012,7 +988,8 @@ export class TaskService {
       securityLevel: task.securityLevel,
       collaboratorIds: task.collaboratorIds ?? [],
       watcherIds: task.watcherIds ?? [],
-      tags: task.tags ?? []
+      tags: task.tags ?? [],
+      confirmCompleteSubtasks: task.confirmCompleteSubtasks ?? false
     };
   }
 
@@ -1146,38 +1123,50 @@ export class TaskService {
   }
 
   private getTaskSubtasks(task: Task) {
-    return task.subtasks?.length ? this.cloneSubtasks(task.subtasks) : this.createDefaultSubtasks(task);
+    return this.cloneSubtasks(task.subtasks);
   }
 
-  private createDefaultSubtasks(task: Task): SubTask[] {
-    const baseTitles = [
-      'Xác nhận phạm vi và đầu việc liên quan',
-      'Cập nhật tiến độ và minh chứng xử lý',
-      'Rà soát kết quả trước khi bàn giao'
-    ];
-
-    return baseTitles.map((title, index) => {
-      const progress =
-        index === 0
-          ? task.progress >= 35
-            ? 100
-            : task.progress
-          : index === 1
-            ? Math.max(0, task.progress - 35)
-            : Math.max(0, task.progress - 70);
-
+  private getSubtaskActivityChange(
+    previous: SubTask,
+    next: Pick<SubTask, 'title' | 'assigneeId' | 'dueDate' | 'progress'>
+  ) {
+    if (previous.title !== next.title) {
       return {
-        id: this.createLocalId((typeof task.id === 'number' ? task.id * 100 : Date.now()) + index + 1),
-        taskId: task.id,
-        title,
-        assigneeId: task.assigneeId,
-        dueDate: task.dueDate,
-        progress: Math.min(100, progress),
-        done: progress >= 100,
-        createdAt: Date.now() - index * 3600000,
-        order: index + 1
+        oldValue: `Tiêu đề: ${previous.title}`,
+        newValue: `Tiêu đề: ${next.title}`
       };
-    });
+    }
+
+    if ((previous.assigneeId ?? null) !== (next.assigneeId ?? null)) {
+      return {
+        oldValue: `Người xử lý: ${this.resolveActivityUserLabel(previous.assigneeId)}`,
+        newValue: `Người xử lý: ${this.resolveActivityUserLabel(next.assigneeId)}`
+      };
+    }
+
+    if (this.getTime(previous.dueDate) !== this.getTime(next.dueDate)) {
+      return {
+        oldValue: `Deadline: ${previous.dueDate ? this.formatDate(previous.dueDate) : 'Chưa có hạn'}`,
+        newValue: `Deadline: ${next.dueDate ? this.formatDate(next.dueDate) : 'Chưa có hạn'}`
+      };
+    }
+
+    if (this.normalizeProgress(previous.progress) !== this.normalizeProgress(next.progress)) {
+      return {
+        oldValue: `Tiến độ: ${this.normalizeProgress(previous.progress)}%`,
+        newValue: `Tiến độ: ${this.normalizeProgress(next.progress)}%`
+      };
+    }
+
+    return null;
+  }
+
+  private resolveActivityUserLabel(userId?: EntityId | null) {
+    if (!userId) {
+      return 'Chưa chọn';
+    }
+
+    return this.formOptions().users.find((user) => user.id === userId)?.label ?? 'Người dùng';
   }
 
   private calculateSubtaskProgress(subtasks: SubTask[]) {
@@ -1466,6 +1455,14 @@ export class TaskService {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  private toApiUuid(value?: EntityId | null) {
+    return typeof value === 'string' && value.trim() ? value : undefined;
+  }
+
+  private toApiUuids(values?: EntityId[]) {
+    return values?.filter((value): value is string => typeof value === 'string' && !!value.trim()) ?? [];
   }
 
   private createLocalId(seed = Date.now()): EntityId {

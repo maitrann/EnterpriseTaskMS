@@ -64,7 +64,7 @@ export class TaskCreateModalComponent {
     estimatedHours: null,
     attachmentNames: [],
     tags: [],
-    projectId: 1,
+    projectId: null,
     source: ''
   });
 
@@ -99,7 +99,7 @@ export class TaskCreateModalComponent {
       return users;
     }
 
-    return users.filter((user) => user.departmentId === departmentId);
+    return users.filter((user) => this.isUserInDepartment(user, departmentId));
   });
 
   readonly taskTypeOptions = computed<CustomSelectOption[]>(() => [
@@ -237,12 +237,21 @@ export class TaskCreateModalComponent {
       value: user.id,
       label: user.label,
       description: user.role,
-      groupLabel: this.getDepartmentLabel(user.departmentId)
+      groupLabel: this.getUserDepartmentLabel(user)
     };
   }
 
   private isCrossDepartmentTask() {
     return this.draft().taskType === 'lien-phong';
+  }
+
+  private isUserInDepartment(user: TaskMemberOption, departmentId: number) {
+    return user.departmentId === departmentId || (user.scopedDepartmentIds ?? []).includes(departmentId);
+  }
+
+  private getUserDepartmentLabel(user: TaskMemberOption) {
+    const departmentId = user.departmentId ?? user.scopedDepartmentIds?.[0];
+    return departmentId ? this.getDepartmentLabel(departmentId) : 'Chua gan phong ban';
   }
 
   private getDepartmentLabel(departmentId: number) {

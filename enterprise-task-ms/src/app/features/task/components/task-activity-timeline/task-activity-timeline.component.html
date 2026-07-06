@@ -5,14 +5,14 @@
 
       <div class="activity-content">
         <div class="activity-main">
-          <strong>User {{ activity.userId }}</strong>
+          <strong>{{ getActorLabel(activity) }}</strong>
           <span>{{ getActionText(activity) }}</span>
         </div>
 
         <div class="activity-change" *ngIf="activity.oldValue || activity.newValue">
-          <span>{{ activity.oldValue || 'Truoc do' }}</span>
+          <span>{{ activity.oldValue ? getValueLabel(activity.oldValue) : getOldValueFallback(activity) }}</span>
           <span class="change-arrow">-></span>
-          <span>{{ activity.newValue || 'Gia tri moi' }}</span>
+          <span>{{ activity.newValue ? getValueLabel(activity.newValue) : 'Gia tri moi' }}</span>
         </div>
 
         <div class="activity-time">{{ formatTime(activity.createdAt) }}</div>

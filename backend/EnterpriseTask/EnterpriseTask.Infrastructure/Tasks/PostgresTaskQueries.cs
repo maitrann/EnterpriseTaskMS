@@ -353,6 +353,8 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
             SELECT d.id, d.name
             FROM departments d
             WHERE
+              d.is_active = TRUE
+              AND (
               EXISTS (
                 SELECT 1
                 FROM user_roles ur
@@ -372,6 +374,7 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
                 WHERE uds.user_id = @actorUserId
                   AND uds.department_id = d.id
               )
+              )
             ORDER BY d.name;
             """,
             reader => new TaskDepartmentOptionDto(reader.GetInt64Value("id"), reader.GetStringValue("name")),
@@ -381,8 +384,10 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
         var users = await QueryAsync(
             """
             SELECT p.id, COALESCE(p.full_name, p.email, p.employee_code, p.id::text) AS label,
-                   COALESCE(p.job_title, '') AS role, p.department_id
+                   COALESCE(p.job_title, '') AS role, p.department_id,
+                   COALESCE(array_remove(array_agg(DISTINCT uds.department_id ORDER BY uds.department_id), NULL), ARRAY[]::bigint[]) AS scoped_department_ids
             FROM profiles p
+            LEFT JOIN user_department_scopes uds ON uds.user_id = p.id
             WHERE is_active = TRUE
               AND (
                 p.id = @actorUserId
@@ -395,13 +400,15 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
                     AND perm.code = 'task.assign'
                 )
               )
+            GROUP BY p.id, p.full_name, p.email, p.employee_code, p.job_title, p.department_id
             ORDER BY label;
             """,
             reader => new TaskMemberOptionDto(
                 reader.GetGuidValue("id"),
                 reader.GetStringValue("label"),
                 reader.GetStringValue("role"),
-                reader.GetNullableInt64("department_id")),
+                reader.GetNullableInt64("department_id"),
+                (long[])reader["scoped_department_ids"]),
             [("@actorUserId", actorUserId)],
             cancellationToken);
 

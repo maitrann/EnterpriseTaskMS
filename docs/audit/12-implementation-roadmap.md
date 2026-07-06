@@ -217,6 +217,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 - **API contract:** Existing subtask routes return updated parent progress/suggestion or a refreshed task snapshot.
 - **Authorization:** Parent task access; assignment targets must be visible/eligible; override permission for due-date exception if retained.
 - **Acceptance:** Create/update/delete/completion recalculates parent exactly once in the same transaction and surfaces pending-review suggestion.
+- **Progress edit invariant:** When `subtask_progress_auto_sync` is enabled and a task has subtasks, parent progress must not drift from committed subtasks. With exactly one subtask, a manual parent progress edit is treated as an edit to that subtask progress. With two or more subtasks, manual parent progress edits are blocked and the user must edit subtasks directly, except a parent progress change to `100%` may complete all incomplete subtasks only after explicit confirmation.
 - **Tests:** 0/50/100%, empty set, concurrent updates, due-date/scope errors and FE refresh.
 - **Dependencies:** P0-04, P1-04.
 - **Risk:** High.
@@ -228,6 +229,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 - **Implementation note:** P1-06C adds command-level subtask integrity preflight while keeping the DB trigger as a final safety net. Subtask assignee targets must be active profiles and outside-self assignment requires `task.assign`; assignee department scope is checked with the existing task access reader. Subtask due dates after the parent due date return a conflict unless the actor is admin/manager or has `task.override_subtask_due_date`. DB integration, concurrent parent-date races and frontend error surfacing remain verification/adoption work.
 - **Implementation note:** P1-06D completes the subtask snapshot contract and frontend adoption. Subtask create/update/delete now return `{ id?, task }` from the API after the parent aggregate has run, and the Angular task API client/service/drawer await that response, replace local task state with the normalized server snapshot and roll back optimistic state on failure. Live DB/browser mutation verification remains P1-06E.
 - **Implementation note:** P1-06E verifies the automated slice surface: domain tests pass 89/89, API contract tests exit 0 with isolated output, Angular production build passes with initial bundle 367.20 kB, and frontend unit tests pass 2/2. Live DB/browser mutation verification could not run in this session because no backend/frontend listener was running on `7154`/`4200`, and sandbox self-hosting hit NuGet `NU1301` TLS/authentication failures before the API could start.
+- **Implementation note:** P1-06F fixes parent-progress drift on the general task edit path. `PUT /api/tasks/{id}` must reconcile manual parent progress edits with subtasks: one subtask is synchronized to the parent value, two or more subtasks reject direct parent progress edits unless the request explicitly confirms completing all subtasks at `100%`, and the Angular edit modal surfaces the same confirm/blocking behavior before save.
 
 ## Phase 2 - Collaboration
 

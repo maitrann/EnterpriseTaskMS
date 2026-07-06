@@ -3,7 +3,9 @@
 
   <p-select
     *ngIf="!multiple"
+    #singleSelect
     styleClass="prime-custom-select"
+    panelStyleClass="prime-custom-select-panel"
     appendTo="body"
     optionLabel="label"
     optionValue="value"
@@ -16,7 +18,8 @@
     [placeholder]="placeholder"
     [disabled]="disabled"
     [ngModel]="normalizedValue"
-    (ngModelChange)="emitValue($event)">
+    (ngModelChange)="emitValue($event)"
+    (onPanelShow)="handleOverlayShow()">
     <ng-template pTemplate="item" let-option>
       <div class="select-option-template">
         <strong>{{ option.label }}</strong>
@@ -27,7 +30,9 @@
 
   <p-multiselect
     *ngIf="multiple"
+    #multiSelect
     styleClass="prime-custom-select"
+    panelStyleClass="prime-custom-select-panel"
     appendTo="body"
     display="chip"
     optionLabel="label"
@@ -42,7 +47,8 @@
     [placeholder]="placeholder"
     [disabled]="disabled"
     [ngModel]="normalizedValue"
-    (ngModelChange)="emitValue($event)">
+    (ngModelChange)="emitValue($event)"
+    (onShow)="handleOverlayShow()">
     <ng-template pTemplate="item" let-option>
       <div class="select-option-template">
         <strong>{{ option.label }}</strong>

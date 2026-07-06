@@ -53,7 +53,7 @@ export class AdminDepartmentsComponent {
   });
   readonly parentOptions = computed(() => {
     const editingId = this.editingDepartmentId();
-    return this.departments()
+    const options = this.departments()
       .filter((department) => department.isActive && department.id !== editingId)
       .map((department) => ({
         id: department.id,
@@ -61,6 +61,8 @@ export class AdminDepartmentsComponent {
           ? `${department.parentDepartmentName} / ${department.name}`
           : department.name
       }));
+
+    return [{ id: null, name: 'Không có' }, ...options];
   });
   readonly managerOptions = computed(() =>
     this.managerUsers().map((user) => ({
@@ -125,6 +127,11 @@ export class AdminDepartmentsComponent {
 
   async saveDepartment() {
     const current = this.normalizeForm(this.form());
+    if (!current.code) {
+      this.errorMessage.set('Hãy nhập mã phòng ban.');
+      return;
+    }
+
     if (!current.name) {
       this.errorMessage.set('Hãy nhập tên phòng ban.');
       return;

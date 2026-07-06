@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ConfirmationService } from 'primeng/api';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 
 import {
   canTransitionTaskStatus,
@@ -20,11 +22,14 @@ import {
 @Component({
   selector: 'app-task-edit-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, ConfirmDialogModule],
+  providers: [ConfirmationService],
   templateUrl: './task-edit-modal.component.html',
   styleUrl: './task-edit-modal.component.scss'
 })
 export class TaskEditModalComponent {
+  constructor(private readonly confirmationService: ConfirmationService) {}
+
   private _task!: Task;
 
   @Input({ required: true }) formOptions!: TaskFormOptions;
@@ -38,12 +43,18 @@ export class TaskEditModalComponent {
       watcherIds: [...(value.watcherIds ?? [])],
       attachmentNames: [...(value.attachmentNames ?? [])],
       tags: [...(value.tags ?? [])],
-      processingNotes: [...(value.processingNotes ?? [])]
+      processingNotes: [...(value.processingNotes ?? [])],
+      subtasks: (value.subtasks ?? []).map((subtask) => ({
+        ...subtask,
+        dueDate: subtask.dueDate ? new Date(subtask.dueDate) : undefined
+      })),
+      confirmCompleteSubtasks: false
     };
     this.originalStatusId.set(value.statusId);
     this.attachmentDraft.set('');
     this.tagDraft.set('');
     this.processingNoteDraft.set('');
+    this.progressGuardMessage.set('');
   }
 
   get task() {
@@ -66,6 +77,7 @@ export class TaskEditModalComponent {
   readonly attachmentDraft = signal('');
   readonly tagDraft = signal('');
   readonly processingNoteDraft = signal('');
+  readonly progressGuardMessage = signal('');
 
   readonly taskTypeOptions = computed<CustomSelectOption[]>(() => [
     { value: '', label: 'Chưa chọn' },
@@ -111,7 +123,7 @@ export class TaskEditModalComponent {
       return users;
     }
 
-    return users.filter((user) => user.departmentId === departmentId);
+    return users.filter((user) => this.isUserInDepartment(user, departmentId));
   });
 
   readonly assigneeOptions = computed<CustomSelectOption[]>(() =>
@@ -277,8 +289,58 @@ export class TaskEditModalComponent {
     }
   }
 
+  updateProgress(value: string | number) {
+    const progress = this.normalizeProgress(value);
+    const subtasks = this.task.subtasks ?? [];
+    const autoSync = this.task.subtaskProgressAutoSync ?? true;
+    this.progressGuardMessage.set('');
+    this.task.confirmCompleteSubtasks = false;
+
+    if (!autoSync || subtasks.length === 0) {
+      this.task.progress = progress;
+      return;
+    }
+
+    if (subtasks.length === 1) {
+      this.task.progress = progress;
+      this.syncSubtaskProgress(subtasks[0], progress);
+      return;
+    }
+
+    const aggregateProgress = this.calculateSubtaskProgress(subtasks);
+    if (progress === aggregateProgress) {
+      this.task.progress = progress;
+      return;
+    }
+
+    if (progress === 100) {
+      this.task.progress = aggregateProgress;
+      this.confirmationService.confirm({
+        header: 'Xác nhận hoàn thành nhiệm vụ con',
+        message: 'Còn nhiệm vụ con chưa hoàn thành. Bạn có muốn đánh dấu toàn bộ nhiệm vụ con là hoàn thành không?',
+        icon: 'pi pi-exclamation-triangle',
+        acceptLabel: 'Hoàn thành tất cả',
+        rejectLabel: 'Hủy',
+        accept: () => {
+          this.task.subtasks = subtasks.map((subtask) => this.withSubtaskProgress(subtask, 100));
+          this.task.progress = 100;
+          this.task.confirmCompleteSubtasks = true;
+          this.progressGuardMessage.set('');
+        }
+      });
+      return;
+    }
+
+    this.task.progress = aggregateProgress;
+    this.progressGuardMessage.set('Vui lòng vào Tiến độ của từng Nhiệm vụ con để điều chỉnh.');
+  }
+
   saveTask() {
     if (this.validationMessage()) {
+      return;
+    }
+
+    if (!this.validateParentProgressBeforeSave()) {
       return;
     }
 
@@ -293,17 +355,82 @@ export class TaskEditModalComponent {
     return this.formOptions?.users.find((user) => user.id === userId)?.label;
   }
 
+  private validateParentProgressBeforeSave() {
+    const subtasks = this.task.subtasks ?? [];
+    const autoSync = this.task.subtaskProgressAutoSync ?? true;
+    if (!autoSync || subtasks.length === 0) {
+      return true;
+    }
+
+    if (subtasks.length === 1) {
+      this.syncSubtaskProgress(subtasks[0], this.normalizeProgress(this.task.progress));
+      return true;
+    }
+
+    const aggregateProgress = this.calculateSubtaskProgress(subtasks);
+    if (this.task.progress === aggregateProgress) {
+      return true;
+    }
+
+    if (this.task.progress === 100 && this.task.confirmCompleteSubtasks) {
+      return true;
+    }
+
+    this.task.progress = aggregateProgress;
+    this.task.confirmCompleteSubtasks = false;
+    this.progressGuardMessage.set('Vui lòng vào Tiến độ của từng Nhiệm vụ con để điều chỉnh.');
+    return false;
+  }
+
+  private calculateSubtaskProgress(subtasks: NonNullable<Task['subtasks']>) {
+    if (!subtasks.length) {
+      return 0;
+    }
+
+    return Math.round(
+      subtasks.reduce((sum, subtask) => sum + this.normalizeProgress(subtask.progress), 0) / subtasks.length
+    );
+  }
+
+  private syncSubtaskProgress(subtask: NonNullable<Task['subtasks']>[number], progress: number) {
+    Object.assign(subtask, this.withSubtaskProgress(subtask, progress));
+  }
+
+  private withSubtaskProgress(subtask: NonNullable<Task['subtasks']>[number], progress: number) {
+    const now = Date.now();
+    return {
+      ...subtask,
+      progress,
+      done: progress === 100,
+      updatedAt: now,
+      completedAt: progress === 100 ? subtask.completedAt ?? now : undefined
+    };
+  }
+
+  private normalizeProgress(value: string | number) {
+    return Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
+  }
+
   private mapUserToOption(user: TaskMemberOption): CustomSelectOption<EntityId> {
     return {
       value: user.id,
       label: user.label,
       description: user.role,
-      groupLabel: this.getDepartmentLabel(user.departmentId)
+      groupLabel: this.getUserDepartmentLabel(user)
     };
   }
 
   private isCrossDepartmentTask() {
     return this.task.taskType === 'lien-phong' || this.task.taskType === 'Liên phòng';
+  }
+
+  private isUserInDepartment(user: TaskMemberOption, departmentId: number) {
+    return user.departmentId === departmentId || (user.scopedDepartmentIds ?? []).includes(departmentId);
+  }
+
+  private getUserDepartmentLabel(user: TaskMemberOption) {
+    const departmentId = user.departmentId ?? user.scopedDepartmentIds?.[0];
+    return departmentId ? this.getDepartmentLabel(departmentId) : 'Chua gan phong ban';
   }
 
   private getDepartmentLabel(departmentId: number) {

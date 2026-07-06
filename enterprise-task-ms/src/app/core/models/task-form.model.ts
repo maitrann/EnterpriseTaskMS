@@ -1,7 +1,13 @@
 import { BigIntId, EntityId, Uuid } from './common-id.model';
 
 export interface TaskFormSelectOption<T = string | number> { value: T; label: string; helper?: string; }
-export interface TaskMemberOption { id: EntityId; label: string; role: string; departmentId: BigIntId; }
+export interface TaskMemberOption {
+  id: EntityId;
+  label: string;
+  role: string;
+  departmentId?: BigIntId | null;
+  scopedDepartmentIds?: BigIntId[];
+}
 export interface TaskDepartmentOption { id: BigIntId; label: string; }
 export interface TaskFormOptions {
   taskTypes: TaskFormSelectOption<string>[];

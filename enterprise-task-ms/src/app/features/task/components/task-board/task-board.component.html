@@ -1,3 +1,5 @@
+<p-toast position="top-right" styleClass="etms-toast"></p-toast>
+
 <div class="board-shell">
   <section class="board-hero surface-card">
     <div class="hero-copy">
@@ -5,7 +7,7 @@
       <h2>Điều phối công việc liên phòng ban theo từng trạng thái</h2>
       <p class="hero-desc">
         Theo dõi công việc đang xử lý, ưu tiên các việc trễ hạn và cập nhật nhanh tiến độ từ
-        mock data trước khi nối backend.
+        dữ liệu API.
       </p>
     </div>
 
@@ -120,6 +122,7 @@
             <app-task-card
               [task]="task"
               [canEdit]="canEditTask(task)"
+              [users]="formOptions().users"
               (open)="openTask($event)"
               (edit)="openEdit(task)"></app-task-card>
           </div>

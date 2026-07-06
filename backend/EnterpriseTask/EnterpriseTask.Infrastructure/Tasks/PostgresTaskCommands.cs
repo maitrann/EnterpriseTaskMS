@@ -128,6 +128,14 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         }
 
         var progress = TaskProgressPolicy.Normalize(request.Progress);
+        var subtaskPolicy = await GetSubtaskProgressPolicyAsync(taskId, cancellationToken);
+        if (subtaskPolicy.AutoSync
+            && subtaskPolicy.SubtaskCount >= 2
+            && progress != subtaskPolicy.AggregateProgress
+            && !(progress == 100 && request.ConfirmCompleteSubtasks))
+        {
+            return TaskCommandResult.Conflict;
+        }
 
         return await ExecuteInTransactionAsync(async () =>
         {
@@ -195,6 +203,17 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
             await ReplaceAssignmentsAsync(taskId, request.CollaboratorIds, "co_assignee", actorUserId, cancellationToken);
             await ReplaceAssignmentsAsync(taskId, request.WatcherIds, "watcher", actorUserId, cancellationToken);
             await ReplaceTagsAsync(taskId, request.Tags, cancellationToken);
+
+            if (subtaskPolicy.AutoSync && subtaskPolicy.SubtaskCount == 1)
+            {
+                await SyncOnlySubtaskProgressAsync(taskId, progress, cancellationToken);
+                await ApplySubtaskRollupAsync(taskId, cancellationToken);
+            }
+            else if (subtaskPolicy.AutoSync && subtaskPolicy.SubtaskCount >= 2 && progress == 100 && request.ConfirmCompleteSubtasks)
+            {
+                await CompleteAllSubtasksAsync(taskId, cancellationToken);
+                await ApplySubtaskRollupAsync(taskId, cancellationToken);
+            }
 
             return TaskCommandResult.Success;
         }, cancellationToken);
@@ -684,6 +703,68 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
 
             return new TaskSubTaskMutationResult(TaskCommandResult.Success);
         }, cancellationToken);
+    }
+
+    private async Task<SubtaskProgressPolicySnapshot> GetSubtaskProgressPolicyAsync(Guid taskId, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT
+                t.subtask_progress_auto_sync,
+                COUNT(s.id)::int AS subtask_count,
+                COALESCE(ROUND(AVG(LEAST(GREATEST(s.progress, 0), 100)))::int, 0) AS aggregate_progress
+            FROM tasks t
+            LEFT JOIN subtasks s ON s.task_id = t.id
+            WHERE t.id = @taskId
+            GROUP BY t.id, t.subtask_progress_auto_sync;
+            """;
+
+        var snapshots = await QueryAsync(sql,
+            reader => new SubtaskProgressPolicySnapshot(
+                reader.GetBooleanValue("subtask_progress_auto_sync"),
+                reader.GetInt32Value("subtask_count"),
+                reader.GetInt32Value("aggregate_progress")),
+            [("@taskId", taskId)],
+            cancellationToken);
+
+        return snapshots.FirstOrDefault()
+            ?? new SubtaskProgressPolicySnapshot(AutoSync: true, SubtaskCount: 0, AggregateProgress: 0);
+    }
+
+    private sealed record SubtaskProgressPolicySnapshot(bool AutoSync, int SubtaskCount, int AggregateProgress);
+
+    private async Task SyncOnlySubtaskProgressAsync(Guid taskId, int progress, CancellationToken cancellationToken)
+    {
+        await ExecuteAsync(
+            """
+            UPDATE subtasks
+            SET progress = @progress,
+                done = @done,
+                completed_at = CASE WHEN @done = TRUE THEN COALESCE(completed_at, now()) ELSE NULL END,
+                updated_at = now()
+            WHERE task_id = @taskId;
+            """,
+            [
+                ("@taskId", taskId),
+                ("@progress", progress),
+                ("@done", progress == 100)
+            ],
+            cancellationToken);
+    }
+
+    private async Task CompleteAllSubtasksAsync(Guid taskId, CancellationToken cancellationToken)
+    {
+        await ExecuteAsync(
+            """
+            UPDATE subtasks
+            SET progress = 100,
+                done = TRUE,
+                completed_at = COALESCE(completed_at, now()),
+                updated_at = now()
+            WHERE task_id = @taskId
+              AND (done = FALSE OR progress <> 100);
+            """,
+            [("@taskId", taskId)],
+            cancellationToken);
     }
 
     private async Task ApplySubtaskRollupAsync(Guid taskId, CancellationToken cancellationToken)
