@@ -1,3 +1,4 @@
+import { TaskApiClient } from '../../../../core/services/task-api.client';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +14,7 @@ describe('TaskDetailDrawer authoritative subtask state',()=>{
     vi.resetAllMocks();
     TestBed.configureTestingModule({imports:[TaskDetailDrawerComponent],providers:[
       {provide:TaskService,useValue:{busy:signal(false),setProgressMode,getActivitiesByTaskId:()=>[],getSubtasksByTaskId:()=>[{id:'child',taskId:task.id,title:'Đã xong',progress:100,done:true,createdAt:1,order:1}]}},
+      {provide:TaskApiClient,useValue:{getComments:async()=>({items:[],total:0,page:1,pageSize:25,canWrite:false,canWriteInternal:false})}},
       {provide:AuthService,useValue:{isAdmin:()=>true}}
     ]});
   });

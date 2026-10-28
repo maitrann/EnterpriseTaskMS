@@ -6,7 +6,7 @@ using EnterpriseTask.Infrastructure.Persistence;
 
 namespace EnterpriseTask.Infrastructure.Tasks;
 
-public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : PostgresQueryBase(dbContext), ITaskQueries
+public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) : PostgresQueryBase(dbContext), ITaskQueries
 {
     // Shared verbatim by page/count/detail: scope is never applied after LIMIT.
     private const string ScopeSql = """
@@ -130,7 +130,7 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
               COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'watcher'), ARRAY[]::uuid[]) AS watcher_ids,
               COALESCE((SELECT array_agg(file_name ORDER BY id) FROM attachments WHERE task_id = t.id), ARRAY[]::text[]) AS attachment_names,
               COALESCE((SELECT array_agg(tags.name ORDER BY tags.name) FROM task_tags JOIN tags ON tags.id = task_tags.tag_id WHERE task_tags.task_id = t.id), ARRAY[]::text[]) AS tags,
-              COALESCE((SELECT array_agg(content ORDER BY created_at DESC) FROM task_comments WHERE task_id = t.id), ARRAY[]::text[]) AS processing_notes
+              COALESCE((SELECT array_agg(content ORDER BY created_at DESC,id DESC) FROM (SELECT c.content,c.created_at,c.id FROM task_comments c WHERE c.task_id = t.id AND public.can_read_task_comment_as(@actorUserId,c.id) ORDER BY c.created_at DESC,c.id DESC LIMIT 25) visible_notes), ARRAY[]::text[]) AS processing_notes
             FROM tasks t
             WHERE {ScopeSql} AND (@taskId::uuid IS NULL OR t.id = @taskId) AND {FilterSql}
             ORDER BY {OrderBy(query)} LIMIT @take OFFSET @skip;
@@ -196,9 +196,9 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
     public Task<IReadOnlyList<TaskActivityDto>> GetActivitiesAsync(Guid actorUserId, CancellationToken cancellationToken, Guid? taskId = null)
     {
         const string sql = """
-            SELECT a.id, a.task_id, a.user_id, a.action_type, a.old_value, a.new_value, a.created_at
+            SELECT a.id, a.task_id, a.user_id, a.action_type, a.old_value, a.new_value, a.created_at, a.comment_id
             FROM task_activities a
-            WHERE (@taskId::uuid IS NULL OR a.task_id=@taskId) AND EXISTS (
+            WHERE (a.comment_id IS NULL OR public.can_read_task_comment_as(@actorUserId,a.comment_id)) AND (@taskId::uuid IS NULL OR a.task_id=@taskId) AND EXISTS (
               SELECT 1
               FROM tasks t
               WHERE t.id = a.task_id AND t.archived_at IS NULL
@@ -252,7 +252,7 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
             reader.GetNullableString("action_type"),
             reader.GetNullableString("old_value"),
             reader.GetNullableString("new_value"),
-            reader.GetDateTimeOffsetValue("created_at")),
+            reader.GetDateTimeOffsetValue("created_at"),reader.GetNullableGuid("comment_id")),
             [("@actorUserId", actorUserId), ("@taskId", taskId)],
             cancellationToken);
     }

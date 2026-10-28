@@ -1,6 +1,7 @@
 import { EntityId } from './common-id.model';
 
 export interface TaskActivity {
+  commentId?: string | null;
   id: EntityId;
   taskId: EntityId;
   userId?: EntityId;

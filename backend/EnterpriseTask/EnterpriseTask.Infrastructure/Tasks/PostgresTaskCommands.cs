@@ -6,7 +6,7 @@ using Npgsql;
 
 namespace EnterpriseTask.Infrastructure.Tasks;
 
-public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAccessReader taskAccessReader)
+public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAccessReader taskAccessReader)
     : PostgresCommandBase(dbContext), ITaskCommands
 {
 
@@ -502,31 +502,6 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
     public Task<TaskCreateResult> AddCommentAsync(Guid actorUserId, Guid taskId, AddTaskCommentRequest request, CancellationToken cancellationToken)
         => ExecuteTaskAsync(actorUserId, () => AddCommentCoreAsync(actorUserId, taskId, request, cancellationToken), cancellationToken);
 
-    private async Task<TaskCreateResult> AddCommentCoreAsync(Guid actorUserId, Guid taskId, AddTaskCommentRequest request, CancellationToken cancellationToken)
-    {
-        var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.CommentCreate, cancellationToken);
-        if (!access.Exists)
-        {
-            return new TaskCreateResult(TaskCommandResult.NotFound);
-        }
-
-        if (!access.CanAccess || !access.HasPermission)
-        {
-            return new TaskCreateResult(TaskCommandResult.Forbidden);
-        }
-
-        const string sql = """
-            INSERT INTO task_comments (task_id, user_id, content)
-            VALUES (@taskId, @userId, @content)
-            RETURNING id;
-            """;
-
-        var id = await ExecuteScalarAsync<Guid>(sql,
-            [("@taskId", taskId), ("@userId", actorUserId), ("@content", request.Content.Trim())],
-            cancellationToken);
-
-        return new TaskCreateResult(TaskCommandResult.Success, id);
-    }
 
     public Task<TaskCreateResult> RequestExtensionAsync(Guid actorUserId, Guid taskId, CreateTaskExtensionRequest request, CancellationToken cancellationToken)
         => ExecuteTaskAsync(actorUserId, () => RequestExtensionCoreAsync(actorUserId, taskId, request, cancellationToken), cancellationToken);

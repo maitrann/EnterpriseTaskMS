@@ -34,7 +34,7 @@ export interface TaskIdResponse { id: string; }
 export interface UpdateTaskStatusRequest { statusId: number; note?: string; }
 export interface TransferTaskAssigneeRequest { assigneeId: EntityId; reason?: string; }
 export interface DuplicateTaskRequest { title?: string; resetPeople: boolean; resetAttachments: boolean; }
-export interface AddTaskCommentRequest { content: string; }
+export interface AddTaskCommentRequest { content: string; isInternal?: boolean; }
 export interface CreateTaskExtensionRequest { requestedDueDate: string | null; reason: string; }
 export interface ReviewTaskExtensionRequest { approved: boolean; reviewNote?: string; }
 export interface CreateSubTaskRequest { title: string; assigneeId?: EntityId; dueDate?: string | null; progress?: number; }

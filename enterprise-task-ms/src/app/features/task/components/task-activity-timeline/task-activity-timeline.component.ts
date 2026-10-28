@@ -39,6 +39,7 @@ export class TaskActivityTimelineComponent {
         return 'đổi người phụ trách';
       case 'progress_change':
         return 'cập nhật tiến độ';
+      case 'comment_created':
       case 'comment_added':
         return 'thêm ghi chú';
       case 'attachment_added':

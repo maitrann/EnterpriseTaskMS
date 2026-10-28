@@ -61,7 +61,14 @@ public sealed record UpdateTaskRequest(
 
 public sealed record UpdateTaskStatusRequest(long StatusId, string? Note);
 
-public sealed record AddTaskCommentRequest([Required, StringLength(10000)] string Content);
+public sealed record AddTaskCommentRequest([Required, StringLength(10000)] string Content,
+    bool IsInternal = false) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        if (string.IsNullOrWhiteSpace(Content)) yield return new("Nội dung không được để trống.", [nameof(Content)]);
+    }
+}
 
 public sealed record TransferTaskAssigneeRequest(Guid AssigneeId, string? Reason);
 

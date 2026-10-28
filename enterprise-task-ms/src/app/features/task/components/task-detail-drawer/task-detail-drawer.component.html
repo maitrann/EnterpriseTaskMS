@@ -82,19 +82,6 @@
 
         <article class="action-box">
           <div>
-            <strong>Phản hồi</strong>
-            <span>Gửi ghi chú trao đổi vào lịch sử xử lý.</span>
-          </div>
-          <textarea
-            class="action-input"
-            [ngModel]="feedbackDraft()"
-            (ngModelChange)="feedbackDraft.set($event)"
-            placeholder="Nhập nội dung phản hồi"></textarea>
-          <button class="ui-button-primary" type="button" (click)="sendFeedback()">Gửi phản hồi</button>
-        </article>
-
-        <article class="action-box">
-          <div>
             <strong>Gia hạn</strong>
             <span>Gửi yêu cầu gia hạn để người giao việc hoặc quản trị xác nhận.</span>
           </div>
@@ -209,19 +196,8 @@
       </div>
     </section>
 
-    <section class="detail-section surface-card-muted" *ngIf="(task.processingNotes ?? []).length">
-      <div class="section-head">
-        <div>
-          <h3>Phản hồi xử lý</h3>
-          <p>Các phản hồi và lý do phát sinh trong quá trình thao tác công việc.</p>
-        </div>
-      </div>
-
-      <div class="response-list">
-        <article class="response-item" *ngFor="let note of task.processingNotes ?? []">
-          {{ note }}
-        </article>
-      </div>
+    <section class="detail-section surface-card-muted">
+      <app-task-comments [taskId]="task.id" (saved)="refreshCommentActivities()"></app-task-comments>
     </section>
 
     <section class="detail-section surface-card-muted" *ngIf="extensionRequests().length">

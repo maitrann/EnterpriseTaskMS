@@ -24,6 +24,12 @@ export class TaskService {
   readonly mutationError = signal<string | null>(null);
   readonly busy = signal(false);
   readonly listRevision = signal(0);
+  async refreshActivities(id: EntityId) {
+    try {
+      const rows = await this.taskApi.getActivities(id);
+      this.activities.update(items => [...items.filter(item => item.taskId !== id), ...rows].sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()).slice(0,200));
+    } catch { /* A confirmed comment remains confirmed if the separate timeline read fails. */ }
+  }
   getPage(query: TaskListQuery) { return this.taskApi.getPage(query); }
   cachePage(items: Task[]) {
     // Keep a bounded cache for drawer/edit access; it is not the board result set.

@@ -30,18 +30,19 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
         var apiOrigin=$"http://127.0.0.1:{FreePort()}";
         var frontOrigin=$"http://127.0.0.1:{FreePort()}";
         using var api=Start("dotnet",root!.FullName,
-            [Path.Combine(root.FullName,"backend/EnterpriseTask/EnterpriseTask.Api/bin/Debug/net10.0/EnterpriseTask.Api.dll"),"--urls",apiOrigin],
+            [typeof(EnterpriseTask.Api.Controllers.TasksController).Assembly.Location,"--urls",apiOrigin],
             new(){["ASPNETCORE_ENVIRONMENT"]="Testing",["ConnectionStrings__DefaultConnection"]=db.ConnectionString,
                 ["Jwt__Secret"]="integration-only-signing-key-at-least-32-bytes-long",["Jwt__Issuer"]="EtmsIntegration",["Jwt__Audience"]="EtmsIntegrationClients",
                 ["Supabase__Url"]="",["Supabase__AnonKey"]="",["Auth__AllowProfilePasswordBypass"]="false"});
         using var front=Start("node",Path.Combine(root.FullName,"enterprise-task-ms"),
             ["node_modules/@angular/cli/bin/ng.js","serve","--host","127.0.0.1","--port",new Uri(frontOrigin).Port.ToString()],[]);
+        IPage? page=null;
         try
         {
             await ReadyAsync(apiOrigin+"/api/auth/me",api);await ReadyAsync(frontOrigin,front);
             using var playwright=await Playwright.CreateAsync();
             await using var browser=await playwright.Chromium.LaunchAsync(new(){Channel="msedge",Headless=true});
-            var page=await browser.NewPageAsync(new(){ViewportSize=new(){Width=1440,Height=1080}});
+            page=await browser.NewPageAsync(new(){ViewportSize=new(){Width=1440,Height=1080}});
             page.SetDefaultTimeout(30000);
             var errors=new List<string>();page.PageError+=(_,error)=>errors.Add(error);
             var user=JsonSerializer.Serialize(new{id=TestDatabase.Admin,username="integration-admin",email="admin@test.invalid",role="admin",departmentId=1,createdAt="2026-10-21T00:00:00Z"});
@@ -68,7 +69,10 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             var assigneeField=modal.Locator(".field-stack").Filter(new(){HasText="Người xử lý chính"}).First;
             await assigneeField.GetByRole(AriaRole.Combobox).ClickAsync();
             await page.Locator("[role='option']").Filter(new(){HasText="Người dùng kiểm thử"}).First.ClickAsync();
+            var creating=page.WaitForResponseAsync(r=>r.Request.Method=="POST" && r.Url.EndsWith("/api/tasks"));
             await modal.GetByRole(AriaRole.Button,new(){Name="Tạo công việc",Exact=true}).ClickAsync();
+            var createdResponse=await creating;
+            Assert.True(createdResponse.Status==201,$"Create task returned {createdResponse.Status}: {await createdResponse.TextAsync()}");
             await Assertions.Expect(modal).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator(".drawer h2")).ToHaveTextAsync("E2E công việc có dấu");
             await page.Locator(".drawer .close-btn").ClickAsync();
@@ -82,6 +86,21 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             card=page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu"});
             await Assertions.Expect(card).ToHaveCountAsync(1);
             await card.Locator("article").ClickAsync();
+            // P2-01: real Kestrel/DB comment, HTML stays literal through reload.
+            var comments=page.Locator("app-task-comments");
+            await Assertions.Expect(comments.GetByRole(AriaRole.Button,new(){Name="Gửi phản hồi",Exact=true})).ToBeVisibleAsync();
+            const string hostile="<script>window.p201Executed=true</script><img src=x onerror=alert(1)> Nội dung có dấu";
+            await comments.GetByLabel("Ghi chú nội bộ",new(){Exact=true}).CheckAsync();
+            await comments.Locator("textarea").FillAsync(hostile);
+            await comments.GetByRole(AriaRole.Button,new(){Name="Gửi phản hồi",Exact=true}).ClickAsync();
+            await Assertions.Expect(comments.Locator(".comment-content").First).ToHaveTextAsync(hostile);
+            await Assertions.Expect(comments.Locator(".comment script, .comment img")).ToHaveCountAsync(0);
+            Assert.False(await page.EvaluateAsync<bool>("Boolean(window.p201Executed)"));
+            await Assertions.Expect(comments.Locator(".comment .badge").First).ToHaveTextAsync("Nội bộ");
+            await page.ReloadAsync();
+            await page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu"}).Locator("article").ClickAsync();
+            await Assertions.Expect(comments.Locator(".comment-content").First).ToHaveTextAsync(hostile);
+            await page.ScreenshotAsync(new(){Path=Path.Combine(root.FullName,".test-artifacts/p201-comments-browser.png"),FullPage=true});
             var checklist=page.Locator(".detail-section").Filter(new(){Has=page.GetByRole(AriaRole.Heading,new(){Name="Nhiệm vụ con",Exact=true})});
             await checklist.Locator(".add-title").FillAsync("Nhiệm vụ con kiểm chứng E2E");
             await checklist.GetByRole(AriaRole.Button,new(){Name="Thêm",Exact=true}).ClickAsync();

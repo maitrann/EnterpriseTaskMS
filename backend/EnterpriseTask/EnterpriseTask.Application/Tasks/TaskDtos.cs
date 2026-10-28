@@ -68,7 +68,8 @@ public sealed record TaskActivityDto(
     string? ActionType,
     string? OldValue,
     string? NewValue,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? CommentId = null);
 
 public sealed record TaskMemberOptionDto(Guid Id, string Label, string Role, long? DepartmentId);
 

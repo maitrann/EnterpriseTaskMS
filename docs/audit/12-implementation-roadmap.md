@@ -269,6 +269,8 @@ P1-06 implementation (2026-10-21): migration 0006 owns checklist normalization a
 - **Definition of Done:** Comment UI/API/DB/tests and audit event are connected end-to-end.
 - **Suggested commit boundary:** Comment/visibility first; mentions/replies second.
 
+P2-01 part 1 (2026-10-28): scoped paged comments, internal/public visibility, immutable RLS, trigger-owned audit/activity and the plain-text list/composer are implemented. Migration 0007 includes the stable schema/event foundation for mentions/replies; their API/UI follow in the next commit. See [progress](../progress/P2-01.md).
+
 ### P2-02 - Secure Attachments
 
 - **Goal:** Implement actual authorized upload/download/delete with storage lifecycle.

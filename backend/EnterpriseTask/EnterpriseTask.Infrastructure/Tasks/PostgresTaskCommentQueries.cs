@@ -1,0 +1,42 @@
+using System.Data;
+using EnterpriseTask.Application.Common;
+using EnterpriseTask.Application.Tasks;
+using EnterpriseTask.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace EnterpriseTask.Infrastructure.Tasks;
+
+public sealed partial class PostgresTaskQueries
+{
+    private const string CommentColumns = """
+        SELECT c.id,c.task_id,c.user_id,p.full_name AS author_name,c.content,c.created_at,c.is_internal
+        FROM task_comments c LEFT JOIN profiles p ON p.id=c.user_id
+        """;
+    private static TaskCommentDto MapComment(System.Data.Common.DbDataReader r) => new(
+        r.GetGuidValue("id"),r.GetGuidValue("task_id"),r.GetNullableGuid("user_id"),r.GetNullableString("author_name"),
+        r.GetStringValue("content"),r.GetDateTimeOffsetValue("created_at"),r.GetBooleanValue("is_internal"));
+
+    public async Task<TaskCommentPageDto?> GetCommentsAsync(Guid actorUserId, Guid taskId, TaskCommentPageQuery query, CancellationToken token)
+    {
+        await using var tx=await DbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,token);
+        var permissions=await QueryAsync("""
+            SELECT public.can_access_task_as(@actor,@task) AS access,
+             public.can_view_task_internal_as(@actor,@task) AS internal,
+             EXISTS(SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id
+               JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=@actor AND p.code='comment.create') AS write;
+            """, r=>(Access:r.GetBooleanValue("access"),Internal:r.GetBooleanValue("internal"),Write:r.GetBooleanValue("write")),
+            [("@actor",actorUserId),("@task",taskId)],token);
+        var permission=permissions.Single();
+        if(!permission.Access) return null;
+        var parameters=new (string Name,object? Value)[]{("@actor",actorUserId),("@task",taskId),("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)};
+        const string predicate="c.task_id=@task AND public.can_read_task_comment_as(@actor,c.id)";
+        var count=(await QueryAsync($"SELECT count(*) AS total FROM task_comments c WHERE {predicate};",r=>r.GetInt64Value("total"),parameters,token)).Single();
+        var items=await QueryAsync(CommentColumns+$" WHERE {predicate} ORDER BY c.created_at DESC,c.id DESC LIMIT @take OFFSET @skip;",MapComment,parameters,token);
+        await tx.CommitAsync(token);
+        return new(items,count,query.Page,query.PageSize,permission.Write,permission.Write && permission.Internal);
+    }
+    public async Task<TaskCommentDto?> GetCommentAsync(Guid actorUserId, Guid taskId, Guid commentId, CancellationToken token)
+        => (await QueryAsync(CommentColumns+" WHERE c.task_id=@task AND c.id=@id AND public.can_read_task_comment_as(@actor,c.id);",
+            MapComment,[("@actor",actorUserId),("@task",taskId),("@id",commentId)],token)).SingleOrDefault();
+
+}

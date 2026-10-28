@@ -1,3 +1,5 @@
+> P2-01 part 1 (2026-10-28): scoped paged comments, internal/public visibility and DB-owned comment events are implemented. The plain-text composer/list replaces processingNotes in the drawer. Mention/reply API/UI follow next; schema hooks are in 0007. See [progress](../progress/P2-01.md).
+
 # 04 - Backend Collaboration, Realtime and Jobs Audit
 
 > P1-06 current update (2026-10-21): checklist integrity/normalization, DB parent progress/suggestion, auto/manual mode and scoped activity refresh are implemented. See [current rules and evidence](../progress/P1-06.md); older absent-rollup statements are historical.

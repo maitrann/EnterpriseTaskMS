@@ -1,3 +1,4 @@
+import { TaskCommentsComponent } from '../task-comments/task-comments.component';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
 import { Component, computed, EventEmitter, Input, Output, signal } from '@angular/core';
@@ -23,7 +24,7 @@ import { TaskActivityTimelineComponent } from '../task-activity-timeline/task-ac
 @Component({
   selector: 'app-task-detail-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskCommentsComponent],
   templateUrl: './task-detail-drawer.component.html',
   styleUrl: './task-detail-drawer.component.scss'
 })
@@ -76,6 +77,7 @@ export class TaskDetailDrawerComponent {
   readonly canSubmitReview = () => !!this.task.parentCompletionSuggested && canTransitionTaskStatus(this.task.statusId,TASK_STATUS_IDS.CHO_PHE_DUYET);
   submitForReview() { return this.run(this.taskService.changeStatus(this.task.id,TASK_STATUS_IDS.CHO_PHE_DUYET),'Đã gửi công việc chờ phê duyệt.'); }
 
+  async refreshCommentActivities() { await this.taskService.refreshActivities(this.task.id); }
   readonly taskActivities = () => this.taskService.getActivitiesByTaskId(this.task.id);
   readonly assigneeOptions = computed(() => this.formOptions?.users ?? []);
   readonly assigneeSelectOptions = computed<CustomSelectOption<EntityId | null>[]>(() => [

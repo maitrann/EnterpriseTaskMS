@@ -1,0 +1,31 @@
+<section aria-label="Bình luận công việc" class="comments">
+  <h3>Phản hồi xử lý</h3>
+  <p>Bình luận công khai chỉ dành cho người có quyền xem công việc. Ghi chú nội bộ có phạm vi hẹp hơn.</p>
+  <p *ngIf="loading()" role="status">Đang tải bình luận…</p>
+  <p *ngIf="notice()" role="status">{{ notice() }}</p>
+  <p *ngIf="error()" role="alert">{{ error() }} <button type="button" (click)="load()">Tải lại bình luận</button></p>
+  <ng-container *ngIf="page() as result">
+    <p *ngIf="!loading() && !result.items.length">Chưa có bình luận trong trang này.</p>
+    <article *ngFor="let comment of result.items" class="comment" [attr.data-comment-id]="comment.id">
+      <header><strong>{{ comment.authorName ?? 'Người dùng đã ngừng hoạt động' }}</strong>
+        <time>{{ comment.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
+        <span *ngIf="comment.isInternal" class="badge">Nội bộ</span>
+      </header>
+      <p class="comment-content">{{ comment.content }}</p>
+    </article>
+    <nav aria-label="Phân trang bình luận">
+      <button type="button" [disabled]="loading() || result.page <= 1" (click)="load(result.page - 1)">Trang trước</button>
+      <span>Trang {{ result.page }} · {{ result.total }} bình luận</span>
+      <button type="button" [disabled]="loading() || result.page * result.pageSize >= result.total" (click)="load(result.page + 1)">Trang sau</button>
+    </nav>
+    <fieldset *ngIf="result.canWrite" [disabled]="posting()">
+      <legend>Gửi bình luận</legend>
+      <label><input type="checkbox" [ngModel]="isInternal()" (ngModelChange)="setVisibility($event)"
+        [disabled]="!result.canWriteInternal" />Ghi chú nội bộ</label>
+      <label for="task-comment-content">Nội dung phản hồi</label>
+      <textarea id="task-comment-content" maxlength="10000" rows="4" [ngModel]="draft()" (ngModelChange)="draft.set($event)" placeholder="Nhập nội dung phản hồi"></textarea>
+      <p>{{ draft().length }}/10000 ký tự · Không hỗ trợ định dạng HTML.</p>
+      <button type="button" [disabled]="posting() || !draft().trim() || draft().length > 10000" (click)="send()">{{ posting() ? 'Đang gửi…' : 'Gửi phản hồi' }}</button>
+    </fieldset>
+  </ng-container>
+</section>

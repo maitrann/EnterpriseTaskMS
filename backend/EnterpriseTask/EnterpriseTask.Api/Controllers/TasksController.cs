@@ -135,18 +135,24 @@ public sealed class TasksController(
         return ToCreateActionResult(result);
     }
 
+    [HttpGet("{id:guid}/comments")]
+    public async Task<ActionResult<TaskCommentPageDto>> GetComments(Guid id, [FromQuery] TaskCommentPageQuery query, CancellationToken token)
+    {
+        if (!TryGetActorId(out var actor)) return Unauthorized();
+        var result=await taskQueries.GetCommentsAsync(actor,id,query,token);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     [HttpPost("{id:guid}/comments")]
     [Authorize(Policy = AuthorizationPolicyNames.CommentCreate)]
     [EnableRateLimiting("ApiMutation")]
     public async Task<ActionResult> AddComment(Guid id, AddTaskCommentRequest request, CancellationToken cancellationToken)
     {
-        if (!TryGetActorId(out var actorUserId))
-        {
-            return Unauthorized();
-        }
-
-        var result = await taskCommands.AddCommentAsync(actorUserId, id, request, cancellationToken);
-        return ToCreateActionResult(result);
+        if (!TryGetActorId(out var actor)) return Unauthorized();
+        var result=await taskCommands.AddCommentAsync(actor,id,request,cancellationToken);
+        if(result.Result != TaskCommandResult.Success) return ToCreateActionResult(result);
+        var comment=await taskQueries.GetCommentAsync(actor,id,result.Id!.Value,cancellationToken);
+        return comment is null ? NotFound() : CreatedAtAction(nameof(GetComments),new {id},comment);
     }
 
     [HttpPost("{id:guid}/extension-requests")]

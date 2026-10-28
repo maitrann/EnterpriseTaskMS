@@ -19,3 +19,9 @@ Rules:
 0006_subtask_integrity.sql owns flat-checklist normalization/aggregate/integrity. Apply the full SQL plus ledger record atomically. Its backfill uses exclusive table locks and temporarily disables only the named legacy guards, re-enabling them before completion. It does not delete task/checklist rows or change task workflow status. Existing child progress/done/status/timestamp and derived parent fields may be normalized. See docs/progress/P1-06.md for exact mode/empty-set/override rules.
 
 0006 deployed to the existing project DB on 2026-10-21. Rows preserved (3 tasks/4 subtasks), consistency/guards verified, last=0006/pending=[]. Savepoint trigger probe rolled back.
+
+## 0007 — task comments (P2-01)
+
+Apply forward before deploying the new comment API/UI. Adds same-task parent FK, comment/activity linkage, bounded paging indexes, internal visibility, immutable authenticated comment privileges and DB-owned comment/mention event triggers. Raw content is retained; no HTML trust/sanitization flag is introduced. No destructive reset/backfill of old comment events.
+
+One comment INSERT emits one audit/activity event; one distinct eligible non-self mention emits one notification. All share the command transaction. Explicit-actor helper execution is restricted to backend owner; authenticated RLS wrappers bind auth.uid(). See [P2-01 verification and hosted deployment boundary](../../../../../docs/progress/P2-01.md). Empty non-vector/auth-shim and upgrade/rollback/retry paths are tested; 0007 was applied atomically to the existing Supabase DB on 2026-10-28, preserving task/subtask/comment hashes with no pending migration.

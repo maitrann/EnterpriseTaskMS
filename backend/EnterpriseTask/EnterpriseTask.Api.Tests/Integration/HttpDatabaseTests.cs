@@ -105,7 +105,7 @@ public sealed class HttpDatabaseTests(PostgresFixture postgres)
         var list = await client.GetAsync("/api/tasks");
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
         Assert.Equal(0, (await BodyAsync(list)).GetProperty("items").GetArrayLength());
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/tasks/{TestDatabase.TaskId}/comments",
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/tasks/{TestDatabase.TaskId}/comments",
             new { content = "Không được phép" })).StatusCode);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM task_comments;"));
     }
@@ -119,7 +119,7 @@ public sealed class HttpDatabaseTests(PostgresFixture postgres)
         var response = await client.GetAsync("/api/tasks");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(0, (await BodyAsync(response)).GetProperty("items").GetArrayLength());
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/tasks/{TestDatabase.TaskId}/comments",
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"/api/tasks/{TestDatabase.TaskId}/comments",
             new { content = "Confidential" })).StatusCode);
     }
 
@@ -133,7 +133,7 @@ public sealed class HttpDatabaseTests(PostgresFixture postgres)
         var response = await client.GetAsync("/api/tasks");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(TestDatabase.TaskId, Assert.Single((await BodyAsync(response)).GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
-        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"/api/tasks/{TestDatabase.TaskId}/comments",
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync($"/api/tasks/{TestDatabase.TaskId}/comments",
             new { content = "Đã nhận công việc" })).StatusCode);
         Assert.Equal("Đã nhận công việc", await db.ScalarAsync<string>("SELECT content FROM task_comments;"));
     }

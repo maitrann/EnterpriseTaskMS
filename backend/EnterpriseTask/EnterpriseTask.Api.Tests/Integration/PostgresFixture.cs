@@ -88,7 +88,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
     }
 
-    public async Task<TestDatabase> CreateDatabaseAsync(bool includeSubtaskIntegrity = true)
+    public async Task<TestDatabase> CreateDatabaseAsync(bool includeSubtaskIntegrity = true, bool includeComments = true, bool initializeSchema = true)
     {
         if (adminConnection is null) throw new InvalidOperationException("ETMS_TEST_PG_BIN is required.");
         var name = $"etms_test_{Guid.NewGuid():N}";
@@ -97,7 +97,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         var database = new TestDatabase(connection, adminConnection, name);
         try
         {
-            await database.InitializeAsync(includeSubtaskIntegrity);
+            if (initializeSchema) await database.InitializeAsync(includeSubtaskIntegrity, includeComments);
             return database;
         }
         catch
@@ -180,7 +180,7 @@ public sealed class TestDatabase(string connectionString, string adminConnection
     public static readonly Guid Owner = Guid.Parse("44444444-4444-4444-4444-444444444444");
     public static readonly Guid TaskId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
-    internal async Task InitializeAsync(bool includeSubtaskIntegrity = true)
+    internal async Task InitializeAsync(bool includeSubtaskIntegrity = true, bool includeComments = true)
     {
         // Use production table/type DDL, not a rewritten in-memory schema. Deliberately
         // Only pgvector is omitted. Supabase identity is shimmed locally, while the
@@ -223,6 +223,7 @@ public sealed class TestDatabase(string connectionString, string adminConnection
             """);
         await ExecuteAsync(ReadMigration("0005_task_lifecycle.sql"));
         if (includeSubtaskIntegrity) await ExecuteAsync(ReadMigration("0006_subtask_integrity.sql"));
+        if (includeSubtaskIntegrity && includeComments) await ExecuteAsync(ReadMigration("0007_task_comments.sql"));
         await ExecuteAsync("DELETE FROM audit_logs;");
     }
 
