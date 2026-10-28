@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.Tasks;
 using EnterpriseTask.Infrastructure.Persistence;
@@ -9,12 +10,15 @@ namespace EnterpriseTask.Infrastructure.Tasks;
 public sealed partial class PostgresTaskQueries
 {
     private const string CommentColumns = """
-        SELECT c.id,c.task_id,c.user_id,p.full_name AS author_name,c.content,c.created_at,c.is_internal
+        SELECT c.id,c.task_id,c.user_id,p.full_name AS author_name,c.content,c.created_at,c.is_internal,c.parent_comment_id,
+          coalesce((SELECT json_agg(json_build_object('Id',m.mentioned_user_id,'Name',mp.full_name) ORDER BY m.mentioned_user_id)
+            FROM task_comment_mentions m LEFT JOIN profiles mp ON mp.id=m.mentioned_user_id WHERE m.comment_id=c.id),'[]')::text AS mentions
         FROM task_comments c LEFT JOIN profiles p ON p.id=c.user_id
         """;
     private static TaskCommentDto MapComment(System.Data.Common.DbDataReader r) => new(
         r.GetGuidValue("id"),r.GetGuidValue("task_id"),r.GetNullableGuid("user_id"),r.GetNullableString("author_name"),
-        r.GetStringValue("content"),r.GetDateTimeOffsetValue("created_at"),r.GetBooleanValue("is_internal"));
+        r.GetStringValue("content"),r.GetDateTimeOffsetValue("created_at"),r.GetBooleanValue("is_internal"),r.GetNullableGuid("parent_comment_id"),
+        JsonSerializer.Deserialize<TaskCommentUserDto[]>(r.GetStringValue("mentions")) ?? []);
 
     public async Task<TaskCommentPageDto?> GetCommentsAsync(Guid actorUserId, Guid taskId, TaskCommentPageQuery query, CancellationToken token)
     {
@@ -39,4 +43,23 @@ public sealed partial class PostgresTaskQueries
         => (await QueryAsync(CommentColumns+" WHERE c.task_id=@task AND c.id=@id AND public.can_read_task_comment_as(@actor,c.id);",
             MapComment,[("@actor",actorUserId),("@task",taskId),("@id",commentId)],token)).SingleOrDefault();
 
+    public async Task<ListPage<TaskCommentUserDto>?> GetMentionCandidatesAsync(Guid actorUserId, Guid taskId, TaskMentionCandidateQuery query, CancellationToken token)
+    {
+        await using var tx=await DbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,token);
+        var access=(await QueryAsync("SELECT public.can_access_task_as(@actor,@task) AS access;",r=>r.GetBooleanValue("access"),[("@actor",actorUserId),("@task",taskId)],token)).Single();
+        if(!access) return null;
+        // Internal eligibility also limits the picker. POST always revalidates IDs.
+        const string predicate="""
+            p.is_active AND public.can_access_task_as(p.id,@task)
+            AND (NOT @internal OR (public.can_view_task_internal_as(@actor,@task) AND public.can_view_task_internal_as(p.id,@task)))
+            AND (@search='' OR strpos(lower(coalesce(p.full_name,'')),lower(@search))>0)
+            """;
+        var parameters=new (string Name,object? Value)[]{("@actor",actorUserId),("@task",taskId),("@internal",query.IsInternal),
+            ("@search",query.Search?.Trim() ?? ""),("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)};
+        var count=(await QueryAsync($"SELECT count(*) AS total FROM profiles p WHERE {predicate};",r=>r.GetInt64Value("total"),parameters,token)).Single();
+        var rows=await QueryAsync($"SELECT p.id,p.full_name FROM profiles p WHERE {predicate} ORDER BY p.full_name NULLS LAST,p.id LIMIT @take OFFSET @skip;",
+            r=>new TaskCommentUserDto(r.GetGuidValue("id"),r.GetNullableString("full_name")),parameters,token);
+        await tx.CommitAsync(token);
+        return new(rows,count,query.Page,query.PageSize);
+    }
 }

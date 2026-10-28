@@ -18,3 +18,17 @@ qa/automation/playwright/.cache/
 
 # Root Playwright runner state (generated, not QA evidence)
 /test-results/
+
+# Generated dependencies, test output and local environment files
+**/node_modules/
+**/coverage/
+*.log
+*.trx
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+**/.token-cache.json
+.DS_Store
+Thumbs.db

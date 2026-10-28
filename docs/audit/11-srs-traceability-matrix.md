@@ -1,4 +1,4 @@
-> P2-01 part 1 (2026-10-28): paged comments and internal visibility implemented; mention/reply API/UI follow in the next commit. See [progress](../progress/P2-01.md).
+> P2-01 update (2026-10-28): authorized paged plain-text comments, internal visibility, same-visibility replies and eligible deduped mentions with atomic DB events are implemented. See [verification and deployment limits](../progress/P2-01.md). Migration 0007 passed local empty/upgrade checks and is applied to the existing Supabase DB (last 0007, pending []); live backend read smoke passes.
 
 # Prompt 11 - SRS Traceability Matrix and Gap Report
 
@@ -37,10 +37,10 @@
 | TASK-06 | Task | Copy/similar task | MVP | IMPLEMENTED - independent copy, reset status/progress/checklist; optional reset people | IMPLEMENTED - confirmed copy/similar, new UUID detail | IMPLEMENTED - source/target records and unique code | IMPLEMENTED - typed duplicate; files excluded, unsupported clone returns 409 | IMPLEMENTED - reset/exclusion/concurrent codes and browser reload | IMPLEMENTED - explicit copy contract | IMPLEMENTED | Storage file cloning excluded by contract; no history/comment/extension copy | Secure attachments in P2-02 | M | Medium |
 | SUBTASK-01 | Subtask | CRUD and due-date rule | MVP | IMPLEMENTED - transactional scoped CRUD, assignment validation, clearing, frozen-parent and due/override checks | IMPLEMENTED - confirmed commands/error retention, locked closed checklist and canonical refresh | IMPLEMENTED - 0006 normalization/integrity/locking triggers | IMPLEMENTED - existing CRUD plus explicit clear flags | IMPLEMENTED - HTTP/DB permission/date/IDOR/rollback, FE refresh and browser checklist | IMPLEMENTED - P1-06 rules/migration documented | IMPLEMENTED | Broad hosted auth/authorization matrix remains a separate security acceptance scope | Continue collaboration P2-01 | M | High |
 | SUBTASK-02 | Subtask | Parent progress calculation | MVP | IMPLEMENTED - DB-authoritative average/suggestion, mode API with revision | IMPLEMENTED - server progress, auto/manual mode, explicit review suggestion | IMPLEMENTED - one parent update per statement and backfill in 0006 | IMPLEMENTED - refreshed task snapshot after commands; mode endpoint | IMPLEMENTED - empty/50/100, concurrent API/direct SQL/bulk, rollback and browser reload | IMPLEMENTED - ownership/rounding/mode/limits documented | IMPLEMENTED | Global write lock throughput and recursive task-tree rollup are outside this increment | Measure production load before changing locking | M | High |
-| COLLAB-01 | Collaboration | Comment and mention | MVP | PARTIAL - comment REST endpoint exists; no mention parsing/notification | PARTIAL - feedback composer and timeline exist, not threaded/realtime | PARTIAL - comment/activity structures exist; runtime activity writes are incomplete | PARTIAL - comment endpoint only | MISSING | PARTIAL | PARTIAL | Basic comments work, mentions and reliable activity propagation do not | Define comment DTO, mentions, recipients, audit and tests | L | High |
-| COLLAB-02 | Collaboration | Internal/public note | MVP | IMPLEMENTED - task access plus role/scope/primary relationship, enforced on read/write | IMPLEMENTED - internal toggle/badge and server capabilities; plain-text interpolation | IMPLEMENTED - API/RLS parity, immutable comment privileges and internal activity/notification concealment | IMPLEMENTED - visibility before count/paging, internal read/write | IMPLEMENTED - positive/negative role/relationship/scope, legacy-read and authenticated SQL checks | IMPLEMENTED - [P2-01 contracts and limits](../progress/P2-01.md) | IMPLEMENTED | Full hosted acceptance remains; public means task-visible, not anonymous | Keep visibility predicates in future AI/notification consumers | M | Medium |
+| COLLAB-01 | Collaboration | Comment and mention | MVP | IMPLEMENTED - parameterized scoped comments, canonical replies and eligible mentions | IMPLEMENTED - paged comment list/composer, mention picker and replies | IMPLEMENTED - migration 0007, one trigger-owned event writer and transactional mention notifications | IMPLEMENTED - paged GET, canonical POST and eligible candidate GET | IMPLEMENTED - HTTP/DB visibility/IDOR/dedupe/no-access-grant/rollback and browser XSS/reload | IMPLEMENTED - [P2-01 evidence](../progress/P2-01.md) | IMPLEMENTED | Hosted RLS matrix and P2-04 delivery remain separate; no edit/delete | 0007 deployed and live read smoke passes; continue P2-02/P2-03 | L | High |
+| COLLAB-02 | Collaboration | Internal/public note | MVP | IMPLEMENTED - task access plus role/scope/primary relationship, enforced on read/write | IMPLEMENTED - internal toggle/badge and server capabilities; plain-text interpolation | IMPLEMENTED - API/RLS parity, immutable comment privileges and internal activity/notification concealment | IMPLEMENTED - visibility before count/paging, same-visibility replies | IMPLEMENTED - positive/negative role/relationship/scope, legacy-read and authenticated SQL checks | IMPLEMENTED - [P2-01 contracts and limits](../progress/P2-01.md) | IMPLEMENTED | Full hosted acceptance remains; public means task-visible, not anonymous | Keep visibility predicates in future AI/notification consumers | M | Medium |
 | FILE-01 | File | Secure attachment upload/download | MVP | MISSING - no storage provider/controller | MISSING - token/name placeholders only; no file input/progress/download | PARTIAL - `attachments` and RLS exist | MISSING | MISSING | PARTIAL | MISSING | Schema and duplicate SQL create the appearance of support, but no file bytes ever flow | Add storage abstraction, validation/scanning policy and authorized APIs/UI | XL | Critical |
-| NOTIF-01 | Notification | Persistent realtime notification | MVP | MISSING - no notification service, SignalR hub or event publishing | MISSING - service empty; badge hard-coded to `3` | IMPLEMENTED - notification tables/preferences exist | MISSING | MISSING | PARTIAL | MISSING | No runtime producer, delivery channel, subscription or live UI | Implement transactional notification creation and authenticated SignalR delivery | XL | High |
+| NOTIF-01 | Notification | Persistent realtime notification | MVP | PARTIAL - 0007 persists eligible mention notifications; no notification service/SignalR | MISSING - service empty; badge hard-coded to `3` | IMPLEMENTED - notification tables/preferences exist | MISSING | MISSING | PARTIAL | MISSING | Mention producer only; general delivery channel, subscription and live UI remain absent | Implement transactional notification creation and authenticated SignalR delivery | XL | High |
 | NOTIF-02 | Notification | Read/unread and email fallback | MVP | MISSING - no read/email service | MISSING - no list/read actions | IMPLEMENTED - notification/read-preference schema exists | MISSING | MISSING | PARTIAL | MISSING | Badge is cosmetic; no persistence API or fallback channel | Add list/page/read APIs, UI, email provider and failure policy | L | High |
 | JOB-01 | Job | Due-soon reminder | MVP | MISSING - no hosted service/Hangfire/Quartz job | NOT_APPLICABLE - no direct UI required beyond notifications | PARTIAL - due dates and notification schema exist | MISSING | MISSING | PARTIAL | MISSING | Nothing schedules or deduplicates reminders | Add idempotent scheduled worker and job tests | L | High |
 | JOB-02 | Job | Automatic overdue flag | MVP | MISSING - no system job/command | PARTIAL - UI can display statuses but cannot create system processing | PARTIAL - overdue status and `overdue_at` exist | MISSING | MISSING | PARTIAL | MISSING | Tasks never become overdue automatically | Implement batched UTC worker with locking/idempotency | L | High |
@@ -77,22 +77,22 @@ Counts are recalculated from all 43 current matrix rows (36 MVP, 7 Advanced). We
 | User/Department/RBAC | 0 / 4 | 0.0% | 50.0% |
 | Task | 5 / 6 | 83.3% | 91.7% |
 | Subtask | 2 / 2 | 100.0% | 100.0% |
-| Collaboration/File | 1 / 3 | 33.3% | 50.0% |
+| Collaboration/File | 2 / 3 | 66.7% | 66.7% |
 | Notification/Jobs | 0 / 4 | 0.0% | 0.0% |
 | Dashboard/Report/Audit | 0 / 6 | 0.0% | 25.0% |
 | AI MVP | 0 / 3 | 0.0% | 0.0% |
 | Search/NFR/Test | 0 / 6 | 0.0% | 33.3% |
-| **All MVP** | 9 / 36 | 25.0% | 44.4% |
+| **All MVP** | 10 / 36 | 27.8% | 45.8% |
 | **All Advanced** | 0 / 7 | 0.0% | 28.6% |
 
 ## Current Priority Gaps
 
-1. P2-01 comments/mentions/visibility, followed by safe storage and central audit. P1-04/P1-05/P1-06 core increments are implemented.
+1. P2-02 safe storage and P2-03 central audit. P1-04/P1-05/P1-06 and P2-01 core increments are implemented; 0007 is deployed with the new comment UI/API.
 2. Extend focused local non-vector RLS/trigger tests to full hosted migration/auth context and broader role/scope coverage. P1-04 and old advisory/bundle warnings are resolved.
 3. Remaining department/option paging, deep OFFSET and representative production-load verification; task/project/request main lists are now server-paged.
 4. User profile CRUD, role/permission editing and user/RBAC audit.
 5. Expand department integration coverage to deactivate-in-use, cross-company manager/parent rules and concurrency; audit persistence and cycle denial now have direct DB assertions.
-6. Complete comment/mention and central timeline semantics; subtask parent progress is now implemented.
+6. Extend central timeline coverage beyond comment/subtask events; task comments/mentions/internal visibility and subtask parent progress are implemented.
 7. Secure attachment storage/upload/download.
 8. Persistent notifications/realtime/email and due/overdue/SLA workers.
 9. Server dashboard/report/export paths.
@@ -103,7 +103,7 @@ Source status alignment, refresh endpoints, named policies, transactions, SQL mi
 ## Features That Look Implemented but Are Not End-to-End
 
 - Attachments: `attachments` table, RLS, duplicate SQL and filename fields exist, but there is no storage provider, upload/download API, file picker or authorization test.
-- Notifications: tables/preferences and a bell exist, but the badge is hard-coded and there is no producer, API, SignalR client, read action or email provider.
+- Notifications: eligible mention inserts now produce persistent rows transactionally (P2-01), but the bell remains static; general notification API, SignalR, read actions and email are P2-04.
 - AI and semantic search: settings/log/insight/vector tables exist, but no provider, indexing job, controller, service or UI consumes them.
 - Reports: a disabled sidebar item and empty service exist, but no report query or exporter exists.
 - User/RBAC management: list/lock/role/scope APIs and admin UI exist; profile CRUD, role/permission editing and change audit remain incomplete.

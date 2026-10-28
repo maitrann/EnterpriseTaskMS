@@ -143,6 +143,14 @@ public sealed class TasksController(
         return result is null ? NotFound() : Ok(result);
     }
 
+    [HttpGet("{id:guid}/comments/mention-candidates")]
+    public async Task<ActionResult<ListPage<TaskCommentUserDto>>> GetMentionCandidates(Guid id, [FromQuery] TaskMentionCandidateQuery query, CancellationToken token)
+    {
+        if (!TryGetActorId(out var actor)) return Unauthorized();
+        var result=await taskQueries.GetMentionCandidatesAsync(actor,id,query,token);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     [HttpPost("{id:guid}/comments")]
     [Authorize(Policy = AuthorizationPolicyNames.CommentCreate)]
     [EnableRateLimiting("ApiMutation")]

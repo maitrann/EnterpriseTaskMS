@@ -7,13 +7,15 @@ import { TaskComment, TaskCommentPage } from '../../../../core/models/task-comme
 
 const comment: TaskComment = { id: 'comment-id', taskId: 'task-a', authorId: 'author', authorName: 'Nguyễn An',
   content: '<script>window.p201Executed=true</script><img src=x onerror="alert(1)">',
-  createdAt: '2026-10-28T08:00:00Z', isInternal: true };
+  createdAt: '2026-10-28T08:00:00Z', isInternal: true, parentCommentId: null,
+  mentionedUsers: [{ id: 'eligible', name: 'Trần Bình' }] };
 const page: TaskCommentPage = { items: [comment], total: 1, page: 1, pageSize: 25, canWrite: true, canWriteInternal: true };
 
 describe('P2-01 task comments', () => {
-  const api = { getComments: vi.fn(), addComment: vi.fn() };
+  const api = { getComments: vi.fn(), addComment: vi.fn(), getMentionCandidates: vi.fn() };
   beforeEach(() => {
     vi.resetAllMocks(); api.getComments.mockResolvedValue(page);
+    api.getMentionCandidates.mockResolvedValue({ items: [{ id: 'eligible', name: 'Trần Bình' }], page: 1, pageSize: 25, total: 1 });
     TestBed.configureTestingModule({ imports: [TaskCommentsComponent], providers: [{ provide: TaskApiClient, useValue: api }] });
   });
   async function setup() {
@@ -21,25 +23,25 @@ describe('P2-01 task comments', () => {
     fixture.componentRef.setInput('taskId', 'task-a'); fixture.detectChanges();
     await fixture.whenStable(); fixture.detectChanges(); return fixture;
   }
-  it('renders HTML/XSS as literal text with canonical author/time/visibility', async () => {
+  it('renders HTML/XSS as literal text with canonical author/time/visibility/mentions', async () => {
     const fixture = await setup(); const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.comment-content')?.textContent).toBe(comment.content);
     expect(el.querySelector('script, img')).toBeNull();
     expect(el.textContent).toContain('Nguyễn An'); expect(el.textContent).toContain('Nội bộ');
-    expect(el.querySelector('time')?.textContent).toContain('28/10/2026');
+    expect(el.textContent).toContain('@Trần Bình'); expect(el.querySelector('time')?.textContent).toContain('28/10/2026');
     expect((window as unknown as {p201Executed?: boolean}).p201Executed).toBeUndefined();
   });
-  it('keeps the draft on rejection and prevents duplicate submissions while pending', async () => {
+  it('keeps the draft and selections on rejection and prevents duplicate submissions while pending', async () => {
     const fixture = await setup(); const c = fixture.componentInstance;
-    c.draft.set('Nội dung có dấu'); c.isInternal.set(true);
+    c.draft.set('Nội dung có dấu'); c.reply(comment); c.select(comment.mentionedUsers[0]);
     let reject!: (error: unknown) => void;
     api.addComment.mockReturnValue(new Promise((_, r) => reject = r));
     const pending = c.send(); await c.send();
     expect(api.addComment).toHaveBeenCalledTimes(1);
-    expect(api.addComment).toHaveBeenCalledWith('task-a', { content: 'Nội dung có dấu', isInternal: true });
+    expect(api.addComment).toHaveBeenCalledWith('task-a', { content: 'Nội dung có dấu', isInternal: true, parentCommentId: 'comment-id', mentionedUserIds: ['eligible'] });
     reject(new HttpErrorResponse({ status: 409 })); await pending;
-    expect(c.draft()).toBe('Nội dung có dấu');
-    expect(c.error()).toContain('Nội dung đã được giữ lại'); expect(c.posting()).toBe(false);
+    expect(c.draft()).toBe('Nội dung có dấu'); expect(c.selected()).toHaveLength(1); expect(c.replyTo()?.id).toBe('comment-id');
+    expect(c.error()).toContain('người được nhắc'); expect(c.posting()).toBe(false);
   });
   it('clears only after confirmed creation and does not resend after a list-refresh failure', async () => {
     const fixture = await setup(); const c = fixture.componentInstance; c.draft.set('Đã gửi');
@@ -60,5 +62,14 @@ describe('P2-01 task comments', () => {
     expect(fixture.nativeElement.querySelector('fieldset')).toBeNull();
     expect(api.getComments).toHaveBeenLastCalledWith('task-b', 1);
   });
-
+  it('limits the picker to server candidates, dedupes selections and clears them when visibility changes', async () => {
+    const fixture = await setup(); const c = fixture.componentInstance;
+    c.search.set('Bình'); await c.findCandidates();
+    expect(api.getMentionCandidates).toHaveBeenLastCalledWith('task-a', false, 'Bình', 1);
+    c.select(c.candidates()[0]); expect(c.selected()).toHaveLength(1);
+    c.select(c.candidates()[0]); expect(c.selected()).toHaveLength(0);
+    c.select(c.candidates()[0]); c.setVisibility(true); await fixture.whenStable();
+    expect(c.selected()).toHaveLength(0);
+    expect(api.getMentionCandidates).toHaveBeenLastCalledWith('task-a', true, 'Bình', 1);
+  });
 });

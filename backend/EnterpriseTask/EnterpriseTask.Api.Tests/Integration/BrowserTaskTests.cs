@@ -86,12 +86,16 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             card=page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu"});
             await Assertions.Expect(card).ToHaveCountAsync(1);
             await card.Locator("article").ClickAsync();
-            // P2-01: real Kestrel/DB comment, HTML stays literal through reload.
+            // P2-01: real Kestrel/DB comment, HTML stays literal through reload and replies.
             var comments=page.Locator("app-task-comments");
             await Assertions.Expect(comments.GetByRole(AriaRole.Button,new(){Name="Gửi phản hồi",Exact=true})).ToBeVisibleAsync();
             const string hostile="<script>window.p201Executed=true</script><img src=x onerror=alert(1)> Nội dung có dấu";
             await comments.GetByLabel("Ghi chú nội bộ",new(){Exact=true}).CheckAsync();
             await comments.Locator("textarea").FillAsync(hostile);
+            await comments.Locator("summary").ClickAsync();
+            await comments.GetByRole(AriaRole.Button,new(){Name="Tìm người",Exact=true}).ClickAsync();
+            await Assertions.Expect(comments.Locator(".candidate").First).ToBeVisibleAsync();
+            await comments.Locator(".candidate input").First.CheckAsync();
             await comments.GetByRole(AriaRole.Button,new(){Name="Gửi phản hồi",Exact=true}).ClickAsync();
             await Assertions.Expect(comments.Locator(".comment-content").First).ToHaveTextAsync(hostile);
             await Assertions.Expect(comments.Locator(".comment script, .comment img")).ToHaveCountAsync(0);
@@ -100,6 +104,13 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await page.ReloadAsync();
             await page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu"}).Locator("article").ClickAsync();
             await Assertions.Expect(comments.Locator(".comment-content").First).ToHaveTextAsync(hostile);
+            await comments.GetByRole(AriaRole.Button,new(){Name="Trả lời",Exact=true}).First.ClickAsync();
+            await Assertions.Expect(comments.GetByLabel("Ghi chú nội bộ",new(){Exact=true})).ToBeCheckedAsync();
+            await Assertions.Expect(comments.GetByLabel("Ghi chú nội bộ",new(){Exact=true})).ToBeDisabledAsync();
+            await comments.Locator("textarea").FillAsync("Trả lời nội bộ có dấu");
+            await comments.GetByRole(AriaRole.Button,new(){Name="Gửi phản hồi",Exact=true}).ClickAsync();
+            await Assertions.Expect(comments.Locator(".comment-content").First).ToHaveTextAsync("Trả lời nội bộ có dấu");
+            await Assertions.Expect(comments.Locator(".comment small").First).ToContainTextAsync("Trả lời bình luận");
             await page.ScreenshotAsync(new(){Path=Path.Combine(root.FullName,".test-artifacts/p201-comments-browser.png"),FullPage=true});
             var checklist=page.Locator(".detail-section").Filter(new(){Has=page.GetByRole(AriaRole.Heading,new(){Name="Nhiệm vụ con",Exact=true})});
             await checklist.Locator(".add-title").FillAsync("Nhiệm vụ con kiểm chứng E2E");

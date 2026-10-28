@@ -1,4 +1,4 @@
-> P2-01 part 1 (2026-10-28): scoped paged comments, internal/public visibility and DB-owned comment events are implemented. The plain-text composer/list replaces processingNotes in the drawer. Mention/reply API/UI follow next; schema hooks are in 0007. See [progress](../progress/P2-01.md).
+> P2-01 current update (2026-10-28): paged canonical comments, internal/public visibility, replies, eligible mentions and persistent mention events are now implemented. Comment audit/activity has one DB trigger writer; Angular renders raw content as text. See [P2-01 source/test/deployment evidence](../progress/P2-01.md). Older missing-comment/mention statements below are historical; SignalR/email/general notification UI remain unimplemented.
 
 # 04 - Backend Collaboration, Realtime and Jobs Audit
 

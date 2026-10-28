@@ -11,7 +11,12 @@
         <time>{{ comment.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
         <span *ngIf="comment.isInternal" class="badge">Nội bộ</span>
       </header>
+      <small *ngIf="comment.parentCommentId">Trả lời bình luận trước đó</small>
       <p class="comment-content">{{ comment.content }}</p>
+      <div *ngIf="comment.mentionedUsers.length" aria-label="Người được nhắc">
+        <span *ngFor="let person of comment.mentionedUsers" class="badge">@{{ person.name ?? 'Người dùng' }}</span>
+      </div>
+      <button type="button" *ngIf="result.canWrite && (!comment.isInternal || result.canWriteInternal)" [disabled]="posting()" (click)="reply(comment)">Trả lời</button>
     </article>
     <nav aria-label="Phân trang bình luận">
       <button type="button" [disabled]="loading() || result.page <= 1" (click)="load(result.page - 1)">Trang trước</button>
@@ -20,10 +25,25 @@
     </nav>
     <fieldset *ngIf="result.canWrite" [disabled]="posting()">
       <legend>Gửi bình luận</legend>
+      <p *ngIf="replyTo() as parent">Đang trả lời {{ parent.authorName ?? 'Người dùng' }}
+        <button type="button" (click)="cancelReply()">Hủy trả lời</button></p>
       <label><input type="checkbox" [ngModel]="isInternal()" (ngModelChange)="setVisibility($event)"
-        [disabled]="!result.canWriteInternal" />Ghi chú nội bộ</label>
+        [disabled]="!result.canWriteInternal || !!replyTo()" />Ghi chú nội bộ</label>
       <label for="task-comment-content">Nội dung phản hồi</label>
       <textarea id="task-comment-content" maxlength="10000" rows="4" [ngModel]="draft()" (ngModelChange)="draft.set($event)" placeholder="Nhập nội dung phản hồi"></textarea>
+      <details>
+        <summary>Nhắc người có quyền xem ({{ selected().length }}/50)</summary>
+        <label for="task-comment-mention-search">Tìm người được nhắc</label>
+        <input id="task-comment-mention-search" type="search" maxlength="100" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+        <button type="button" (click)="findCandidates()" [disabled]="candidateLoading()">Tìm người</button>
+        <p *ngIf="candidateLoading()" role="status">Đang tìm người…</p>
+        <p *ngIf="candidateError()" role="alert">{{ candidateError() }}</p>
+        <p *ngIf="!candidateLoading() && !candidates().length">Chưa có kết quả. Chọn “Tìm người” để tải danh sách.</p>
+        <label *ngFor="let user of candidates()" class="candidate"><input type="checkbox" [checked]="isSelected(user.id)" (change)="select(user)" />{{ user.name ?? 'Người dùng' }}</label>
+        <button type="button" [disabled]="candidateLoading() || candidatePage() <= 1" (click)="findCandidates(candidatePage()-1)">Người trước</button>
+        <button type="button" [disabled]="candidateLoading() || candidatePage()*25 >= candidateTotal()" (click)="findCandidates(candidatePage()+1)">Người sau</button>
+        <div><button *ngFor="let user of selected()" type="button" (click)="select(user)">Bỏ nhắc {{ user.name ?? 'Người dùng' }}</button></div>
+      </details>
       <p>{{ draft().length }}/10000 ký tự · Không hỗ trợ định dạng HTML.</p>
       <button type="button" [disabled]="posting() || !draft().trim() || draft().length > 10000" (click)="send()">{{ posting() ? 'Đang gửi…' : 'Gửi phản hồi' }}</button>
     </fieldset>

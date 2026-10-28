@@ -6,6 +6,7 @@ public interface ITaskQueries
 {
     Task<TaskCommentPageDto?> GetCommentsAsync(Guid actorUserId, Guid taskId, TaskCommentPageQuery query, CancellationToken cancellationToken);
     Task<TaskCommentDto?> GetCommentAsync(Guid actorUserId, Guid taskId, Guid commentId, CancellationToken cancellationToken);
+    Task<ListPage<TaskCommentUserDto>?> GetMentionCandidatesAsync(Guid actorUserId, Guid taskId, TaskMentionCandidateQuery query, CancellationToken cancellationToken);
     Task<ListPage<TaskDto>> GetTaskPageAsync(Guid actorUserId, TaskListQuery query, CancellationToken cancellationToken);
     Task<IReadOnlyList<TaskDto>> GetTasksAsync(Guid actorUserId, CancellationToken cancellationToken);
 

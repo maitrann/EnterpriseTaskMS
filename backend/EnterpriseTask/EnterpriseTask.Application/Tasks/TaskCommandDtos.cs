@@ -62,11 +62,12 @@ public sealed record UpdateTaskRequest(
 public sealed record UpdateTaskStatusRequest(long StatusId, string? Note);
 
 public sealed record AddTaskCommentRequest([Required, StringLength(10000)] string Content,
-    bool IsInternal = false) : IValidatableObject
+    bool IsInternal = false, Guid? ParentCommentId = null, [MaxLength(50)] Guid[]? MentionedUserIds = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
         if (string.IsNullOrWhiteSpace(Content)) yield return new("Nội dung không được để trống.", [nameof(Content)]);
+        if (MentionedUserIds?.Contains(Guid.Empty) == true) yield return new("Người được nhắc không hợp lệ.", [nameof(MentionedUserIds)]);
     }
 }
 

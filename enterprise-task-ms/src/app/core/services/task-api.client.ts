@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { API_BASE_URL } from '../constants/app.constants';
 import { EntityId } from '../models/common-id.model';
-import { TaskComment, TaskCommentPage } from '../models/task-comment.model';
+import { TaskComment, TaskCommentPage, TaskCommentUser } from '../models/task-comment.model';
 import { TaskFormOptions } from '../models/task-form.model';
 import { TaskActivity } from '../models/task-activity.model';
 import { ListPage, TaskListQuery } from '../models/list-page.model';
@@ -79,6 +79,11 @@ export class TaskApiClient {
   getComments(taskId: EntityId, page = 1, pageSize = 25) {
     return firstValueFrom(this.http.get<TaskCommentPage>(`${API_BASE_URL}/tasks/${taskId}/comments`, { params: { page, pageSize } }));
   }
+  getMentionCandidates(taskId: EntityId, isInternal: boolean, search = '', page = 1) {
+    return firstValueFrom(this.http.get<ListPage<TaskCommentUser>>(`${API_BASE_URL}/tasks/${taskId}/comments/mention-candidates`,
+      { params: { isInternal, search, page, pageSize: 25 } }));
+  }
+
   addComment(taskId: EntityId, payload: AddTaskCommentRequest) {
     return firstValueFrom(this.http.post<TaskComment>(`${API_BASE_URL}/tasks/${taskId}/comments`, payload));
   }
