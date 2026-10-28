@@ -1,0 +1,149 @@
+{
+  "info": {
+    "name": "ETMS - QA API",
+    "description": "Collection kiểm thử API Enterprise Task Management System. Chạy 'Login (admin)' trước để lưu accessToken vào environment. Import kèm postman_environment.json.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "variable": [{ "key": "baseUrl", "value": "https://localhost:7154/api" }],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.code === 200);",
+                  "const b = pm.response.json();",
+                  "pm.environment.set('accessToken', b.accessToken);",
+                  "pm.environment.set('refreshToken', b.refreshToken);",
+                  "pm.test('has admin role', () => (b.user.role||'').includes('admin'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPwd}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
+        },
+        {
+          "name": "Login (manager IT)",
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test('200 OK', () => pm.response.code === 200);",
+              "const b = pm.response.json(); pm.environment.set('accessToken', b.accessToken); pm.environment.set('refreshToken', b.refreshToken);"
+            ] } }
+          ],
+          "request": {
+            "auth": { "type": "noauth" }, "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{mgrItEmail}}\",\n  \"password\": \"{{mgrItPwd}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
+        },
+        {
+          "name": "Login (watcher)",
+          "event": [ { "listen": "test", "script": { "exec": [
+            "const b = pm.response.json(); if(pm.response.code===200){pm.environment.set('accessToken', b.accessToken);}"
+          ] } } ],
+          "request": {
+            "auth": { "type": "noauth" }, "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{watcherEmail}}\",\n  \"password\": \"{{watcherPwd}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
+        },
+        {
+          "name": "Login (locked - expect 401)",
+          "event": [ { "listen": "test", "script": { "exec": ["pm.test('401 for locked', () => pm.response.code === 401);"] } } ],
+          "request": {
+            "auth": { "type": "noauth" }, "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"qa.locked@etms.local\",\n  \"password\": \"Qa!Locked2026\"\n}" },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
+        },
+        {
+          "name": "Me",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/auth/me", "host": ["{{baseUrl}}"], "path": ["auth", "me"] } }
+        },
+        {
+          "name": "Refresh",
+          "request": {
+            "auth": { "type": "noauth" }, "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"refreshToken\": \"{{refreshToken}}\" }" },
+            "url": { "raw": "{{baseUrl}}/auth/refresh", "host": ["{{baseUrl}}"], "path": ["auth", "refresh"] }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "auth": { "type": "noauth" }, "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"refreshToken\": \"{{refreshToken}}\" }" },
+            "url": { "raw": "{{baseUrl}}/auth/logout", "host": ["{{baseUrl}}"], "path": ["auth", "logout"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tasks",
+      "item": [
+        { "name": "List tasks", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/tasks?page=1&pageSize=25", "host": ["{{baseUrl}}"], "path": ["tasks"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "25" }] } } },
+        { "name": "List pageSize=101 (expect 400)", "event": [{ "listen": "test", "script": { "exec": ["pm.test('400', () => pm.response.code === 400);"] } }], "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/tasks?pageSize=101", "host": ["{{baseUrl}}"], "path": ["tasks"], "query": [{ "key": "pageSize", "value": "101" }] } } },
+        { "name": "Form options", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/tasks/form-options", "host": ["{{baseUrl}}"], "path": ["tasks", "form-options"] } } },
+        {
+          "name": "Create task",
+          "event": [{ "listen": "test", "script": { "exec": ["const b=pm.response.json(); if(b && b.id){pm.environment.set('taskId', b.id);}"] } }],
+          "request": {
+            "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"QA - Task kiểm thử\",\n  \"departmentId\": 1,\n  \"priorityId\": 2,\n  \"dueDate\": \"2026-12-31\"\n}" },
+            "url": { "raw": "{{baseUrl}}/tasks", "host": ["{{baseUrl}}"], "path": ["tasks"] }
+          }
+        },
+        { "name": "Get task by id", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/tasks/{{taskId}}", "host": ["{{baseUrl}}"], "path": ["tasks", "{{taskId}}"] } } },
+        { "name": "Update task", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"QA - sửa\",\n  \"priorityId\": 3,\n  \"expectedRevision\": 1\n}" }, "url": { "raw": "{{baseUrl}}/tasks/{{taskId}}", "host": ["{{baseUrl}}"], "path": ["tasks", "{{taskId}}"] } } },
+        { "name": "Update status", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"statusId\": 3 }" }, "url": { "raw": "{{baseUrl}}/tasks/{{taskId}}/status", "host": ["{{baseUrl}}"], "path": ["tasks", "{{taskId}}", "status"] } } },
+        { "name": "Add subtask", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"title\": \"QA - checklist 1\" }" }, "url": { "raw": "{{baseUrl}}/tasks/{{taskId}}/subtasks", "host": ["{{baseUrl}}"], "path": ["tasks", "{{taskId}}", "subtasks"] } } },
+        { "name": "Add comment", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"content\": \"QA comment\" }" }, "url": { "raw": "{{baseUrl}}/tasks/{{taskId}}/comments", "host": ["{{baseUrl}}"], "path": ["tasks", "{{taskId}}", "comments"] } } },
+        { "name": "Archive task (admin)", "request": { "method": "POST", "url": { "raw": "{{baseUrl}}/tasks/{{taskId}}/archive", "host": ["{{baseUrl}}"], "path": ["tasks", "{{taskId}}", "archive"] } } }
+      ]
+    },
+    {
+      "name": "Projects / Departments / IDR",
+      "item": [
+        { "name": "Projects", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/projects?page=1&pageSize=25", "host": ["{{baseUrl}}"], "path": ["projects"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "25" }] } } },
+        { "name": "Department cards", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/departments/cards", "host": ["{{baseUrl}}"], "path": ["departments", "cards"] } } },
+        { "name": "Department admin list", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/departments?includeInactive=true", "host": ["{{baseUrl}}"], "path": ["departments"], "query": [{ "key": "includeInactive", "value": "true" }] } } },
+        { "name": "Inter-department requests", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/inter-department-requests?page=1&pageSize=25", "host": ["{{baseUrl}}"], "path": ["inter-department-requests"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "25" }] } } }
+      ]
+    },
+    {
+      "name": "Admin (Users / Roles)",
+      "item": [
+        { "name": "Users", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/users?page=1&pageSize=25", "host": ["{{baseUrl}}"], "path": ["users"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "25" }] } } },
+        { "name": "Roles", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/roles", "host": ["{{baseUrl}}"], "path": ["roles"] } } },
+        { "name": "Permissions", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/roles/permissions", "host": ["{{baseUrl}}"], "path": ["roles", "permissions"] } } }
+      ]
+    },
+    {
+      "name": "Health / Dev",
+      "item": [
+        { "name": "Health DB", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/health/database", "host": ["{{baseUrl}}"], "path": ["health", "database"] } } },
+        { "name": "Migrate (dev)", "request": { "auth": { "type": "noauth" }, "method": "POST", "url": { "raw": "{{baseUrl}}/dev/migrate", "host": ["{{baseUrl}}"], "path": ["dev", "migrate"] } } }
+      ]
+    }
+  ]
+}

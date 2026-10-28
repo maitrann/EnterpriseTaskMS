@@ -1,0 +1,200 @@
+﻿[
+    {
+        "name":  "no-token GET /tasks",
+        "account":  null,
+        "method":  "GET",
+        "path":  "/tasks",
+        "status":  401,
+        "expected":  "401",
+        "result":  "PASS"
+    },
+    {
+        "name":  "no-token GET /users",
+        "account":  null,
+        "method":  "GET",
+        "path":  "/users",
+        "status":  401,
+        "expected":  "401",
+        "result":  "PASS"
+    },
+    {
+        "name":  "admin GET /me",
+        "account":  "admin",
+        "method":  "GET",
+        "path":  "/auth/me",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "admin GET /tasks",
+        "account":  "admin",
+        "method":  "GET",
+        "path":  "/tasks?page=1\u0026pageSize=25",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "mgrIt GET /tasks",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/tasks?page=1\u0026pageSize=25",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "empIt GET /tasks",
+        "account":  "empIt",
+        "method":  "GET",
+        "path":  "/tasks?page=1\u0026pageSize=25",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "watcher GET /tasks",
+        "account":  "watcher",
+        "method":  "GET",
+        "path":  "/tasks?page=1\u0026pageSize=25",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "mgrIt pageSize=101 -\u003e400",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/tasks?pageSize=101",
+        "status":  400,
+        "expected":  "400",
+        "result":  "PASS"
+    },
+    {
+        "name":  "mgrIt POST /tasks allowed",
+        "account":  "mgrIt",
+        "method":  "POST",
+        "path":  "/tasks",
+        "status":  201,
+        "expected":  "200|201|400|409",
+        "result":  "PASS"
+    },
+    {
+        "name":  "watcher POST /tasks -\u003e403",
+        "account":  "watcher",
+        "method":  "POST",
+        "path":  "/tasks",
+        "status":  403,
+        "expected":  "403",
+        "result":  "PASS"
+    },
+    {
+        "name":  "admin GET /users",
+        "account":  "admin",
+        "method":  "GET",
+        "path":  "/users?page=1\u0026pageSize=10",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "director GET /users -\u003e403",
+        "account":  "director",
+        "method":  "GET",
+        "path":  "/users",
+        "status":  403,
+        "expected":  "403",
+        "result":  "PASS"
+    },
+    {
+        "name":  "mgrIt GET /users -\u003e403",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/users",
+        "status":  403,
+        "expected":  "403",
+        "result":  "PASS"
+    },
+    {
+        "name":  "admin GET /roles",
+        "account":  "admin",
+        "method":  "GET",
+        "path":  "/roles",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "empIt GET /roles -\u003e403",
+        "account":  "empIt",
+        "method":  "GET",
+        "path":  "/roles",
+        "status":  403,
+        "expected":  "403",
+        "result":  "PASS"
+    },
+    {
+        "name":  "admin GET /departments",
+        "account":  "admin",
+        "method":  "GET",
+        "path":  "/departments",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "mgrIt GET /departments -\u003e403",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/departments",
+        "status":  403,
+        "expected":  "403",
+        "result":  "PASS"
+    },
+    {
+        "name":  "mgrIt POST /departments -\u003e403",
+        "account":  "mgrIt",
+        "method":  "POST",
+        "path":  "/departments",
+        "status":  403,
+        "expected":  "403",
+        "result":  "PASS"
+    },
+    {
+        "name":  "empIt GET /departments/cards",
+        "account":  "empIt",
+        "method":  "GET",
+        "path":  "/departments/cards",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "mgrIt GET /projects",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/projects?page=1",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "empHr GET /inter-dept-req",
+        "account":  "empHr",
+        "method":  "GET",
+        "path":  "/inter-department-requests?page=1",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    },
+    {
+        "name":  "anon GET /health/database",
+        "account":  null,
+        "method":  "GET",
+        "path":  "/health/database",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS"
+    }
+]

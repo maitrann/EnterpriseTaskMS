@@ -47,6 +47,7 @@ export interface Task {
   startDate?: Date;
   dueDate?: Date;
   progress: number;
+  revision?: number;
   source?: string;
   attachmentNames?: string[];
   tags?: string[];

@@ -1,823 +1,136 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-
-import {
-  TASK_STATUS_IDS,
-  TASK_TERMINAL_STATUS_IDS,
-  canTransitionTaskStatus,
-  getTaskStatusLabel
-} from '../constants/task-status.constants';
+import { HttpErrorResponse } from '@angular/common/http';
+import { UpdateTaskRequest } from '../models/task-api.model';
+import { TaskListQuery } from '../models/list-page.model';
+import { TASK_STATUS_IDS, TASK_TERMINAL_STATUS_IDS } from '../constants/task-status.constants';
 import { EntityId } from '../models/common-id.model';
-import { CreateTaskInput, TaskFormOptions } from '../models/task-form.model';
-import { TaskActivity } from '../models/task-activity.model';
-import { SubTask, SubTaskInput } from '../models/subtask.model';
-import { Task, TaskExtensionRequest } from '../models/task.model';
+import { CreateTaskInput } from '../models/task-form.model';
+import { SubTaskInput } from '../models/subtask.model';
+import { Task } from '../models/task.model';
 import { AuthService } from './auth.service';
 import { TaskApiClient } from './task-api.client';
 import { TaskStateStore } from './task-state.store';
 
-export type TaskActionResult = {
-  success: boolean;
-  message?: string;
-  task?: Task;
-};
+export type TaskActionResult = { success: boolean; message?: string; task?: Task; };
 
 @Injectable({ providedIn: 'root' })
 export class TaskService {
   private readonly authService = inject(AuthService);
   private readonly taskApi = inject(TaskApiClient);
   private readonly taskState = inject(TaskStateStore);
-  private pendingTaskRollback?: { tasks: Task[]; activities: TaskActivity[] };
-
   readonly tasks = this.taskState.tasks;
   readonly activities = this.taskState.activities;
   readonly formOptions = this.taskState.formOptions;
   readonly mutationError = signal<string | null>(null);
-
-  readonly activeTasks = computed(() =>
-    this.tasks().filter((task) => !TASK_TERMINAL_STATUS_IDS.includes(task.statusId ?? -1))
-  );
-
-  constructor() {
-    void this.loadFromApi();
+  readonly busy = signal(false);
+  readonly listRevision = signal(0);
+  getPage(query: TaskListQuery) { return this.taskApi.getPage(query); }
+  cachePage(items: Task[]) {
+    // Keep a bounded cache for drawer/edit access; it is not the board result set.
+    this.tasks.set(items);
   }
+  private readonly savingTaskIds = new Set<EntityId>();
+  readonly activeTasks = computed(() => this.tasks().filter(t => !TASK_TERMINAL_STATUS_IDS.includes(t.statusId ?? -1)));
+  constructor() { void this.loadFromApi(); }
 
   async loadFromApi() {
     try {
-      const { tasks, activities, formOptions } = await this.taskApi.loadSnapshot();
-
-      this.tasks.set(tasks.map((task) => this.normalizeTask(task)));
-      this.activities.set(activities.map((activity) => ({ ...activity, createdAt: new Date(activity.createdAt) })));
-      this.formOptions.set(formOptions);
-    } catch {
-      // Keep the seeded mock state visible when the API is not running yet.
-    }
+      const snapshot = await this.taskApi.loadSnapshot();
+      this.tasks.set(snapshot.tasks);
+      this.activities.set(snapshot.activities.map(a => ({ ...a, createdAt: new Date(a.createdAt) })));
+      this.formOptions.set(snapshot.formOptions);
+    } catch { /* Read-only fixtures remain visible offline; mutations never succeed locally. */ }
   }
-
-  getAll() {
-    return this.tasks();
+  getAll() { return this.tasks(); }
+  getById(id: EntityId) { return this.tasks().find(t => t.id === id) ?? null; }
+  getActivitiesByTaskId(id: EntityId) { return this.activities().filter(a => a.taskId === id); }
+  getSubtasksByTaskId(id: EntityId) { return (this.getById(id)?.subtasks ?? []).map(s => ({ ...s })); }
+  getParentTaskOptions(current?: EntityId) { return this.tasks().filter(t => t.id !== current).map(t => ({ value: t.id, label: `${t.code} - ${t.title}` })); }
+  async loadTaskDetail(id: EntityId) {
+    const task = await this.taskApi.getTask(id);
+    this.store(task);
+    try {
+      const entries=await this.taskApi.getActivities(id);
+      this.activities.update(old=>[...old.filter(item=>item.taskId!==id),...entries]
+        .sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()).slice(0,200));
+    } catch { /* Detail remains valid if its separately bounded timeline is unavailable. */ }
+    return task;
   }
-
-  getById(id: EntityId) {
-    return this.tasks().find((task) => task.id === id) ?? null;
+  private store(task: Task) {
+    this.tasks.update(tasks => tasks.some(t => t.id === task.id)
+      ? tasks.map(t => t.id === task.id ? task : t) : [task, ...tasks]);
   }
-
-  getActivitiesByTaskId(taskId: EntityId) {
-    return this.activities().filter((activity) => activity.taskId === taskId);
+  private async command(id: EntityId | null, operation: () => Promise<void | { id: string }>, createsTask = false, refresh = true): Promise<TaskActionResult> {
+    if (this.busy()) return { success: false, message: 'Đang xử lý. Vui lòng chờ.' };
+    if (id !== null && (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)))
+      return { success: false, message: 'Dữ liệu mẫu chưa thể lưu. Hãy tải lại công việc từ máy chủ.' };
+    this.busy.set(true); this.mutationError.set(null);
+    try {
+      const receipt = await operation();
+      this.listRevision.update(value => value + 1);
+      if (!refresh) return { success: true };
+      const taskId = id === null || createsTask ? receipt?.id ?? id : id;
+      if (taskId !== null) {
+        try {
+          const task = await this.loadTaskDetail(taskId);
+          return { success: true, task };
+        } catch {
+          return { success: true, message: 'Đã lưu thao tác, nhưng chưa tải lại được dữ liệu. Vui lòng tải lại trang.' };
+        }
+      }
+      return { success: true };
+    } catch (error) {
+      const message = error instanceof HttpErrorResponse && error.status === 403
+        ? 'Bạn không có quyền thực hiện thao tác này.'
+        : error instanceof HttpErrorResponse && error.status === 409
+          ? 'Thao tác xung đột với dữ liệu hiện tại. Hãy tải lại công việc và kiểm tra.'
+          : 'Chưa xác nhận được thao tác. Hãy kiểm tra dữ liệu, kết nối và thử lại.';
+      this.mutationError.set(message); return { success: false, message };
+    } finally { this.busy.set(false); }
   }
-
-  getSubtasksByTaskId(taskId: EntityId) {
-    const task = this.getById(taskId);
-    return task ? this.cloneSubtasks(this.getTaskSubtasks(task)) : [];
+  createTask(input: CreateTaskInput): Promise<TaskActionResult> {
+    if (input.attachmentNames.length) return Promise.resolve({ success: false, message: 'Chưa hỗ trợ tải tệp khi tạo công việc.' });
+    return this.command(null, () => this.taskApi.createTask({ ...input,
+      startDate: this.toApiDate(input.startDate), dueDate: this.toApiDate(input.dueDate) }));
   }
-
-  getParentTaskOptions(currentTaskId?: EntityId) {
-    return this.tasks()
-      .filter((task) => task.id !== currentTaskId)
-      .map((task) => ({
-        value: task.id,
-        label: `${task.code} - ${task.title}`
-      }));
+  changeStatus(id: EntityId, statusId: number, note?: string) { return this.command(id, () => this.taskApi.updateStatus(id, { statusId, note })); }
+  acceptTask(id: EntityId) { return this.changeStatus(id, TASK_STATUS_IDS.DANG_XU_LY); }
+  rejectAcceptance(id: EntityId, reason: string) { return this.changeStatus(id, TASK_STATUS_IDS.TAM_DUNG, reason); }
+  completeTask(id: EntityId, note: string) { return this.changeStatus(id, TASK_STATUS_IDS.HOAN_THANH, note); }
+  confirmCompletion(id: EntityId, note: string) { return this.changeStatus(id, TASK_STATUS_IDS.DONG, note); }
+  reopenTask(id: EntityId) { return this.changeStatus(id, TASK_STATUS_IDS.DANG_XU_LY, 'Mở lại công việc.'); }
+  cancelTask(id: EntityId, reason: string) { return this.changeStatus(id, TASK_STATUS_IDS.HUY, reason); }
+  transferAssignee(id: EntityId, assigneeId: EntityId, reason: string) { return this.command(id, () => this.taskApi.transferAssignee(id, { assigneeId, reason })); }
+  addTaskFeedback(id: EntityId, body: string) { return this.command(id, () => this.taskApi.addComment(id, { content: body.trim() })); }
+  requestExtension(id: EntityId, dueDate: Date, reason: string) { return this.command(id, () => this.taskApi.requestExtension(id, { requestedDueDate: this.toApiDate(dueDate), reason })); }
+  approveExtensionRequest(id: EntityId, requestId: EntityId, reviewNote: string) { return this.command(id, () => this.taskApi.reviewExtension(id, requestId, { approved: true, reviewNote })); }
+  rejectExtensionRequest(id: EntityId, requestId: EntityId, reviewNote: string) { return this.command(id, () => this.taskApi.reviewExtension(id, requestId, { approved: false, reviewNote })); }
+  createSubtask(id: EntityId, input: SubTaskInput) { return this.command(id, () => this.taskApi.createSubtask(id, { ...input, dueDate: this.toApiDate(input.dueDate) })); }
+  updateSubtask(id: EntityId, subtaskId: EntityId, changes: Partial<SubTaskInput>) {
+    return this.command(id, () => this.taskApi.updateSubtask(id, subtaskId, { ...changes,
+      dueDate: changes.dueDate ? this.toApiDate(changes.dueDate) : undefined,
+      clearAssignee: Object.hasOwn(changes,'assigneeId') && changes.assigneeId == null,
+      clearDueDate: Object.hasOwn(changes,'dueDate') && changes.dueDate == null }));
   }
-
-  createTask(input: CreateTaskInput) {
-    const rollbackTasks = this.tasks();
-    const rollbackActivities = this.activities();
-    const nextId = this.createLocalId();
-    const now = new Date();
-    const nextTask: Task = {
-      id: nextId,
-      code: `CV-${this.formatLocalCode(nextId)}`,
-      projectId: input.projectId,
-      parentTaskId: input.parentTaskId,
-      title: input.title.trim(),
-      description: input.description?.trim(),
-      taskType: input.taskType,
-      departmentId: input.departmentId,
-      statusId: 1,
-      priorityId: input.priorityId ?? 2,
-      urgencyLevel: input.urgencyLevel,
-      securityLevel: input.securityLevel,
-      reporterId: this.authService.user()?.id ?? 1,
-      assigneeId: input.assigneeId,
-      collaboratorIds: [...(input.collaboratorIds ?? [])],
-      watcherIds: [...input.watcherIds],
-      startDate: input.startDate,
-      dueDate: input.dueDate,
-      progress: 0,
-      source: input.source,
-      attachmentNames: [...input.attachmentNames],
-      tags: [...input.tags],
-      processingNotes: [],
-      extensionRequests: [],
-      subtasks: [],
-      subtaskProgressAutoSync: true,
-      estimatedHours: input.estimatedHours ?? 0,
-      actualHours: 0,
-      createdAt: now,
-      updatedAt: now
-    };
-
-    this.tasks.update((tasks) => [nextTask, ...tasks]);
-
-    this.activities.update((activities) => [
-      {
-        id: Date.now(),
-        taskId: nextTask.id,
-        userId: 1,
-        actionType: 'CREATE_TASK',
-        newValue: nextTask.title,
-        createdAt: now
-      },
-      ...activities
-    ]);
-
-    this.persistTaskMutation(
-      this.taskApi
-      .createTask({
-        title: input.title,
-        description: input.description,
-        taskType: input.taskType,
-        projectId: input.projectId,
-        parentTaskId: input.parentTaskId,
-        departmentId: input.departmentId,
-        assigneeId: input.assigneeId,
-        priorityId: input.priorityId,
-        urgencyLevel: input.urgencyLevel,
-        securityLevel: input.securityLevel,
-        startDate: this.toApiDate(input.startDate),
-        dueDate: this.toApiDate(input.dueDate),
-        estimatedHours: input.estimatedHours,
-        source: input.source,
-        collaboratorIds: input.collaboratorIds,
-        watcherIds: input.watcherIds,
-        tags: input.tags
-      }),
-      rollbackTasks,
-      rollbackActivities
-    );
-
-    return nextTask;
+  setProgressMode(id: EntityId, autoSync: boolean) {
+    const task=this.getById(id);
+    if(!task) return Promise.resolve({success:false,message:'Không tìm thấy công việc để cập nhật.'});
+    return this.command(id, () => this.taskApi.setProgressMode(id,{autoSync,expectedRevision:task.revision ?? 0}));
   }
-
-  acceptTask(taskId: EntityId) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    if (task.statusId !== TASK_STATUS_IDS.CHO_TIEP_NHAN) {
-      return {
-        success: false,
-        message: 'Chỉ nhận việc đang ở trạng thái Chờ tiếp nhận.'
-      };
-    }
-
-    const result = this.applyTaskAction(
-      task,
-      (current) => ({
-        ...current,
-        statusId: TASK_STATUS_IDS.DANG_XU_LY,
-        progress: Math.max(current.progress, 5)
-      }),
-      'accept_task',
-      'Chờ tiếp nhận',
-      'Đang xử lý'
-    );
-    return result;
+  toggleSubtaskDone(id: EntityId, subtaskId: EntityId) {
+    const done = !this.getSubtasksByTaskId(id).find(s => s.id === subtaskId)?.done;
+    return this.command(id, () => this.taskApi.updateSubtask(id, subtaskId, { done, progress: done ? 100 : 0 }));
   }
-
-  rejectAcceptance(taskId: EntityId, reason: string) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    if (task.statusId !== TASK_STATUS_IDS.CHO_TIEP_NHAN) {
-      return {
-        success: false,
-        message: 'Chỉ từ chối tiếp nhận khi công việc đang chờ tiếp nhận.'
-      };
-    }
-
-    const note = reason.trim() || 'Từ chối tiếp nhận công việc.';
-    const result = this.applyTaskAction(
-      task,
-      (current) => ({
-        ...current,
-        statusId: TASK_STATUS_IDS.TAM_DUNG,
-        processingNotes: [`Từ chối tiếp nhận: ${note}`, ...(current.processingNotes ?? [])]
-      }),
-      'reject_acceptance',
-      'Chờ tiếp nhận',
-      'Tạm dừng chờ điều phối lại'
-    );
-    return result;
+  deleteSubtask(id: EntityId, subtaskId: EntityId) { return this.command(id, () => this.taskApi.deleteSubtask(id, subtaskId)); }
+  duplicateTask(id: EntityId) { return this.command(id, () => this.taskApi.duplicateTask(id, { resetPeople: false, resetAttachments: true }), true); }
+  createSimilarTask(id: EntityId) { return this.command(id, () => this.taskApi.duplicateTask(id, { resetPeople: true, resetAttachments: true }), true); }
+  async archiveTask(id: EntityId) {
+    const result = await this.command(id, () => this.taskApi.archiveTask(id), false, false);
+    if (result.success) this.tasks.update(tasks => tasks.filter(t => t.id !== id));
+    return { ...result, message: result.success ? 'Đã lưu trữ công việc.' : result.message };
   }
-
-  requestExtension(taskId: EntityId, dueDate: Date, reason: string) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    const note = reason.trim() || 'Xin gia hạn thời hạn xử lý.';
-    const pendingRequest = (task.extensionRequests ?? []).find((request) => request.status === 'pending');
-
-    if (pendingRequest) {
-      return {
-        success: false,
-        message: 'Công việc đang có một yêu cầu gia hạn chờ duyệt.'
-      };
-    }
-
-    const extensionRequest: TaskExtensionRequest = {
-      id: Date.now(),
-      requestedDueDate: dueDate,
-      reason: note,
-      status: 'pending',
-      requestedByUserId: this.authService.user()?.id ?? 1,
-      requestedAt: new Date()
-    };
-
-    const result = this.applyTaskAction(
-      task,
-      (current) => ({
-        ...current,
-        extensionRequests: [extensionRequest, ...(current.extensionRequests ?? [])],
-        processingNotes: [`Xin gia hạn đến ${this.formatDate(dueDate)}: ${note}`, ...(current.processingNotes ?? [])]
-      }),
-      'request_extension',
-      task.dueDate ? this.formatDate(task.dueDate) : 'Chưa có hạn',
-      this.formatDate(dueDate)
-    );
-
-    if (result.success) {
-      this.persistTaskMutation(
-        this.taskApi
-        .requestExtension(taskId, {
-          requestedDueDate: this.toApiDate(dueDate),
-          reason: note,
-          requestedByUserId: this.authService.user()?.id ?? 1
-        })
-      );
-    }
-
-    return result;
-  }
-
-  approveExtensionRequest(taskId: EntityId, requestId: EntityId, note: string) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    if (!this.canReviewTask(task)) {
-      return {
-        success: false,
-        message: 'Chỉ người giao việc hoặc tài khoản có quyền đặc biệt mới được duyệt gia hạn.'
-      };
-    }
-
-    const extensionRequest = (task.extensionRequests ?? []).find((request) => request.id === requestId);
-
-    if (!extensionRequest || extensionRequest.status !== 'pending') {
-      return {
-        success: false,
-        message: 'Không tìm thấy yêu cầu gia hạn đang chờ duyệt.'
-      };
-    }
-
-    const reviewNote = note.trim();
-    const result = this.applyTaskAction(
-      task,
-      (current) => ({
-        ...current,
-        dueDate: extensionRequest.requestedDueDate,
-        extensionRequests: (current.extensionRequests ?? []).map((request) =>
-          request.id === requestId
-            ? {
-                ...request,
-                status: 'approved',
-                reviewedByUserId: this.authService.user()?.id ?? 1,
-                reviewedAt: new Date(),
-                reviewNote
-              }
-            : request
-        ),
-        processingNotes: [
-          `Duyệt gia hạn đến ${this.formatDate(extensionRequest.requestedDueDate)}${reviewNote ? `: ${reviewNote}` : ''}`,
-          ...(current.processingNotes ?? [])
-        ]
-      }),
-      'approve_extension',
-      task.dueDate ? this.formatDate(task.dueDate) : 'Chưa có hạn',
-      this.formatDate(extensionRequest.requestedDueDate)
-    );
-
-    if (result.success) {
-      this.persistTaskMutation(
-        this.taskApi
-        .reviewExtension(taskId, requestId, {
-          approved: true,
-          reviewedByUserId: this.authService.user()?.id ?? 1,
-          reviewNote
-        })
-      );
-    }
-
-    return result;
-  }
-
-  rejectExtensionRequest(taskId: EntityId, requestId: EntityId, note: string) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    if (!this.canReviewTask(task)) {
-      return {
-        success: false,
-        message: 'Chỉ người giao việc hoặc tài khoản có quyền đặc biệt mới được từ chối gia hạn.'
-      };
-    }
-
-    const extensionRequest = (task.extensionRequests ?? []).find((request) => request.id === requestId);
-
-    if (!extensionRequest || extensionRequest.status !== 'pending') {
-      return {
-        success: false,
-        message: 'Không tìm thấy yêu cầu gia hạn đang chờ duyệt.'
-      };
-    }
-
-    const reviewNote = note.trim() || 'Không duyệt yêu cầu gia hạn.';
-    const result = this.applyTaskAction(
-      task,
-      (current) => ({
-        ...current,
-        extensionRequests: (current.extensionRequests ?? []).map((request) =>
-          request.id === requestId
-            ? {
-                ...request,
-                status: 'rejected',
-                reviewedByUserId: this.authService.user()?.id ?? 1,
-                reviewedAt: new Date(),
-                reviewNote
-              }
-            : request
-        ),
-        processingNotes: [`Từ chối gia hạn: ${reviewNote}`, ...(current.processingNotes ?? [])]
-      }),
-      'reject_extension',
-      this.formatDate(extensionRequest.requestedDueDate),
-      reviewNote
-    );
-
-    if (result.success) {
-      this.persistTaskMutation(
-        this.taskApi
-        .reviewExtension(taskId, requestId, {
-          approved: false,
-          reviewedByUserId: this.authService.user()?.id ?? 1,
-          reviewNote
-        })
-      );
-    }
-
-    return result;
-  }
-
-  transferAssignee(taskId: EntityId, assigneeId: EntityId, reason: string) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    if (!assigneeId) {
-      return {
-        success: false,
-        message: 'Cần chọn người xử lý mới.'
-      };
-    }
-
-    const note = reason.trim();
-    const result = this.applyTaskAction(
-      task,
-      (current) => ({
-        ...current,
-        assigneeId,
-        statusId: current.statusId === TASK_STATUS_IDS.TAM_DUNG ? TASK_STATUS_IDS.CHO_TIEP_NHAN : current.statusId,
-        processingNotes: note ? [`Chuyển người xử lý: ${note}`, ...(current.processingNotes ?? [])] : current.processingNotes
-      }),
-      'transfer_assignee',
-      task.assigneeId ? `User ${task.assigneeId}` : 'Chưa chọn',
-      `User ${assigneeId}`
-    );
-
-    if (result.success) {
-      this.persistTaskMutation(this.taskApi.transferAssignee(taskId, { assigneeId, reason: note }));
-    }
-
-    return result;
-  }
-
-  createSubtask(taskId: EntityId, input: SubTaskInput) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    const title = input.title.trim();
-    if (!title) {
-      return {
-        success: false,
-        message: 'Cần nhập tên nhiệm vụ con.'
-      };
-    }
-
-    const deadlineCheck = this.validateSubtaskDeadline(task, input.dueDate);
-    if (!deadlineCheck.success) {
-      return deadlineCheck;
-    }
-
-    const subtasks = this.getTaskSubtasks(task);
-    const now = Date.now();
-    const progress = this.normalizeProgress(input.progress ?? 0);
-    const nextSubtask: SubTask = {
-      id: this.createLocalId(now),
-      taskId,
-      title,
-      assigneeId: input.assigneeId,
-      dueDate: input.dueDate,
-      progress,
-      done: progress === 100,
-      createdAt: now,
-      updatedAt: now,
-      completedAt: progress === 100 ? now : undefined,
-      order: subtasks.length + 1
-    };
-
-    const result = this.applyTaskAction(
-      task,
-      (current) =>
-        this.withSubtaskRollup({
-          ...current,
-          subtasks: [...subtasks, nextSubtask]
-        }),
-      'subtask_create',
-      undefined,
-      title
-    );
-
-    if (result.success) {
-      this.persistTaskMutation(
-        this.taskApi
-        .createSubtask(taskId, {
-          title,
-          assigneeId: input.assigneeId,
-          dueDate: this.toApiDate(input.dueDate),
-          progress
-        })
-      );
-    }
-
-    return result;
-  }
-
-  updateSubtask(taskId: EntityId, subtaskId: EntityId, changes: Partial<SubTaskInput>) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    const subtasks = this.getTaskSubtasks(task);
-    const subtask = subtasks.find((item) => item.id === subtaskId);
-    if (!subtask) {
-      return {
-        success: false,
-        message: 'Không tìm thấy nhiệm vụ con.'
-      };
-    }
-
-    const title = changes.title?.trim() ?? subtask.title;
-    if (!title) {
-      return {
-        success: false,
-        message: 'Cần nhập tên nhiệm vụ con.'
-      };
-    }
-
-    const dueDate = changes.dueDate === undefined ? subtask.dueDate : changes.dueDate;
-    const deadlineCheck = this.validateSubtaskDeadline(task, dueDate);
-    if (!deadlineCheck.success) {
-      return deadlineCheck;
-    }
-
-    const progress = this.normalizeProgress(changes.progress ?? subtask.progress);
-    const now = Date.now();
-
-    const result = this.applyTaskAction(
-      task,
-      (current) =>
-        this.withSubtaskRollup({
-          ...current,
-          subtasks: subtasks.map((item) =>
-            item.id === subtaskId
-              ? {
-                  ...item,
-                  title,
-                  assigneeId: changes.assigneeId === undefined ? item.assigneeId : changes.assigneeId,
-                  dueDate,
-                  progress,
-                  done: progress === 100,
-                  updatedAt: now,
-                  completedAt: progress === 100 ? item.completedAt ?? now : undefined
-                }
-              : item
-          )
-        }),
-      'subtask_update',
-      subtask.title,
-      title
-    );
-
-    if (result.success) {
-      this.persistTaskMutation(
-        this.taskApi
-        .updateSubtask(taskId, subtaskId, {
-          title,
-          assigneeId: changes.assigneeId === undefined ? subtask.assigneeId : changes.assigneeId,
-          dueDate: this.toApiDate(dueDate),
-          progress,
-          done: progress === 100
-        })
-      );
-    }
-
-    return result;
-  }
-
-  toggleSubtaskDone(taskId: EntityId, subtaskId: EntityId) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    const subtasks = this.getTaskSubtasks(task);
-    const subtask = subtasks.find((item) => item.id === subtaskId);
-    if (!subtask) {
-      return {
-        success: false,
-        message: 'Không tìm thấy nhiệm vụ con.'
-      };
-    }
-
-    const nextDone = !subtask.done;
-    const now = Date.now();
-
-    const result = this.applyTaskAction(
-      task,
-      (current) =>
-        this.withSubtaskRollup({
-          ...current,
-          subtasks: subtasks.map((item) =>
-            item.id === subtaskId
-              ? {
-                  ...item,
-                  done: nextDone,
-                  progress: nextDone ? 100 : 0,
-                  updatedAt: now,
-                  completedAt: nextDone ? now : undefined
-                }
-              : item
-          )
-        }),
-      'subtask_toggle',
-      subtask.done ? 'Done' : 'Open',
-      nextDone ? 'Done' : 'Open'
-    );
-
-    if (result.success) {
-      this.persistTaskMutation(
-        this.taskApi
-        .updateSubtask(taskId, subtaskId, {
-          progress: nextDone ? 100 : 0,
-          done: nextDone
-        })
-      );
-    }
-
-    return result;
-  }
-
-  deleteSubtask(taskId: EntityId, subtaskId: EntityId) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    const subtasks = this.getTaskSubtasks(task);
-    const subtask = subtasks.find((item) => item.id === subtaskId);
-    if (!subtask) {
-      return {
-        success: false,
-        message: 'Không tìm thấy nhiệm vụ con.'
-      };
-    }
-
-    const result = this.applyTaskAction(
-      task,
-      (current) =>
-        this.withSubtaskRollup({
-          ...current,
-          subtasks: subtasks
-            .filter((item) => item.id !== subtaskId)
-            .map((item, index) => ({ ...item, order: index + 1 }))
-        }),
-      'subtask_delete',
-      subtask.title,
-      undefined
-    );
-
-    if (result.success) {
-      this.persistTaskMutation(this.taskApi.deleteSubtask(taskId, subtaskId));
-    }
-
-    return result;
-  }
-
-  completeTask(taskId: EntityId, note: string) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    if (!canTransitionTaskStatus(task.statusId, TASK_STATUS_IDS.HOAN_THANH)) {
-      return {
-        success: false,
-        message: `Không thể chuyển từ "${getTaskStatusLabel(task.statusId)}" sang "${getTaskStatusLabel(TASK_STATUS_IDS.HOAN_THANH)}".`
-      };
-    }
-
-    const result = this.applyTaskAction(
-      task,
-      (current) => ({
-        ...current,
-        statusId: TASK_STATUS_IDS.HOAN_THANH,
-        progress: 100,
-        processingNotes: note.trim() ? [`Hoàn thành: ${note.trim()}`, ...(current.processingNotes ?? [])] : current.processingNotes
-      }),
-      'complete_task',
-      getTaskStatusLabel(task.statusId),
-      getTaskStatusLabel(TASK_STATUS_IDS.HOAN_THANH)
-    );
-    return result;
-  }
-
-  confirmCompletion(taskId: EntityId, note: string) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    if (task.statusId !== TASK_STATUS_IDS.HOAN_THANH) {
-      return {
-        success: false,
-        message: 'Chỉ xác nhận hoàn thành khi công việc đã ở trạng thái Hoàn thành.'
-      };
-    }
-
-    if (!this.canReviewTask(task)) {
-      return {
-        success: false,
-        message: 'Chỉ người giao việc hoặc tài khoản có quyền đặc biệt mới được xác nhận hoàn thành.'
-      };
-    }
-
-    const result = this.applyTaskAction(
-      task,
-      (current) => ({
-        ...current,
-        statusId: TASK_STATUS_IDS.DONG,
-        progress: 100,
-        processingNotes: note.trim() ? [`Xác nhận hoàn thành: ${note.trim()}`, ...(current.processingNotes ?? [])] : current.processingNotes
-      }),
-      'confirm_completion',
-      getTaskStatusLabel(task.statusId),
-      getTaskStatusLabel(TASK_STATUS_IDS.DONG)
-    );
-    return result;
-  }
-
-  cancelTask(taskId: EntityId, reason: string) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    if (!canTransitionTaskStatus(task.statusId, TASK_STATUS_IDS.HUY)) {
-      return {
-        success: false,
-        message: `Không thể chuyển từ "${getTaskStatusLabel(task.statusId)}" sang "${getTaskStatusLabel(TASK_STATUS_IDS.HUY)}".`
-      };
-    }
-
-    const note = reason.trim() || 'Hủy công việc.';
-    const result = this.applyTaskAction(
-      task,
-      (current) => ({
-        ...current,
-        statusId: TASK_STATUS_IDS.HUY,
-        processingNotes: [`Hủy: ${note}`, ...(current.processingNotes ?? [])]
-      }),
-      'cancel_task',
-      getTaskStatusLabel(task.statusId),
-      note
-    );
-
-    return result;
-  }
-
-  addTaskFeedback(taskId: EntityId, body: string) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    const note = body.trim();
-    if (!note) {
-      return {
-        success: false,
-        message: 'Cần nhập nội dung phản hồi.'
-      };
-    }
-
-    const result = this.applyTaskAction(
-      task,
-      (current) => ({
-        ...current,
-        processingNotes: [note, ...(current.processingNotes ?? [])]
-      }),
-      'comment_added',
-      undefined,
-      note
-    );
-
-    if (result.success) {
-      this.persistTaskMutation(
-        this.taskApi
-        .addComment(taskId, {
-          content: note
-        })
-      );
-    }
-
-    return result;
-  }
-
-  duplicateTask(taskId: EntityId) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    return this.cloneTask(task, {
-      title: `${task.title} (bản sao)`,
-      actionType: 'duplicate_task'
-    });
-  }
-
-  createSimilarTask(taskId: EntityId) {
-    const task = this.getById(taskId);
-
-    if (!task) {
-      return this.notFoundResult();
-    }
-
-    return this.cloneTask(task, {
-      title: `Tương tự - ${task.title}`,
-      actionType: 'create_similar_task',
-      resetPeople: true,
-      resetAttachments: true
-    });
-  }
-
-  updateTask(updatedTask: Task) {
+  async updateTask(updatedTask: Task): Promise<TaskActionResult> {
+    if (this.busy()) return { success: false, message: 'Đang xử lý. Vui lòng chờ.' };
     const currentTask = this.getById(updatedTask.id);
 
     if (!currentTask) {
@@ -834,457 +147,62 @@ export class TaskService {
       };
     }
 
-    this.tasks.update((tasks) =>
-      tasks.map((task) =>
-        task.id === updatedTask.id
-          ? {
-              ...updatedTask,
-              collaboratorIds: [...(updatedTask.collaboratorIds ?? [])],
-              watcherIds: [...(updatedTask.watcherIds ?? [])],
-              attachmentNames: [...(updatedTask.attachmentNames ?? [])],
-              tags: [...(updatedTask.tags ?? [])],
-              processingNotes: [...(updatedTask.processingNotes ?? [])],
-              extensionRequests: [...(updatedTask.extensionRequests ?? [])],
-              subtasks: this.cloneSubtasks(updatedTask.subtasks),
-              subtaskProgressAutoSync: updatedTask.subtaskProgressAutoSync ?? true,
-              parentCompletionSuggested: updatedTask.parentCompletionSuggested
-            }
-          : task
-      )
-    );
-
-    this.recordTaskUpdateActivities(currentTask, updatedTask);
-
-    return {
-      success: true
+    if (this.savingTaskIds.has(updatedTask.id)) {
+      return { success: false, message: 'Công việc đang được lưu. Vui lòng chờ.' };
+    }
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const ids = [updatedTask.id, updatedTask.projectId, updatedTask.parentTaskId, updatedTask.assigneeId,
+      ...(updatedTask.collaboratorIds ?? []), ...(updatedTask.watcherIds ?? [])].filter(id => id != null);
+    if (ids.some(id => typeof id !== 'string' || !uuid.test(id))) {
+      return { success: false, message: 'Dữ liệu mẫu chưa thể lưu vào API. Hãy tải lại công việc từ máy chủ.' };
+    }
+    if (!updatedTask.title.trim() || !updatedTask.statusId) {
+      return { success: false, message: 'Cần nhập tên công việc và chọn trạng thái.' };
+    }
+    const payload: UpdateTaskRequest = {
+      expectedRevision: currentTask.revision ?? 0, title: updatedTask.title.trim(), description: updatedTask.description ?? null,
+      taskType: updatedTask.taskType ?? null, projectId: updatedTask.projectId ?? null,
+      parentTaskId: updatedTask.parentTaskId ?? null, departmentId: updatedTask.departmentId ?? null,
+      assigneeId: updatedTask.assigneeId ?? null, statusId: updatedTask.statusId,
+      priorityId: updatedTask.priorityId ?? null, startDate: this.toApiDate(updatedTask.startDate),
+      dueDate: this.toApiDate(updatedTask.dueDate), progress: updatedTask.progress,
+      estimatedHours: updatedTask.estimatedHours ?? null, actualHours: updatedTask.actualHours ?? null,
+      source: updatedTask.source ?? null, urgencyLevel: updatedTask.urgencyLevel ?? null,
+      securityLevel: updatedTask.securityLevel ?? null,
+      collaboratorIds: [...(updatedTask.collaboratorIds ?? [])], watcherIds: [...(updatedTask.watcherIds ?? [])],
+      tags: [...(updatedTask.tags ?? [])]
     };
-  }
-
-  replaceAll(tasks: Task[]) {
-    this.tasks.set(tasks.map((task) => ({ ...task })));
-  }
-
-  private applyTaskAction(
-    task: Task,
-    updater: (task: Task) => Task,
-    actionType: string,
-    oldValue?: string,
-    newValue?: string
-  ): TaskActionResult {
-    if (!this.authService.canEditTask(task)) {
-      return {
-        success: false,
-        message: 'Bạn không có quyền thao tác công việc của bộ phận khác.'
-      };
-    }
-
-    const updatedTask = {
-      ...updater({
-        ...task,
-        collaboratorIds: [...(task.collaboratorIds ?? [])],
-        watcherIds: [...(task.watcherIds ?? [])],
-        attachmentNames: [...(task.attachmentNames ?? [])],
-        tags: [...(task.tags ?? [])],
-        processingNotes: [...(task.processingNotes ?? [])],
-        extensionRequests: [...(task.extensionRequests ?? [])],
-        subtasks: this.cloneSubtasks(task.subtasks)
-      }),
-      updatedAt: new Date()
-    };
-
-    const rollbackTasks = this.tasks();
-    const rollbackActivities = this.activities();
-
-    this.pendingTaskRollback = { tasks: rollbackTasks, activities: rollbackActivities };
-    this.tasks.update((tasks) => tasks.map((item) => (item.id === task.id ? updatedTask : item)));
-    this.recordActivity(task.id, actionType, oldValue, newValue);
-
-    if (task.statusId !== updatedTask.statusId && updatedTask.statusId) {
-      this.persistTaskMutation(
-        this.taskApi
-        .updateStatus(task.id, {
-          statusId: updatedTask.statusId,
-          note: newValue
-        }),
-        rollbackTasks,
-        rollbackActivities
-      );
-    }
-
-    return {
-      success: true,
-      task: updatedTask
-    };
-  }
-
-  private cloneTask(
-    task: Task,
-    options: {
-      title: string;
-      actionType: string;
-      resetPeople?: boolean;
-      resetAttachments?: boolean;
-    }
-  ): TaskActionResult {
-    if (!this.authService.canEditTask(task)) {
-      return {
-        success: false,
-        message: 'Bạn không có quyền sao chép công việc của bộ phận khác.'
-      };
-    }
-
-    const nextId = this.createLocalId();
-    const now = new Date();
-    const clonedTask: Task = {
-      ...task,
-      id: nextId,
-      code: `CV-${this.formatLocalCode(nextId)}`,
-      title: options.title,
-      statusId: TASK_STATUS_IDS.MOI_TAO,
-      progress: 0,
-      assigneeId: options.resetPeople ? undefined : task.assigneeId,
-      collaboratorIds: options.resetPeople ? [] : [...(task.collaboratorIds ?? [])],
-      watcherIds: [...(task.watcherIds ?? [])],
-      attachmentNames: options.resetAttachments ? [] : [...(task.attachmentNames ?? [])],
-      tags: [...(task.tags ?? [])],
-      processingNotes: [],
-      extensionRequests: [],
-      subtasks: options.resetPeople ? [] : this.cloneSubtasksForTask(task.subtasks, nextId),
-      subtaskProgressAutoSync: task.subtaskProgressAutoSync ?? true,
-      parentCompletionSuggested: false,
-      actualHours: 0,
-      createdAt: now,
-      updatedAt: now
-    };
-
-    const rollbackTasks = this.tasks();
-    const rollbackActivities = this.activities();
-
-    this.tasks.update((tasks) => [clonedTask, ...tasks]);
-    this.recordActivity(task.id, options.actionType, task.code, clonedTask.code);
-    this.recordActivity(clonedTask.id, 'CREATE_TASK', undefined, clonedTask.title);
-
-    this.persistTaskMutation(
-      this.taskApi.duplicateTask(task.id, {
-        title: options.title,
-        resetPeople: options.resetPeople ?? false,
-        resetAttachments: options.resetAttachments ?? false
-      }),
-      rollbackTasks,
-      rollbackActivities
-    );
-
-    return {
-      success: true,
-      task: clonedTask
-    };
-  }
-
-  private withSubtaskRollup(task: Task): Task {
-    const subtasks = task.subtasks ?? [];
-    const allSubtasksDone = !!subtasks.length && subtasks.every((subtask) => subtask.done);
-    const shouldSyncProgress = task.subtaskProgressAutoSync ?? true;
-    const progress = shouldSyncProgress && subtasks.length ? this.calculateSubtaskProgress(subtasks) : task.progress;
-    const suggestionNote = 'Tất cả nhiệm vụ con đã hoàn thành. Hệ thống gợi ý hoàn thành công việc hiện tại.';
-    const shouldSuggestParentCompletion =
-      allSubtasksDone &&
-      task.statusId !== TASK_STATUS_IDS.HOAN_THANH &&
-      task.statusId !== TASK_STATUS_IDS.DONG &&
-      task.statusId !== TASK_STATUS_IDS.HUY;
-
-    return {
-      ...task,
-      progress,
-      parentCompletionSuggested: shouldSuggestParentCompletion,
-      processingNotes:
-        shouldSuggestParentCompletion && !(task.processingNotes ?? []).includes(suggestionNote)
-          ? [suggestionNote, ...(task.processingNotes ?? [])]
-          : task.processingNotes
-    };
-  }
-
-  private getTaskSubtasks(task: Task) {
-    return task.subtasks?.length ? this.cloneSubtasks(task.subtasks) : this.createDefaultSubtasks(task);
-  }
-
-  private createDefaultSubtasks(task: Task): SubTask[] {
-    const baseTitles = [
-      'Xác nhận phạm vi và đầu việc liên quan',
-      'Cập nhật tiến độ và minh chứng xử lý',
-      'Rà soát kết quả trước khi bàn giao'
-    ];
-
-    return baseTitles.map((title, index) => {
-      const progress =
-        index === 0
-          ? task.progress >= 35
-            ? 100
-            : task.progress
-          : index === 1
-            ? Math.max(0, task.progress - 35)
-            : Math.max(0, task.progress - 70);
-
-      return {
-        id: this.createLocalId((typeof task.id === 'number' ? task.id * 100 : Date.now()) + index + 1),
-        taskId: task.id,
-        title,
-        assigneeId: task.assigneeId,
-        dueDate: task.dueDate,
-        progress: Math.min(100, progress),
-        done: progress >= 100,
-        createdAt: Date.now() - index * 3600000,
-        order: index + 1
-      };
-    });
-  }
-
-  private calculateSubtaskProgress(subtasks: SubTask[]) {
-    if (!subtasks.length) {
-      return 0;
-    }
-
-    const total = subtasks.reduce((sum, subtask) => sum + this.normalizeProgress(subtask.progress), 0);
-    return Math.round(total / subtasks.length);
-  }
-
-  private validateSubtaskDeadline(task: Task, dueDate?: Date): TaskActionResult {
-    if (!task.dueDate || !dueDate || this.authService.hasSpecialTaskPermission()) {
-      return { success: true };
-    }
-
-    const parentDueDate = new Date(task.dueDate);
-    const subtaskDueDate = new Date(dueDate);
-    const graceDays = 2;
-    const latestAllowedDate = new Date(parentDueDate);
-    latestAllowedDate.setDate(parentDueDate.getDate() + graceDays);
-
-    if (subtaskDueDate.getTime() <= latestAllowedDate.getTime()) {
-      return { success: true };
-    }
-
-    return {
-      success: false,
-      message:
-        'Deadline nhiệm vụ con không được vượt quá công việc hiện tại quá 2 ngày nếu không có quyền đặc biệt.'
-    };
-  }
-
-  private normalizeProgress(value: number) {
-    return Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
-  }
-
-  private cloneSubtasks(subtasks?: SubTask[]) {
-    return (subtasks ?? []).map((subtask) => ({ ...subtask, dueDate: subtask.dueDate ? new Date(subtask.dueDate) : undefined }));
-  }
-
-  private cloneSubtasksForTask(subtasks: SubTask[] | undefined, taskId: EntityId) {
-    const now = Date.now();
-    return (subtasks ?? []).map((subtask, index) => ({
-      ...subtask,
-      id: this.createLocalId(now + index),
-      taskId,
-      dueDate: subtask.dueDate ? new Date(subtask.dueDate) : undefined,
-      createdAt: now,
-      updatedAt: now
-    }));
-  }
-
-  private nextLocalTaskId() {
-    const numericIds = this.tasks()
-      .map((task) => task.id)
-      .filter((id): id is number => typeof id === 'number');
-
-    return numericIds.length ? Math.max(...numericIds) + 1 : Date.now();
-  }
-
-  private createEmptyFormOptions(): TaskFormOptions {
-    return {
-      taskTypes: [],
-      departments: [],
-      users: [],
-      priorities: [],
-      urgencyLevels: [],
-      securityLevels: [],
-      sources: []
-    };
-  }
-
-  private recordTaskUpdateActivities(previousTask: Task, updatedTask: Task) {
-    const userId = this.authService.user()?.id ?? 1;
-    const now = new Date();
-    const nextActivities: TaskActivity[] = [];
-    const pushActivity = (actionType: string, oldValue?: string, newValue?: string) => {
-      nextActivities.push({
-        id: Date.now() + nextActivities.length,
-        taskId: updatedTask.id,
-        userId,
-        actionType,
-        oldValue,
-        newValue,
-        createdAt: now
-      });
-    };
-
-    if (previousTask.assigneeId !== updatedTask.assigneeId) {
-      pushActivity(
-        'assignee_change',
-        previousTask.assigneeId ? `User ${previousTask.assigneeId}` : 'Chưa chọn',
-        updatedTask.assigneeId ? `User ${updatedTask.assigneeId}` : 'Chưa chọn'
-      );
-    }
-
-    if (previousTask.statusId !== updatedTask.statusId) {
-      pushActivity(
-        'status_change',
-        previousTask.statusId ? getTaskStatusLabel(previousTask.statusId) : 'Chưa xác định',
-        updatedTask.statusId ? getTaskStatusLabel(updatedTask.statusId) : 'Chưa xác định'
-      );
-    }
-
-    if (previousTask.progress !== updatedTask.progress) {
-      pushActivity('progress_change', `${previousTask.progress}%`, `${updatedTask.progress}%`);
-    }
-
-    if (previousTask.priorityId !== updatedTask.priorityId) {
-      pushActivity(
-        'priority_change',
-        previousTask.priorityId ? `Mức ${previousTask.priorityId}` : 'Chưa chọn',
-        updatedTask.priorityId ? `Mức ${updatedTask.priorityId}` : 'Chưa chọn'
-      );
-    }
-
-    if (this.getTime(previousTask.dueDate) !== this.getTime(updatedTask.dueDate)) {
-      pushActivity(
-        'deadline_change',
-        previousTask.dueDate ? this.formatDate(previousTask.dueDate) : 'Chưa có hạn',
-        updatedTask.dueDate ? this.formatDate(updatedTask.dueDate) : 'Chưa có hạn'
-      );
-    }
-
-    if (this.getListSignature(previousTask.attachmentNames) !== this.getListSignature(updatedTask.attachmentNames)) {
-      pushActivity(
-        'attachment_change',
-        `${previousTask.attachmentNames?.length ?? 0} file`,
-        `${updatedTask.attachmentNames?.length ?? 0} file`
-      );
-    }
-
-    if ((previousTask.processingNotes?.length ?? 0) !== (updatedTask.processingNotes?.length ?? 0)) {
-      pushActivity(
-        'processing_note_change',
-        `${previousTask.processingNotes?.length ?? 0} ghi chú`,
-        `${updatedTask.processingNotes?.length ?? 0} ghi chú`
-      );
-    }
-
-    if (!nextActivities.length) {
-      return;
-    }
-
-    this.activities.update((activities) => [...nextActivities, ...activities]);
-  }
-
-  private recordActivity(taskId: EntityId, actionType: string, oldValue?: string, newValue?: string) {
-    this.activities.update((activities) => [
-      {
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        taskId,
-        userId: this.authService.user()?.id ?? 1,
-        actionType,
-        oldValue,
-        newValue,
-        createdAt: new Date()
-      },
-      ...activities
-    ]);
-  }
-
-  private canReviewTask(task: Task) {
-    const user = this.authService.user();
-    return !!user && (this.authService.hasSpecialTaskPermission() || user.id === task.reporterId);
-  }
-
-  private notFoundResult(): TaskActionResult {
-    return {
-      success: false,
-      message: 'Không tìm thấy công việc.'
-    };
-  }
-
-  private persistTaskMutation(
-    operation: Promise<unknown>,
-    rollbackTasks?: Task[],
-    rollbackActivities?: TaskActivity[]
-  ) {
-    const rollback = {
-      tasks: rollbackTasks ?? this.pendingTaskRollback?.tasks ?? this.tasks(),
-      activities: rollbackActivities ?? this.pendingTaskRollback?.activities ?? this.activities()
-    };
-    this.pendingTaskRollback = undefined;
+    this.savingTaskIds.add(updatedTask.id);
+    this.busy.set(true);
     this.mutationError.set(null);
-    void operation
-      .then(() => this.loadFromApi())
-      .catch(() => {
-        this.tasks.set(rollback.tasks);
-        this.activities.set(rollback.activities);
-        this.mutationError.set('Thao tác chưa được lưu vì API từ chối hoặc mất kết nối. Trạng thái đã được hoàn tác.');
-      });
-  }
-
-  private formatDate(value: Date) {
-    const date = new Date(value);
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = date.getFullYear();
-
-    return `${day}/${month}/${year}`;
-  }
-
-  private getTime(value?: Date) {
-    return value ? new Date(value).getTime() : 0;
-  }
-
-  private getListSignature(value?: string[]) {
-    return [...(value ?? [])].sort().join('|');
-  }
-
-  private normalizeTask(task: Task): Task {
-    return {
-      ...task,
-      startDate: task.startDate ? new Date(task.startDate) : undefined,
-      dueDate: task.dueDate ? new Date(task.dueDate) : undefined,
-      createdAt: new Date(task.createdAt),
-      updatedAt: task.updatedAt ? new Date(task.updatedAt) : undefined,
-      extensionRequests: (task.extensionRequests ?? []).map((request) => ({
-        ...request,
-        requestedDueDate: new Date(request.requestedDueDate),
-        requestedAt: new Date(request.requestedAt),
-        reviewedAt: request.reviewedAt ? new Date(request.reviewedAt) : undefined
-      })),
-      subtasks: this.cloneSubtasks(task.subtasks)
-    };
+    try {
+      await this.taskApi.updateTask(updatedTask.id, payload);
+      this.listRevision.update(value => value + 1);
+      // PUT is confirmed. Preserve read-only collections if the subsequent GET fails.
+      let savedTask: Task = { ...currentTask, ...updatedTask, title: payload.title,
+        attachmentNames: currentTask.attachmentNames, processingNotes: currentTask.processingNotes,
+        subtasks: currentTask.subtasks, extensionRequests: currentTask.extensionRequests,
+        subtaskProgressAutoSync: currentTask.subtaskProgressAutoSync,
+        parentCompletionSuggested: currentTask.parentCompletionSuggested };
+      let message: string | undefined;
+      try { savedTask = await this.taskApi.getTask(updatedTask.id); }
+      catch { message = 'Đã lưu thay đổi, nhưng chưa tải lại được dữ liệu. Vui lòng tải lại trang để kiểm tra.'; }
+      this.tasks.update(tasks => tasks.map(task => task.id === savedTask.id ? savedTask : task));
+      return { success: true, task: savedTask, message };
+    } catch (error) {
+      const message = error instanceof HttpErrorResponse && error.status === 403
+        ? 'Bạn không có quyền lưu thay đổi này.'
+        : error instanceof HttpErrorResponse && error.status === 409
+          ? 'Không thể lưu vì trạng thái công việc đã thay đổi. Hãy tải lại và kiểm tra.'
+          : 'Chưa xác nhận được việc lưu thay đổi. Hãy kiểm tra dữ liệu, kết nối và thử lại.';
+      this.mutationError.set(message);
+      return { success: false, message };
+    } finally { this.savingTaskIds.delete(updatedTask.id); this.busy.set(false); }
   }
 
   private toApiDate(value?: Date) {
-    if (!value) {
-      return null;
-    }
-
+    if (!value) return null;
     const date = new Date(value);
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${date.getFullYear()}-${month}-${day}`;
-  }
-
-  private createLocalId(seed = Date.now()): EntityId {
-    const numericIds = this.tasks()
-      .map((task) => task.id)
-      .filter((id): id is number => typeof id === 'number');
-
-    return numericIds.length ? Math.max(...numericIds, seed) + 1 : seed;
-  }
-
-  private formatLocalCode(id: EntityId) {
-    return typeof id === 'number' ? String(id).padStart(4, '0') : id.slice(0, 8);
+    return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
   }
 }

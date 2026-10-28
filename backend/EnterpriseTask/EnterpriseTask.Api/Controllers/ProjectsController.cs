@@ -13,8 +13,8 @@ public sealed class ProjectsController(
     ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<ProjectDto>>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<ListPage<ProjectDto>>> Get([FromQuery] ScopedListQuery query, CancellationToken cancellationToken)
     {
-        return Ok(await projectQueries.GetProjectsAsync(currentUser.GetRequiredScope(), cancellationToken));
+        return Ok(await projectQueries.GetProjectsAsync(currentUser.GetRequiredScope(), query, cancellationToken));
     }
 }

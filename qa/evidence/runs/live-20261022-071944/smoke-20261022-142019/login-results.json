@@ -1,0 +1,74 @@
+[
+  {
+    "account": "admin",
+    "email": "qa.admin@etms.local",
+    "status": 200,
+    "expected": 200,
+    "role": "admin",
+    "pass": true,
+    "error": ""
+  },
+  {
+    "account": "director",
+    "email": "qa.director@etms.local",
+    "status": 200,
+    "expected": 200,
+    "role": "director",
+    "pass": true,
+    "error": ""
+  },
+  {
+    "account": "mgrIt",
+    "email": "qa.manager.it@etms.local",
+    "status": 200,
+    "expected": 200,
+    "role": "manager",
+    "pass": true,
+    "error": ""
+  },
+  {
+    "account": "mgrHr",
+    "email": "qa.manager.hr@etms.local",
+    "status": 200,
+    "expected": 200,
+    "role": "manager",
+    "pass": true,
+    "error": ""
+  },
+  {
+    "account": "empIt",
+    "email": "qa.employee.it@etms.local",
+    "status": 200,
+    "expected": 200,
+    "role": "employee",
+    "pass": true,
+    "error": ""
+  },
+  {
+    "account": "empHr",
+    "email": "qa.employee.hr@etms.local",
+    "status": 200,
+    "expected": 200,
+    "role": "employee",
+    "pass": true,
+    "error": ""
+  },
+  {
+    "account": "watcher",
+    "email": "qa.watcher@etms.local",
+    "status": 200,
+    "expected": 200,
+    "role": "watcher",
+    "pass": true,
+    "error": ""
+  },
+  {
+    "account": "locked",
+    "email": "qa.locked@etms.local",
+    "status": 401,
+    "expected": 401,
+    "role": "",
+    "pass": true,
+    "error": ""
+  }
+]

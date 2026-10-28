@@ -76,7 +76,7 @@ public sealed class PostgresTaskAccessReader(ApplicationDbContext dbContext)
             SELECT EXISTS (
                 SELECT 1
                 FROM tasks t
-                WHERE t.id = @taskId
+                WHERE t.id = @taskId AND t.archived_at IS NULL
                   AND (
                     EXISTS (
                       SELECT 1
@@ -126,7 +126,7 @@ public sealed class PostgresTaskAccessReader(ApplicationDbContext dbContext)
 
     private async Task<bool> TaskExistsAsync(Guid taskId, CancellationToken cancellationToken)
     {
-        const string sql = "SELECT EXISTS (SELECT 1 FROM tasks WHERE id = @taskId);";
+        const string sql = "SELECT EXISTS (SELECT 1 FROM tasks WHERE id = @taskId AND archived_at IS NULL);";
         return await ExecuteScalarAsync<bool>(sql, [("@taskId", taskId)], cancellationToken);
     }
 }

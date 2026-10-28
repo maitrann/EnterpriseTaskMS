@@ -16,9 +16,9 @@ public sealed class InterDepartmentRequestsController(
     ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<InterDepartmentRequestDto>>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<ListPage<InterDepartmentRequestDto>>> Get([FromQuery] ScopedListQuery query, CancellationToken cancellationToken)
     {
-        return Ok(await requestQueries.GetRequestsAsync(currentUser.GetRequiredScope(), cancellationToken));
+        return Ok(await requestQueries.GetRequestsAsync(currentUser.GetRequiredScope(), query, cancellationToken));
     }
 
     [HttpGet("department-options")]

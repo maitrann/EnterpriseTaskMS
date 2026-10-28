@@ -26,6 +26,11 @@ export class TaskActivityTimelineComponent {
 
   getActionText(activity: TaskActivity) {
     switch (activity.actionType) {
+      case 'subtask_insert': return 'thêm nhiệm vụ con';
+      case 'subtask_update': return 'cập nhật nhiệm vụ con';
+      case 'subtask_delete': return 'xóa nhiệm vụ con';
+      case 'progress_mode_change': return 'đổi chế độ đồng bộ tiến độ';
+      case 'completion_suggestion_change': return 'cập nhật gợi ý phê duyệt';
       case 'status_change':
         return 'cập nhật trạng thái';
       case 'priority_change':
@@ -86,5 +91,12 @@ export class TaskActivityTimelineComponent {
     }
 
     return `${days} ngày trước`;
+  }
+
+  displayValue(activity: TaskActivity, value?: string) {
+    if(value == null) return '';
+    if(activity.actionType==='progress_mode_change') return value==='true'?'Tự động':'Thủ công';
+    if(activity.actionType==='completion_suggestion_change') return value==='true'?'Có gợi ý':'Chưa có gợi ý';
+    return value;
   }
 }

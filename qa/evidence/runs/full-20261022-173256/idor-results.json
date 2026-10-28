@@ -1,0 +1,82 @@
+﻿[
+    {
+        "name":  "admin GET IT task (sanity 200)",
+        "account":  "admin",
+        "method":  "GET",
+        "path":  "/tasks/95557d5c-dc33-4a8d-92f6-d74a00f81e2a",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "mgrIt GET own-dept IT task (200)",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/tasks/95557d5c-dc33-4a8d-92f6-d74a00f81e2a",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "IDOR mgrHr GET IT task -\u003e404",
+        "account":  "mgrHr",
+        "method":  "GET",
+        "path":  "/tasks/95557d5c-dc33-4a8d-92f6-d74a00f81e2a",
+        "status":  404,
+        "expected":  "404",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "IDOR empHr GET IT task -\u003e404",
+        "account":  "empHr",
+        "method":  "GET",
+        "path":  "/tasks/95557d5c-dc33-4a8d-92f6-d74a00f81e2a",
+        "status":  404,
+        "expected":  "404",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "IDOR empHr PUT IT task -\u003e404/403",
+        "account":  "empHr",
+        "method":  "PUT",
+        "path":  "/tasks/95557d5c-dc33-4a8d-92f6-d74a00f81e2a",
+        "status":  400,
+        "expected":  "404|403",
+        "result":  "FAIL",
+        "detail":  ""
+    },
+    {
+        "name":  "IDOR mgrIt GET HR task -\u003e404",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/tasks/bc5d736f-22fa-415d-b168-d7b06347cb68",
+        "status":  404,
+        "expected":  "404",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "scope-leak mgrHr sees IT?",
+        "account":  "mgrHr",
+        "method":  "GET",
+        "path":  "/tasks?pageSize=100",
+        "status":  200,
+        "expected":  "leak=0",
+        "result":  "PASS",
+        "detail":  "leak=0; total=1"
+    },
+    {
+        "name":  "scope-leak mgrIt sees HR?",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/tasks?pageSize=100",
+        "status":  200,
+        "expected":  "leak=0",
+        "result":  "PASS",
+        "detail":  "leak=0; total=5"
+    }
+]

@@ -22,7 +22,7 @@ Full-stack task management system for internal enterprise workflows. The project
 
 ## Demo Flow
 
-1. Open the Angular app and sign in with the demo account shown on the login screen.
+1. Open the Angular app and sign in with a configured Supabase Auth account whose id matches an active application profile and assigned roles.
 2. Review workload and deadline summaries on the dashboard.
 3. Open the task board, create or update a task, move it through workflow actions, and inspect the detail drawer.
 4. Add subtasks, update progress, request an extension, or transfer the assignee.
@@ -30,18 +30,20 @@ Full-stack task management system for internal enterprise workflows. The project
 6. Open inter-department requests to review cross-department workflow and SLA status.
 7. Open Swagger at the backend URL to test secured endpoints with a Bearer token.
 
-## Demo Accounts
+## Authentication and Mock Fixtures
 
-Frontend mock mode:
+Mock data fixtures (not an offline login flow):
 
 - Admin: `admin@etms.local` / `Admin@123`
 - Other seeded mock users use `Mock@123`
 
-Backend seed mode:
+Actual login always calls the API; fixture credentials are not automatically provisioned and do not provide offline authentication. The backend seed endpoint is intentionally a no-op. Create Supabase Auth users with matching active `public.profiles` rows, then bootstrap roles in `public.user_roles`. Do not commit real passwords.
 
-- Admin email: `admin@etms.local`
-- User emails include `chau.hr@etms.local`, `long.it@etms.local`, and `tran.dev@etms.local`
-- Backend seed is currently a no-op. Create users in Supabase Auth, then assign roles in `public.user_roles`. Do not commit real passwords.
+## Current Status
+
+Admin user and department screens are available at `/admin/users` and `/admin/departments`. User management includes list/detail, lock/unlock and role/scope grants; it is not full user/role/permission CRUD. Department administration includes create/update, hierarchy/manager assignment, deactivate and transaction-bound audit. P1-04 task lifecycle uses typed confirmed API mutations, revision conflicts, UUID codes, scoped detail, audited archive and defined duplicate resets; file upload, realtime/notifications, scheduled jobs, reports/exports and AI are not implemented runtime features.
+
+See [current traceability](docs/audit/11-srs-traceability-matrix.md) and [roadmap](docs/audit/12-implementation-roadmap.md). On 2026-10-21, 103 backend tests plus 1 real browser task E2E and 18 frontend tests pass. Production initial bundle is 392.15 kB under the unchanged 500 kB warning budget; NuGet scan reports no vulnerable packages. Local non-vector RLS/trigger tests are focused, not full hosted Supabase verification. Migration 0005 has been applied to the existing project DB; new environments must apply it before running the code. See [P1-04 evidence and next work](docs/progress/P1-04.md).
 
 ## Screenshots
 
@@ -107,6 +109,14 @@ Backend:
 dotnet test backend\EnterpriseTask\EnterpriseTask.slnx
 ```
 
+For the HTTP/DB baseline (103 backend tests, including 27 integration tests), run; add -Browser for the additional real browser E2E:
+
+```powershell
+./scripts/Test-Integration.ps1
+```
+
+Without the PostgreSQL binary setting, the ordinary command explicitly skips integration tests. See [test setup and boundaries](backend/EnterpriseTask/EnterpriseTask.Api.Tests/README.md).
+
 Frontend:
 
 ```powershell
@@ -118,12 +128,13 @@ npm.cmd test -- --watch=false
 
 | Area | Endpoints |
 | --- | --- |
-| Auth | `POST /api/auth/login`, `GET /api/auth/me` |
-| Tasks | `GET /api/tasks`, `POST /api/tasks`, `PUT /api/tasks/{id}`, task status, assignee, comments, subtasks, duplication, extension review |
+| Auth | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me` |
+| Tasks | `GET /api/tasks`, `POST /api/tasks`, `GET /api/tasks/{id}`, `PUT /api/tasks/{id}`, task status, assignee, comments, subtasks, duplication, extension review |
 | Projects | `GET /api/projects` |
-| Departments | `GET /api/departments` |
+| Departments | Scoped cards/options; admin list/tree/create/update/manager assignment/deactivate with audit |
 | Inter-department requests | list, update status, confirm close, messages/workflow endpoints |
-| Development | database seed endpoint for local development |
+| Users and roles | Admin user list/detail, lock/unlock, role/scope grants; role and permission catalogs (catalog editing is not implemented) |
+| Development | Development-only forward SQL migration and intentional no-op seed endpoints |
 | Health | `GET /api/health/database` |
 
 ## Portfolio Notes
@@ -133,3 +144,11 @@ Use this wording for the data layer:
 > Configured EF Core DbContext with Npgsql and implemented PostgreSQL query/command services for backend data access and processing.
 
 Avoid claiming this project uses EF Core entity modeling unless entity classes and model mappings are added later. The frontend includes NgRx dependencies and a small reducer, but the main application state currently uses Angular signals and services, so NgRx should not be emphasized in the portfolio description.
+
+P1-05 update (2026-10-21): GET tasks/projects/inter-department-requests now returns {items,total,page,pageSize}, default 25 and max 100, with scoped server filters/search/sort. Frontend URLs restore list state. No new DB migration required. See [P1-05 contract and verification](docs/progress/P1-05.md).
+
+P1-05 verification: **109 backend/browser tests and 23 frontend tests pass**, with no skipped tests in the full -Browser run. Production initial bundle: **392.36 kB**, no budget warning. Next: P1-06 subtask/parent progress.
+
+P1-06 update (2026-10-21): migration 0006 owns checklist normalization, transactional parent progress/suggestion, due/assignment/frozen-parent integrity and audit/activity. UI uses confirmed snapshots and auto/manual mode. Baseline: 116 backend/browser and 27 frontend tests pass; initial bundle stays under 500 kB. See [P1-06 rules and deployment evidence](docs/progress/P1-06.md).
+
+Migration 0006 is applied to the existing DB; no pending migration. Counts preserved at 3 tasks/4 subtasks, parent/checklist consistency and rollback-only live trigger probe verified.

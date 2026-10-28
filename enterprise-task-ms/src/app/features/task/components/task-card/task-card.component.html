@@ -1,7 +1,7 @@
 <article class="card" [class.card-overdue]="isOverdueHighlight" (click)="openDetail()">
   <div class="card-topline">
     <span class="priority" [ngClass]="'priority-' + task.priorityId">{{ priorityLabel }}</span>
-    <span class="task-code">{{ task.code || ('#' + task.id) }}</span>
+    <span class="task-code" [title]="task.code || ('#' + task.id)">{{ task.code || ('#' + task.id) }}</span>
   </div>
 
   <div class="content-block">
@@ -12,7 +12,7 @@
   <div class="meta-grid">
     <div class="meta-item">
       <span class="meta-label">Phụ trách</span>
-      <strong>{{ assigneeLabel }}</strong>
+      <strong [title]="assigneeLabel">{{ assigneeLabel }}</strong>
     </div>
 
     <div class="meta-item">

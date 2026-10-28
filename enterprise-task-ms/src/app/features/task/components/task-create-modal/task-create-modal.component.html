@@ -1,4 +1,4 @@
-<div class="modal-backdrop" (click)="close.emit()">
+<div class="modal-backdrop" (click)="!saving && close.emit()">
   <section class="modal" (click)="$event.stopPropagation()">
     <header class="modal-header">
       <div class="header-copy">
@@ -8,13 +8,13 @@
         </div>
 
         <h3>Tạo công việc mới</h3>
-        <p>Mô phỏng đầy đủ các trường chính theo đặc tả để sau này đổi qua API .NET cho gọn.</p>
+        <p>Điền thông tin và phân công người xử lý để tạo công việc.</p>
       </div>
 
-      <button class="close-btn" type="button" (click)="close.emit()">X</button>
+      <button class="close-btn" type="button" (click)="!saving && close.emit()">X</button>
     </header>
 
-    <div class="modal-body">
+    <div class="modal-body" [attr.inert]="saving ? '' : null">
       <section class="hero-strip surface-card-muted">
         <article class="hero-item">
           <span>Mã công việc</span>
@@ -27,8 +27,8 @@
         </article>
 
         <article class="hero-item">
-          <span>Người tạo mock</span>
-          <strong>Trần Minh Quân</strong>
+          <span>Người tạo</span>
+          <strong>Tài khoản đang đăng nhập</strong>
         </article>
       </section>
 
@@ -108,7 +108,7 @@
       <section class="form-section surface-card-muted">
         <div class="section-head">
           <h4>Phân công xử lý</h4>
-          <p>Toàn bộ chọn người giờ dùng chung một bộ custom dropdown để đồng nhất giao diện.</p>
+          <p>Chọn người xử lý chính, người phối hợp và người theo dõi.</p>
         </div>
 
         <div class="field-grid">
@@ -226,38 +226,14 @@
       <section class="form-section surface-card-muted">
         <div class="section-head">
           <h4>Đính kèm và gắn thẻ</h4>
-          <p>Đang ở chế độ mock nên mình cho phép thêm tên file/tag để test workflow hiển thị.</p>
+          <p>Thêm thẻ để dễ tìm kiếm và phân loại công việc.</p>
         </div>
 
         <div class="field-grid">
-          <div class="field-stack">
-            <label class="field-label" for="attachment-name">File đính kèm</label>
-            <div class="token-input-row">
-              <input
-                id="attachment-name"
-                class="text-field"
-                [ngModel]="noteFields.attachment()"
-                (ngModelChange)="noteFields.attachment.set($event)"
-                (keyup.enter)="addToken('attachmentNames', 'attachment')"
-                placeholder="Ví dụ: bien-ban-hop.docx" />
-              <button class="ui-button-ghost" type="button" (click)="addToken('attachmentNames', 'attachment')">
-                Thêm file
-              </button>
-            </div>
-
-            <div class="token-list" *ngIf="draft().attachmentNames.length">
-              <button
-                class="token-chip"
-                type="button"
-                *ngFor="let attachment of draft().attachmentNames"
-                (click)="removeToken('attachmentNames', attachment)">
-                {{ attachment }} <span>x</span>
-              </button>
-            </div>
-          </div>
+          <div class="field-stack"><span class="field-label">Tệp đính kèm</span><p>Chưa hỗ trợ tải tệp khi tạo công việc.</p></div>
 
           <div class="field-stack">
-            <label class="field-label" for="tag-name">Thẻ (tag)</label>
+            <label class="field-label" for="tag-name">Thẻ</label>
             <div class="token-input-row">
               <input
                 id="tag-name"
@@ -266,7 +242,7 @@
                 (ngModelChange)="noteFields.tag.set($event)"
                 (keyup.enter)="addToken('tags', 'tag')"
                 placeholder="Ví dụ: Báo cáo tuần" />
-              <button class="ui-button-ghost" type="button" (click)="addToken('tags', 'tag')">Thêm tag</button>
+              <button class="ui-button-ghost" type="button" (click)="addToken('tags', 'tag')">Thêm thẻ</button>
             </div>
 
             <div class="token-list" *ngIf="draft().tags.length">
@@ -284,11 +260,12 @@
     </div>
 
     <footer class="modal-footer">
+      <p role="alert" class="validation-message" *ngIf="saveError">{{ saveError }}</p>
       <p class="validation-message" *ngIf="validationMessage()">{{ validationMessage() }}</p>
       <div class="footer-actions">
-        <button class="ui-button-ghost" type="button" (click)="close.emit()">Đóng</button>
-        <button class="ui-button-primary" type="button" [disabled]="!!validationMessage()" (click)="createTask()">
-          Tạo công việc
+        <button class="ui-button-ghost" type="button" (click)="!saving && close.emit()">Đóng</button>
+        <button class="ui-button-primary" type="button" [disabled]="saving || !!validationMessage()" (click)="createTask()">
+          {{ saving ? 'Đang lưu...' : 'Tạo công việc' }}
         </button>
       </div>
     </footer>

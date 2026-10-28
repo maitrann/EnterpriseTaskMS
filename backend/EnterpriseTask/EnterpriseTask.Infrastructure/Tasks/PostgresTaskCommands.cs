@@ -2,13 +2,103 @@ using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.Tasks;
 using EnterpriseTask.Domain.Tasks;
 using EnterpriseTask.Infrastructure.Persistence;
+using Npgsql;
 
 namespace EnterpriseTask.Infrastructure.Tasks;
 
 public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAccessReader taskAccessReader)
     : PostgresCommandBase(dbContext), ITaskCommands
 {
-    public async Task<TaskCreateResult> CreateAsync(Guid actorUserId, CreateTaskRequest request, CancellationToken cancellationToken)
+
+    private async Task<T> ExecuteTaskAsync<T>(Guid actor, Func<Task<T>> operation, CancellationToken cancellationToken)
+    {
+        try { return await ExecuteInTransactionAsync(async () =>
+        {
+            await ExecuteAsync("SELECT set_config('request.jwt.claim.sub', @actor::text, true); SELECT pg_advisory_xact_lock(7312404);",
+                [("@actor", actor)], cancellationToken);
+            return await operation();
+        }, cancellationToken); }
+        catch(PostgresException e) when(e.SqlState is "23514" or "23503" or "42501")
+        {
+            var result=e.SqlState=="42501"?TaskCommandResult.Forbidden:TaskCommandResult.Conflict;
+            if(typeof(T)==typeof(TaskCommandResult)) return (T)(object)result;
+            if(typeof(T)==typeof(TaskCreateResult)) return (T)(object)new TaskCreateResult(result);
+            throw;
+        }
+    }
+
+    public Task<TaskCommandResult> SetProgressModeAsync(Guid actorUserId,Guid taskId,SetTaskProgressModeRequest request,CancellationToken token)
+        => ExecuteTaskAsync(actorUserId,async () => {
+            var access=await taskAccessReader.GetTaskAccessAsync(actorUserId,taskId,PermissionCodes.TaskUpdate,token);
+            if(!access.Exists) return TaskCommandResult.NotFound;
+            if(!access.CanAccess || !access.HasPermission) return TaskCommandResult.Forbidden;
+            if(await IsChecklistLockedAsync(taskId,token)) return TaskCommandResult.Conflict;
+            var affected=await ExecuteAsync("UPDATE tasks SET subtask_progress_auto_sync=@mode,updated_at=now() WHERE id=@id AND revision=@revision;",
+                [("@mode",request.AutoSync),("@id",taskId),("@revision",request.ExpectedRevision)],token);
+            return affected>0?TaskCommandResult.Success:TaskCommandResult.Conflict;
+        },token);
+
+    private Task<bool> IsChecklistLockedAsync(Guid task,CancellationToken token)
+        => ExecuteScalarAsync<bool>("SELECT archived_at IS NOT NULL OR closed_at IS NOT NULL OR coalesce(status_id,0) IN (6,8) FROM tasks WHERE id=@id;",[("@id",task)],token);
+
+    public Task<TaskCommandResult> ArchiveAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, async () =>
+        {
+            var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, "task.archive", cancellationToken);
+            if (!access.Exists) return TaskCommandResult.NotFound;
+            if (!access.HasPermission || !access.CanAccess) return TaskCommandResult.Forbidden;
+            if (await ExecuteScalarAsync<bool>("SELECT EXISTS(SELECT 1 FROM tasks WHERE parent_task_id=@id AND archived_at IS NULL);", [("@id", taskId)], cancellationToken)) return TaskCommandResult.Conflict;
+            await ExecuteAsync("""
+                UPDATE tasks SET archived_at=now(), archived_by=@actor, updated_at=now() WHERE id=@id;
+                INSERT INTO audit_logs(actor_id,action,entity_name,entity_id,new_value)
+                VALUES (@actor,'task.archived','task',@id::text,jsonb_build_object('archived',true));
+                """, [("@actor",actorUserId),("@id",taskId)],cancellationToken);
+            return TaskCommandResult.Success;
+        },cancellationToken);
+
+    private async Task<bool> InvalidReferencesAsync(Guid actor, Guid? project, long? department, long? priority,
+        Guid? assignee, Guid[]? collaborators, Guid[]? watchers, CancellationToken token)
+    {
+        var people=(collaborators ?? []).Concat(watchers ?? []).Concat(assignee is {} id ? [id] : []).Distinct().ToArray();
+        if(people.Contains(Guid.Empty)) return true;
+        if(people.Length>0 && await ExecuteScalarAsync<int>("SELECT count(*)::int FROM profiles WHERE id=ANY(@ids) AND is_active;",[("@ids",people)],token)!=people.Length) return true;
+        if(department is not null && !await ExecuteScalarAsync<bool>("SELECT EXISTS(SELECT 1 FROM departments WHERE id=@id AND is_active);",[("@id",department)],token)) return true;
+        if(priority is not null && !await ExecuteScalarAsync<bool>("SELECT EXISTS(SELECT 1 FROM task_priorities WHERE id=@id);",[("@id",priority)],token)) return true;
+        return project is not null && !await ExecuteScalarAsync<bool>("""
+            SELECT EXISTS(SELECT 1 FROM projects p WHERE p.id=@project AND (
+              p.owner_id=@actor OR p.created_by=@actor OR EXISTS(SELECT 1 FROM project_members m WHERE m.project_id=p.id AND m.user_id=@actor)
+              OR EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=@actor AND r.code IN ('admin','director'))
+              OR p.department_id IN (SELECT department_id FROM profiles WHERE id=@actor UNION SELECT department_id FROM user_department_scopes WHERE user_id=@actor)
+            ));
+            """,[("@project",project),("@actor",actor)],token);
+    }
+
+    private async Task<bool> InvalidParentAsync(Guid actor, Guid? parent, Guid? task, CancellationToken token)
+    {
+        if (parent is null) return false;
+        if (parent == task || !await taskAccessReader.CanAccessTaskAsync(actor,parent.Value,token)) return true;
+        return task is not null && await ExecuteScalarAsync<bool>("""
+            WITH RECURSIVE ancestors AS (
+              SELECT id,parent_task_id FROM tasks WHERE id=@parent
+              UNION SELECT t.id,t.parent_task_id FROM tasks t JOIN ancestors a ON t.id=a.parent_task_id
+            ) SELECT EXISTS(SELECT 1 FROM ancestors WHERE id=@task);
+            """, [("@parent",parent),("@task",task)],token);
+    }
+
+    private async Task<bool> HasAssignmentChangesAsync(Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken)
+    {
+        var assignments = await QueryAsync("SELECT user_id, assignment_type::text FROM task_assignments WHERE task_id=@taskId;",
+            reader => (UserId:reader.GetGuid(0), Type:reader.GetString(1)), [("@taskId",taskId)],cancellationToken);
+        bool Matches(string type,IEnumerable<Guid> requested) => assignments.Where(a=>a.Type==type).Select(a=>a.UserId).ToHashSet().SetEquals(requested);
+        return !Matches("assignee",request.AssigneeId is {} assignee ? [assignee]:[])
+            || !Matches("co_assignee",NormalizeUserIds(request.CollaboratorIds))
+            || !Matches("watcher",NormalizeUserIds(request.WatcherIds));
+    }
+
+    public Task<TaskCreateResult> CreateAsync(Guid actorUserId, CreateTaskRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => CreateCoreAsync(actorUserId, request, cancellationToken), cancellationToken);
+
+    private async Task<TaskCreateResult> CreateCoreAsync(Guid actorUserId, CreateTaskRequest request, CancellationToken cancellationToken)
     {
         if (!await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskCreate, cancellationToken))
         {
@@ -27,9 +117,16 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
             return new TaskCreateResult(TaskCommandResult.Forbidden);
         }
 
+        if (await InvalidReferencesAsync(actorUserId, request.ProjectId, request.DepartmentId, request.PriorityId,
+            request.AssigneeId, request.CollaboratorIds, request.WatcherIds, cancellationToken)) return new TaskCreateResult(TaskCommandResult.Conflict);
+        if (await InvalidParentAsync(actorUserId, request.ParentTaskId, null, cancellationToken))
+            return new TaskCreateResult(TaskCommandResult.Conflict);
+        if (((request.CollaboratorIds?.Length ?? 0) > 0 || (request.WatcherIds?.Length ?? 0) > 0)
+            && !await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskAssign, cancellationToken))
+            return new TaskCreateResult(TaskCommandResult.Forbidden);
         var collaborators = NormalizeUserIds(request.CollaboratorIds);
         var watchers = NormalizeUserIds(request.WatcherIds);
-        var code = $"CV-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}";
+        var code = $"CV-{Guid.NewGuid():N}";
         const string sql = """
             INSERT INTO tasks (code, project_id, parent_task_id, title, description, task_type, department_id,
                                status_id, priority_id, reporter_id, created_by, start_date, due_date, progress,
@@ -88,7 +185,10 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         }, cancellationToken);
     }
 
-    public async Task<TaskCommandResult> UpdateAsync(Guid actorUserId, Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken)
+    public Task<TaskCommandResult> UpdateAsync(Guid actorUserId, Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => UpdateCoreAsync(actorUserId, taskId, request, cancellationToken), cancellationToken);
+
+    private async Task<TaskCommandResult> UpdateCoreAsync(Guid actorUserId, Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
         if (!access.Exists)
@@ -106,12 +206,16 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
             return TaskCommandResult.Forbidden;
         }
 
-        if (request.AssigneeId is not null
-            && request.AssigneeId.Value != actorUserId
+
+        if (await InvalidReferencesAsync(actorUserId, request.ProjectId, request.DepartmentId, request.PriorityId,
+            request.AssigneeId, request.CollaboratorIds, request.WatcherIds, cancellationToken)) return TaskCommandResult.Conflict;
+        var revision = await ExecuteScalarAsync<long>("SELECT revision FROM tasks WHERE id = @id FOR UPDATE;", [("@id", taskId)], cancellationToken);
+        if (request.ExpectedRevision != revision) return TaskCommandResult.Conflict;
+        if (await InvalidParentAsync(actorUserId, request.ParentTaskId, taskId, cancellationToken)) return TaskCommandResult.Conflict;
+        if (await GetTaskStatusIdAsync(taskId, cancellationToken) == TaskStatusIds.Closed) return TaskCommandResult.Conflict;
+        if (await HasAssignmentChangesAsync(taskId, request, cancellationToken)
             && !await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskAssign, cancellationToken))
-        {
             return TaskCommandResult.Forbidden;
-        }
 
         var currentStatusId = await GetTaskStatusIdAsync(taskId, cancellationToken);
         if (request.StatusId is not null
@@ -130,9 +234,17 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         }
 
         var progress = TaskProgressPolicy.Normalize(request.Progress);
+        if (request.StatusId == TaskStatusIds.Assigned &&
+            (string.IsNullOrWhiteSpace(request.TaskType) || request.PriorityId is null || request.DueDate is null || request.AssigneeId is null))
+            return TaskCommandResult.Conflict;
 
         return await ExecuteInTransactionAsync(async () =>
         {
+            // The assigned-state BEFORE UPDATE trigger must see the requested people.
+            // These changes roll back with the task update if any later write fails.
+            await ReplaceSingleAssignmentAsync(taskId, request.AssigneeId, "assignee", actorUserId, cancellationToken);
+            await ReplaceAssignmentsAsync(taskId, request.CollaboratorIds, "co_assignee", actorUserId, cancellationToken);
+            await ReplaceAssignmentsAsync(taskId, request.WatcherIds, "watcher", actorUserId, cancellationToken);
             var affected = await ExecuteAsync(
                 """
                 UPDATE tasks
@@ -162,6 +274,7 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
                     source = @source,
                     urgency_level = @urgencyLevel,
                     security_level = @securityLevel,
+                    is_confidential = @isConfidential,
                     updated_at = now()
                 WHERE id = @taskId;
                 """,
@@ -184,6 +297,7 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
                     ("@source", request.Source?.Trim()),
                     ("@urgencyLevel", request.UrgencyLevel?.Trim()),
                     ("@securityLevel", request.SecurityLevel?.Trim()),
+                    ("@isConfidential", IsConfidential(request.SecurityLevel)),
                     ("@taskId", taskId)
                 ],
                 cancellationToken);
@@ -193,16 +307,16 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
                 return TaskCommandResult.NotFound;
             }
 
-            await ReplaceSingleAssignmentAsync(taskId, request.AssigneeId, "assignee", actorUserId, cancellationToken);
-            await ReplaceAssignmentsAsync(taskId, request.CollaboratorIds, "co_assignee", actorUserId, cancellationToken);
-            await ReplaceAssignmentsAsync(taskId, request.WatcherIds, "watcher", actorUserId, cancellationToken);
             await ReplaceTagsAsync(taskId, request.Tags, cancellationToken);
 
             return TaskCommandResult.Success;
         }, cancellationToken);
     }
 
-    public async Task<TaskCommandResult> UpdateStatusAsync(Guid actorUserId, Guid taskId, UpdateTaskStatusRequest request, CancellationToken cancellationToken)
+    public Task<TaskCommandResult> UpdateStatusAsync(Guid actorUserId, Guid taskId, UpdateTaskStatusRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => UpdateStatusCoreAsync(actorUserId, taskId, request, cancellationToken), cancellationToken);
+
+    private async Task<TaskCommandResult> UpdateStatusCoreAsync(Guid actorUserId, Guid taskId, UpdateTaskStatusRequest request, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
         if (!access.Exists)
@@ -226,6 +340,12 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         {
             return transitionResult;
         }
+
+        if (request.StatusId == TaskStatusIds.Assigned && !await ExecuteScalarAsync<bool>("""
+            SELECT task_type IS NOT NULL AND length(trim(task_type))>0 AND priority_id IS NOT NULL AND due_date IS NOT NULL
+              AND EXISTS(SELECT 1 FROM task_assignments a WHERE a.task_id=t.id AND a.assignment_type='assignee')
+            FROM tasks t WHERE id=@id;
+            """, [("@id",taskId)], cancellationToken)) return TaskCommandResult.Conflict;
 
         return await ExecuteInTransactionAsync(async () =>
         {
@@ -256,14 +376,17 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
 
             if (affected > 0 && !string.IsNullOrWhiteSpace(request.Note))
             {
-                await AddCommentAsync(actorUserId, taskId, new AddTaskCommentRequest(request.Note), cancellationToken);
+                await InsertNoteAsync(actorUserId, taskId, request.Note, cancellationToken);
             }
 
             return affected > 0 ? TaskCommandResult.Success : TaskCommandResult.NotFound;
         }, cancellationToken);
     }
 
-    public async Task<TaskCommandResult> TransferAssigneeAsync(Guid actorUserId, Guid taskId, TransferTaskAssigneeRequest request, CancellationToken cancellationToken)
+    public Task<TaskCommandResult> TransferAssigneeAsync(Guid actorUserId, Guid taskId, TransferTaskAssigneeRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => TransferAssigneeCoreAsync(actorUserId, taskId, request, cancellationToken), cancellationToken);
+
+    private async Task<TaskCommandResult> TransferAssigneeCoreAsync(Guid actorUserId, Guid taskId, TransferTaskAssigneeRequest request, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
         if (!access.Exists)
@@ -282,7 +405,7 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
 
             if (!string.IsNullOrWhiteSpace(request.Reason))
             {
-                await AddCommentAsync(actorUserId, taskId, new AddTaskCommentRequest($"Transfer assignee: {request.Reason.Trim()}"), cancellationToken);
+                await InsertNoteAsync(actorUserId, taskId, request.Reason, cancellationToken);
             }
 
             await TouchTaskAsync(taskId, cancellationToken);
@@ -290,7 +413,10 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         }, cancellationToken);
     }
 
-    public async Task<TaskCreateResult> DuplicateAsync(Guid actorUserId, Guid taskId, DuplicateTaskRequest request, CancellationToken cancellationToken)
+    public Task<TaskCreateResult> DuplicateAsync(Guid actorUserId, Guid taskId, DuplicateTaskRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => DuplicateCoreAsync(actorUserId, taskId, request, cancellationToken), cancellationToken);
+
+    private async Task<TaskCreateResult> DuplicateCoreAsync(Guid actorUserId, Guid taskId, DuplicateTaskRequest request, CancellationToken cancellationToken)
     {
         if (!await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskCreate, cancellationToken))
         {
@@ -302,17 +428,20 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
             return new TaskCreateResult(TaskCommandResult.NotFound);
         }
 
-        var code = $"CV-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}";
+        if (!request.ResetAttachments) return new TaskCreateResult(TaskCommandResult.Conflict);
+        if (!request.ResetPeople && !await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskAssign, cancellationToken))
+            return new TaskCreateResult(TaskCommandResult.Forbidden);
+        var code = $"CV-{Guid.NewGuid():N}";
         const string sql = """
             INSERT INTO tasks (code, project_id, parent_task_id, title, description, task_type, source,
                                department_id, status_id, priority_id, urgency_level, security_level,
                                reporter_id, created_by, start_date, due_date, progress,
-                               subtask_progress_auto_sync, estimated_hours, actual_hours)
-            SELECT @code, project_id, parent_task_id, COALESCE(NULLIF(@title, ''), title || ' (copy)'),
+                               subtask_progress_auto_sync, estimated_hours, actual_hours, is_confidential)
+            SELECT @code, project_id, NULL, COALESCE(NULLIF(@title, ''), left(title, 289) || ' (bản sao)'),
                    description, task_type, source, department_id,
                    COALESCE((SELECT id FROM task_statuses WHERE code = 'new'), status_id),
                    priority_id, urgency_level, security_level, @actorUserId, @actorUserId,
-                   start_date, due_date, 0, subtask_progress_auto_sync, estimated_hours, 0
+                   start_date, due_date, 0, subtask_progress_auto_sync, estimated_hours, 0, is_confidential
             FROM tasks
             WHERE id = @taskId
             RETURNING id;
@@ -347,16 +476,13 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
                     [("@duplicatedId", duplicatedId), ("@actorUserId", actorUserId), ("@taskId", taskId)],
                     cancellationToken);
 
-                await ExecuteAsync(
-                    """
-                    INSERT INTO subtasks (task_id, title, assignee_id, status, due_date, progress, done, sort_order)
-                    SELECT @duplicatedId, title, assignee_id, status, due_date, 0, FALSE, sort_order
-                    FROM subtasks
-                    WHERE task_id = @taskId;
-                    """,
-                    [("@duplicatedId", duplicatedId), ("@taskId", taskId)],
-                    cancellationToken);
             }
+            await ExecuteAsync(
+                """
+                INSERT INTO subtasks(task_id, title, assignee_id, status, due_date, progress, done, sort_order)
+                SELECT @newId, title, CASE WHEN @reset THEN NULL ELSE assignee_id END, 'todo', due_date, 0, FALSE, sort_order
+                FROM subtasks WHERE task_id = @source;
+                """, [("@newId", duplicatedId), ("@source", taskId), ("@reset", request.ResetPeople)], cancellationToken);
 
             await ExecuteAsync(
                 """
@@ -369,24 +495,14 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
                 [("@duplicatedId", duplicatedId), ("@taskId", taskId)],
                 cancellationToken);
 
-            if (!request.ResetAttachments)
-            {
-                await ExecuteAsync(
-                    """
-                    INSERT INTO attachments (task_id, file_name, file_url, content_type, file_size, uploaded_by)
-                    SELECT @duplicatedId, file_name, file_url, content_type, file_size, @actorUserId
-                    FROM attachments
-                    WHERE task_id = @taskId;
-                    """,
-                    [("@duplicatedId", duplicatedId), ("@actorUserId", actorUserId), ("@taskId", taskId)],
-                    cancellationToken);
-            }
-
             return new TaskCreateResult(TaskCommandResult.Success, duplicatedId);
         }, cancellationToken);
     }
 
-    public async Task<TaskCreateResult> AddCommentAsync(Guid actorUserId, Guid taskId, AddTaskCommentRequest request, CancellationToken cancellationToken)
+    public Task<TaskCreateResult> AddCommentAsync(Guid actorUserId, Guid taskId, AddTaskCommentRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => AddCommentCoreAsync(actorUserId, taskId, request, cancellationToken), cancellationToken);
+
+    private async Task<TaskCreateResult> AddCommentCoreAsync(Guid actorUserId, Guid taskId, AddTaskCommentRequest request, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.CommentCreate, cancellationToken);
         if (!access.Exists)
@@ -412,13 +528,18 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         return new TaskCreateResult(TaskCommandResult.Success, id);
     }
 
-    public async Task<TaskCreateResult> RequestExtensionAsync(Guid actorUserId, Guid taskId, CreateTaskExtensionRequest request, CancellationToken cancellationToken)
+    public Task<TaskCreateResult> RequestExtensionAsync(Guid actorUserId, Guid taskId, CreateTaskExtensionRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => RequestExtensionCoreAsync(actorUserId, taskId, request, cancellationToken), cancellationToken);
+
+    private async Task<TaskCreateResult> RequestExtensionCoreAsync(Guid actorUserId, Guid taskId, CreateTaskExtensionRequest request, CancellationToken cancellationToken)
     {
         if (!await taskAccessReader.CanAccessTaskAsync(actorUserId, taskId, cancellationToken))
         {
             return new TaskCreateResult(TaskCommandResult.NotFound);
         }
 
+        if (await ExecuteScalarAsync<bool>("SELECT EXISTS(SELECT 1 FROM task_extension_requests WHERE task_id=@id AND status='pending');", [("@id", taskId)], cancellationToken))
+            return new TaskCreateResult(TaskCommandResult.Conflict);
         const string sql = """
             INSERT INTO task_extension_requests (task_id, requested_due_date, reason, requested_by_user_id)
             VALUES (@taskId, @requestedDueDate, @reason, @actorUserId)
@@ -437,7 +558,10 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         return new TaskCreateResult(TaskCommandResult.Success, id);
     }
 
-    public async Task<TaskCommandResult> ReviewExtensionAsync(Guid actorUserId, Guid taskId, Guid requestId, ReviewTaskExtensionRequest request, CancellationToken cancellationToken)
+    public Task<TaskCommandResult> ReviewExtensionAsync(Guid actorUserId, Guid taskId, Guid requestId, ReviewTaskExtensionRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => ReviewExtensionCoreAsync(actorUserId, taskId, requestId, request, cancellationToken), cancellationToken);
+
+    private async Task<TaskCommandResult> ReviewExtensionCoreAsync(Guid actorUserId, Guid taskId, Guid requestId, ReviewTaskExtensionRequest request, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
         if (!access.Exists || !await ExtensionRequestExistsAsync(taskId, requestId, cancellationToken))
@@ -500,7 +624,10 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         }, cancellationToken);
     }
 
-    public async Task<TaskCreateResult> CreateSubTaskAsync(Guid actorUserId, Guid taskId, CreateSubTaskRequest request, CancellationToken cancellationToken)
+    public Task<TaskCreateResult> CreateSubTaskAsync(Guid actorUserId, Guid taskId, CreateSubTaskRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => CreateSubTaskCoreAsync(actorUserId, taskId, request, cancellationToken), cancellationToken);
+
+    private async Task<TaskCreateResult> CreateSubTaskCoreAsync(Guid actorUserId, Guid taskId, CreateSubTaskRequest request, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
         if (!access.Exists)
@@ -512,6 +639,8 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         {
             return new TaskCreateResult(TaskCommandResult.Forbidden);
         }
+
+        if (await IsChecklistLockedAsync(taskId,cancellationToken)) return new TaskCreateResult(TaskCommandResult.Conflict);
 
         const string sql = """
             INSERT INTO subtasks (task_id, title, assignee_id, due_date, progress, done, sort_order)
@@ -535,7 +664,10 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         return new TaskCreateResult(TaskCommandResult.Success, id);
     }
 
-    public async Task<TaskCommandResult> UpdateSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, UpdateSubTaskRequest request, CancellationToken cancellationToken)
+    public Task<TaskCommandResult> UpdateSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, UpdateSubTaskRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => UpdateSubTaskCoreAsync(actorUserId, taskId, subTaskId, request, cancellationToken), cancellationToken);
+
+    private async Task<TaskCommandResult> UpdateSubTaskCoreAsync(Guid actorUserId, Guid taskId, Guid subTaskId, UpdateSubTaskRequest request, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
         if (!access.Exists || !await SubTaskExistsAsync(taskId, subTaskId, cancellationToken))
@@ -548,20 +680,22 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
             return TaskCommandResult.Forbidden;
         }
 
+        if (await IsChecklistLockedAsync(taskId,cancellationToken)) return TaskCommandResult.Conflict;
+
         int? progress = request.Progress is null ? null : TaskProgressPolicy.Normalize(request.Progress.Value);
         var affected = await ExecuteAsync(
             """
             UPDATE subtasks
             SET title = COALESCE(@title, title),
-                assignee_id = COALESCE(@assigneeId, assignee_id),
-                due_date = COALESCE(@dueDate, due_date),
+                assignee_id = CASE WHEN @clearAssignee THEN NULL ELSE COALESCE(@assigneeId, assignee_id) END,
+                due_date = CASE WHEN @clearDueDate THEN NULL ELSE COALESCE(@dueDate, due_date) END,
                 progress = COALESCE(@progress, progress),
                 done = COALESCE(@done, done),
-                completed_at = CASE WHEN COALESCE(@done, done) = TRUE THEN COALESCE(completed_at, now()) ELSE NULL END,
                 updated_at = now()
             WHERE id = @subTaskId AND task_id = @taskId;
             """,
             [
+                ("@clearAssignee", request.ClearAssignee), ("@clearDueDate", request.ClearDueDate),
                 ("@title", request.Title?.Trim()),
                 ("@assigneeId", request.AssigneeId),
                 ("@dueDate", request.DueDate),
@@ -575,7 +709,10 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         return affected > 0 ? TaskCommandResult.Success : TaskCommandResult.NotFound;
     }
 
-    public async Task<TaskCommandResult> DeleteSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, CancellationToken cancellationToken)
+    public Task<TaskCommandResult> DeleteSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, () => DeleteSubTaskCoreAsync(actorUserId, taskId, subTaskId, cancellationToken), cancellationToken);
+
+    private async Task<TaskCommandResult> DeleteSubTaskCoreAsync(Guid actorUserId, Guid taskId, Guid subTaskId, CancellationToken cancellationToken)
     {
         var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
         if (!access.Exists || !await SubTaskExistsAsync(taskId, subTaskId, cancellationToken))
@@ -587,6 +724,8 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
         {
             return TaskCommandResult.Forbidden;
         }
+
+        if (await IsChecklistLockedAsync(taskId,cancellationToken)) return TaskCommandResult.Conflict;
 
         var affected = await ExecuteAsync(
             "DELETE FROM subtasks WHERE id = @subTaskId AND task_id = @taskId;",
@@ -735,6 +874,10 @@ public sealed class PostgresTaskCommands(ApplicationDbContext dbContext, ITaskAc
                 cancellationToken);
         }
     }
+
+    private Task<int> InsertNoteAsync(Guid actor, Guid task, string note, CancellationToken token)
+        => ExecuteAsync("INSERT INTO task_comments(task_id,user_id,content) VALUES (@task,@actor,@note);",
+            [("@task",task),("@actor",actor),("@note",note.Trim())],token);
 
     private async Task TouchTaskAsync(Guid taskId, CancellationToken cancellationToken)
     {

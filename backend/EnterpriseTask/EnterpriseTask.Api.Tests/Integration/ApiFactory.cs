@@ -1,0 +1,54 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
+
+namespace EnterpriseTask.Api.Tests.Integration;
+
+public sealed class ApiFactory(TestDatabase database) : WebApplicationFactory<Program>
+{
+    private const string Secret = "integration-only-signing-key-at-least-32-bytes-long";
+    private const string Issuer = "EtmsIntegration";
+    private const string Audience = "EtmsIntegrationClients";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        // Host settings are available when minimal Program reads configuration. Repeat
+        // in app configuration so the real DI services see the same isolated values.
+        var settings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:DefaultConnection"] = database.ConnectionString,
+            ["Jwt:Secret"] = Secret, ["Jwt:Issuer"] = Issuer, ["Jwt:Audience"] = Audience,
+            ["Supabase:Url"] = "", ["Supabase:AnonKey"] = "",
+            ["Auth:AllowProfilePasswordBypass"] = "false"
+        };
+        foreach (var pair in settings) builder.UseSetting(pair.Key, pair.Value);
+        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings));
+    }
+
+    public HttpClient CreateApiClient(Guid? user = null, string role = "employee")
+    {
+        var client = CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false
+        });
+        if (user is not null)
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(user.Value, role));
+        return client;
+    }
+
+    internal static string Token(Guid id, string role)
+    {
+        var token = new JwtSecurityToken(Issuer, Audience,
+            [new Claim(ClaimTypes.NameIdentifier, id.ToString()), new Claim(ClaimTypes.Name, id.ToString()),
+             new Claim(ClaimTypes.Role, role), new Claim("department_id", "1")],
+            expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Secret)), SecurityAlgorithms.HmacSha256));
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+}

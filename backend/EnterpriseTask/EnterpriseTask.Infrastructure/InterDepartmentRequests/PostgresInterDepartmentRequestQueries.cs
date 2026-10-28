@@ -1,3 +1,5 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.InterDepartmentRequests;
@@ -8,9 +10,37 @@ namespace EnterpriseTask.Infrastructure.InterDepartmentRequests;
 public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext dbContext)
     : PostgresQueryBase(dbContext), IInterDepartmentRequestQueries
 {
-    public async Task<IReadOnlyList<InterDepartmentRequestDto>> GetRequestsAsync(UserScope scope, CancellationToken cancellationToken)
+    private static string Predicate()
     {
-        const string sql = """
+        return $"""
+            (@isElevated
+               OR r.requester_user_id = @userId
+               OR r.owner_id = @userId
+               OR r.requester_department_id = @departmentId
+               OR r.target_department_id = @departmentId
+               OR EXISTS (
+                    SELECT 1
+                    FROM user_department_scopes uds
+                    WHERE uds.user_id = @userId
+                      AND uds.department_id IN (r.requester_department_id, r.target_department_id)
+               ))
+            AND (@search::text IS NULL OR {ListQuerySql.Fold("r.title")} LIKE @search ESCAPE '\' OR {ListQuerySql.Fold("r.code")} LIKE @search ESCAPE '\' OR {ListQuerySql.Fold("r.description")} LIKE @search ESCAPE '\')
+            AND (@filterDepartment::bigint IS NULL OR r.target_department_id=@filterDepartment)
+            AND (@owner::uuid IS NULL OR r.owner_id=@owner)
+            AND (@status::text IS NULL OR r.status::text=@status)
+            AND (@type::text IS NULL OR r.type::text=@type)
+            AND (@priority::text IS NULL OR r.priority::text=@priority)
+            AND (@dueFrom::date IS NULL OR r.due_date>=@dueFrom) AND (@dueTo::date IS NULL OR r.due_date<=@dueTo)
+            """;
+    }
+    private static (string Name,object? Value)[] Parameters(UserScope scope, ScopedListQuery query) => [("@userId",scope.UserId),("@departmentId",scope.DepartmentId),("@isElevated",scope.CanSeeAllData),
+            ("@search",ListQuerySql.Search(query.Search)),("@filterDepartment",query.DepartmentId),("@owner",query.OwnerId),("@status",query.Status),
+            ("@type",query.Type),("@priority",query.Priority),("@dueFrom",query.DueFrom),("@dueTo",query.DueTo),
+            ("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)];
+    private static string BuildReadSql(ScopedListQuery query)
+    {
+        var predicate=Predicate();
+        return $"""
             SELECT
               r.id::text AS id, r.code, r.type::text AS type, r.title, r.description,
               COALESCE(rd.name, '') AS requester_department,
@@ -40,19 +70,19 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
             LEFT JOIN profiles ru ON ru.id = r.requester_user_id
             LEFT JOIN profiles ou ON ou.id = r.owner_id
             LEFT JOIN inter_request_sla_policies p ON p.key = r.sla_policy_key
-            WHERE @isElevated
-               OR r.requester_user_id = @userId
-               OR r.owner_id = @userId
-               OR r.requester_department_id = @departmentId
-               OR r.target_department_id = @departmentId
-               OR EXISTS (
-                    SELECT 1
-                    FROM user_department_scopes uds
-                    WHERE uds.user_id = @userId
-                      AND uds.department_id IN (r.requester_department_id, r.target_department_id)
-               )
-            ORDER BY r.created_at DESC;
+            WHERE {predicate}
+            ORDER BY {ListQuerySql.Order(query,"r","title","due_date")} LIMIT @take OFFSET @skip;
             """;
+    }
+
+    public async Task<ListPage<InterDepartmentRequestDto>> GetRequestsAsync(UserScope scope, ScopedListQuery query, CancellationToken cancellationToken)
+    {
+        ListQuerySql.Validate(query);
+        await using var snapshot=await DbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,cancellationToken);
+        var predicate=Predicate();
+        var parameters=Parameters(scope,query);
+        var count=await QueryAsync($"SELECT count(*) FROM inter_department_requests r WHERE {predicate};",r=>r.GetInt64(0),parameters,cancellationToken);
+        var sql=BuildReadSql(query);
 
         var requests = (await QueryAsync(sql, reader =>
         {
@@ -94,11 +124,7 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
                 reader.GetNullableString("note"),
                 []);
         },
-        [
-            ("@userId", scope.UserId),
-            ("@departmentId", scope.DepartmentId),
-            ("@isElevated", scope.CanSeeAllData)
-        ],
+        parameters,
         cancellationToken)).ToList();
 
         var visibleIds = requests
@@ -108,12 +134,14 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
             ? []
             : await GetMessagesAsync(visibleIds, cancellationToken);
 
-        return requests
+        var items=requests
             .Select(request => request with
             {
                 Messages = messages.Where(item => item.RequestId == request.Id).Select(item => item.Message).ToList()
             })
             .ToList();
+        await snapshot.CommitAsync(cancellationToken);
+        return new(items,count[0],query.Page,query.PageSize);
     }
 
     public Task<IReadOnlyList<RequestDepartmentRefDto>> GetDepartmentOptionsAsync(CancellationToken cancellationToken)

@@ -1,0 +1,9 @@
+{
+  "name": "etms-integration-postgres",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Portable PostgreSQL binaries for isolated Windows integration tests only",
+  "dependencies": {
+    "@embedded-postgres/windows-x64": "18.4.0-beta.17"
+  }
+}

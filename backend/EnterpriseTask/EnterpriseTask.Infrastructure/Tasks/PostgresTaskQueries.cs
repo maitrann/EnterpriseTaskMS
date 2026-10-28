@@ -1,3 +1,5 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.Tasks;
 using EnterpriseTask.Infrastructure.Persistence;
@@ -6,23 +8,10 @@ namespace EnterpriseTask.Infrastructure.Tasks;
 
 public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : PostgresQueryBase(dbContext), ITaskQueries
 {
-    public async Task<IReadOnlyList<TaskDto>> GetTasksAsync(Guid actorUserId, CancellationToken cancellationToken)
-    {
-        const string tasksSql = """
-            SELECT
-              t.id, t.code, t.project_id, t.parent_task_id, t.title, t.description, t.task_type,
-              t.department_id, t.status_id, t.priority_id, t.urgency_level, t.security_level,
-              t.reporter_id, t.start_date, t.due_date, t.progress, t.source,
-              t.subtask_progress_auto_sync, t.parent_completion_suggested, t.estimated_hours,
-              t.actual_hours, t.created_at, t.updated_at,
-              (SELECT user_id FROM task_assignments WHERE task_id = t.id AND assignment_type = 'assignee' ORDER BY assigned_at LIMIT 1) AS assignee_id,
-              COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'co_assignee'), ARRAY[]::uuid[]) AS collaborator_ids,
-              COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'watcher'), ARRAY[]::uuid[]) AS watcher_ids,
-              COALESCE((SELECT array_agg(file_name ORDER BY id) FROM attachments WHERE task_id = t.id), ARRAY[]::text[]) AS attachment_names,
-              COALESCE((SELECT array_agg(tags.name ORDER BY tags.name) FROM task_tags JOIN tags ON tags.id = task_tags.tag_id WHERE task_tags.task_id = t.id), ARRAY[]::text[]) AS tags,
-              COALESCE((SELECT array_agg(content ORDER BY created_at DESC) FROM task_comments WHERE task_id = t.id), ARRAY[]::text[]) AS processing_notes
-            FROM tasks t
-            WHERE
+    // Shared verbatim by page/count/detail: scope is never applied after LIMIT.
+    private const string ScopeSql = """
+        t.archived_at IS NULL
+              AND (
               EXISTS (
                 SELECT 1
                 FROM user_roles ur
@@ -77,8 +66,80 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
                   )
                 )
               )
-            ORDER BY t.created_at DESC, t.id DESC;
+              )
+        """;
+    private const string FilterSql = """
+        (@search::text IS NULL OR translate(lower(t.title), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\' OR translate(lower(t.code), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\' OR translate(lower(t.description), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\')
+        AND (@department::bigint IS NULL OR t.department_id=@department)
+        AND (@project::uuid IS NULL OR t.project_id=@project)
+        AND (@priority::bigint IS NULL OR t.priority_id=@priority)
+        AND (cardinality(@statuses::bigint[])=0 OR t.status_id=ANY(@statuses))
+        AND (@assignee::uuid IS NULL OR EXISTS(SELECT 1 FROM task_assignments a WHERE a.task_id=t.id AND a.assignment_type='assignee' AND a.user_id=@assignee))
+        AND (@dueFrom::date IS NULL OR t.due_date>=@dueFrom)
+        AND (@dueTo::date IS NULL OR t.due_date<=@dueTo)
+        """;
+    private static string OrderBy(TaskListQuery q)
+    {
+        var column=q.Sort switch { "updatedAt"=>"t.updated_at", "dueDate"=>"t.due_date", "title"=>"t.title", "priority"=>"t.priority_id", "progress"=>"t.progress", _=>"t.created_at" };
+        var direction=q.Direction=="asc"?"ASC":"DESC";
+        var nulls=q.Sort is "createdAt" or "title" or "progress" ? "" : " NULLS LAST";
+        return $"{column} {direction}{nulls}, t.id {direction}";
+    }
+    private static IReadOnlyList<(string Name,object? Value)> Parameters(Guid actor, Guid? id, TaskListQuery q)
+    {
+        var search=string.IsNullOrWhiteSpace(q.Search)?null:"%"+q.Search.Trim().ToLowerInvariant().Replace("\\","\\\\").Replace("%","\\%").Replace("_","\\_")+"%";
+        return [("@actorUserId",actor),("@taskId",id),("@search",search),("@department",q.DepartmentId),
+            ("@project",q.ProjectId),("@priority",q.PriorityId),("@statuses",q.StatusIds),("@assignee",q.AssigneeId),
+            ("@dueFrom",q.DueFrom),("@dueTo",q.DueTo),("@take",q.PageSize),("@skip",((long)q.Page-1)*q.PageSize)];
+    }
+    public async Task<ListPage<TaskDto>> GetTaskPageAsync(Guid actorUserId, TaskListQuery query, CancellationToken cancellationToken)
+    {
+        var validation=new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+        if(!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(query,new(query),validation,true))
+            throw new ArgumentException("Invalid task list query.",nameof(query));
+        await using var snapshot=await DbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,cancellationToken);
+        var totals=await QueryAsync($"SELECT count(*) FROM tasks t WHERE {ScopeSql} AND {FilterSql};",r=>r.GetInt64(0),Parameters(actorUserId,null,query),cancellationToken);
+        var items=await ReadTasksAsync(actorUserId,null,query,cancellationToken);
+        await snapshot.CommitAsync(cancellationToken);
+        return new(items,totals[0],query.Page,query.PageSize);
+    }
+
+    public Task<IReadOnlyList<TaskDto>> GetTasksAsync(Guid actorUserId, CancellationToken cancellationToken)
+        => ReadTasksAsync(actorUserId, null, new TaskListQuery { PageSize=100 }, cancellationToken);
+
+    public async Task<TaskDto?> GetTaskAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken)
+    {
+        // Parent fields and checklist rows must describe the same committed version.
+        await using var snapshot=await DbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,cancellationToken);
+        var task=(await ReadTasksAsync(actorUserId,taskId,new TaskListQuery { PageSize=1 },cancellationToken)).SingleOrDefault();
+        await snapshot.CommitAsync(cancellationToken);
+        return task;
+    }
+
+    private static string BuildReadSql(TaskListQuery query)
+    {
+        return $"""
+            SELECT
+              t.id, t.code, t.project_id, t.parent_task_id, t.title, t.description, t.task_type,
+              t.department_id, t.status_id, t.priority_id, t.urgency_level, t.security_level,
+              t.reporter_id, t.start_date, t.due_date, t.progress, t.source,
+              t.subtask_progress_auto_sync, t.parent_completion_suggested, t.estimated_hours,
+              t.actual_hours, t.created_at, t.updated_at, t.revision,
+              (SELECT user_id FROM task_assignments WHERE task_id = t.id AND assignment_type = 'assignee' ORDER BY assigned_at LIMIT 1) AS assignee_id,
+              COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'co_assignee'), ARRAY[]::uuid[]) AS collaborator_ids,
+              COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'watcher'), ARRAY[]::uuid[]) AS watcher_ids,
+              COALESCE((SELECT array_agg(file_name ORDER BY id) FROM attachments WHERE task_id = t.id), ARRAY[]::text[]) AS attachment_names,
+              COALESCE((SELECT array_agg(tags.name ORDER BY tags.name) FROM task_tags JOIN tags ON tags.id = task_tags.tag_id WHERE task_tags.task_id = t.id), ARRAY[]::text[]) AS tags,
+              COALESCE((SELECT array_agg(content ORDER BY created_at DESC) FROM task_comments WHERE task_id = t.id), ARRAY[]::text[]) AS processing_notes
+            FROM tasks t
+            WHERE {ScopeSql} AND (@taskId::uuid IS NULL OR t.id = @taskId) AND {FilterSql}
+            ORDER BY {OrderBy(query)} LIMIT @take OFFSET @skip;
             """;
+    }
+
+    private async Task<IReadOnlyList<TaskDto>> ReadTasksAsync(Guid actorUserId, Guid? taskId, TaskListQuery query, CancellationToken cancellationToken)
+    {
+        var tasksSql = BuildReadSql(query);
 
         var tasks = (await QueryAsync(tasksSql, reader => new TaskDto(
             reader.GetGuidValue("id"),
@@ -111,8 +172,8 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
             reader.GetNullableDecimal("estimated_hours"),
             reader.GetNullableDecimal("actual_hours"),
             reader.GetDateTimeOffsetValue("created_at"),
-            reader.GetNullableDateTimeOffset("updated_at")),
-            [("@actorUserId", actorUserId)],
+            reader.GetNullableDateTimeOffset("updated_at"), reader.GetInt64Value("revision")),
+            Parameters(actorUserId, taskId, query),
             cancellationToken)).ToList();
 
         var visibleTaskIds = tasks.Select(task => task.Id).ToArray();
@@ -132,15 +193,15 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
             .ToList();
     }
 
-    public Task<IReadOnlyList<TaskActivityDto>> GetActivitiesAsync(Guid actorUserId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<TaskActivityDto>> GetActivitiesAsync(Guid actorUserId, CancellationToken cancellationToken, Guid? taskId = null)
     {
         const string sql = """
             SELECT a.id, a.task_id, a.user_id, a.action_type, a.old_value, a.new_value, a.created_at
             FROM task_activities a
-            WHERE EXISTS (
+            WHERE (@taskId::uuid IS NULL OR a.task_id=@taskId) AND EXISTS (
               SELECT 1
               FROM tasks t
-              WHERE t.id = a.task_id
+              WHERE t.id = a.task_id AND t.archived_at IS NULL
                 AND (
                   EXISTS (
                     SELECT 1
@@ -181,7 +242,7 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
                   )
                 )
             )
-            ORDER BY a.created_at DESC, a.id DESC;
+            ORDER BY a.created_at DESC, a.id DESC LIMIT 100;
             """;
 
         return QueryAsync(sql, reader => new TaskActivityDto(
@@ -192,7 +253,7 @@ public sealed class PostgresTaskQueries(ApplicationDbContext dbContext) : Postgr
             reader.GetNullableString("old_value"),
             reader.GetNullableString("new_value"),
             reader.GetDateTimeOffsetValue("created_at")),
-            [("@actorUserId", actorUserId)],
+            [("@actorUserId", actorUserId), ("@taskId", taskId)],
             cancellationToken);
     }
 

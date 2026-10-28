@@ -386,3 +386,9 @@
   }
 
 }
+
+.server-filters, .page-controls { display: flex; flex-wrap: wrap; gap: 16px; padding: 20px; align-items: center; }
+.server-filters label, .page-controls label { display: flex; flex-direction: column; gap: 6px; color: #475569; font-size: .85rem; }
+.server-filters select, .server-filters input, .page-controls select, .page-controls button { padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; background: white; color: #0f172a; max-width: 230px; }
+.page-controls button:disabled { opacity: .45; }
+.list-feedback { padding: 0 16px; }

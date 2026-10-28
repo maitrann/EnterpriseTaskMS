@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TaskListQuery } from '../../../../core/models/list-page.model';
+import { Component, computed, inject, signal, effect, DestroyRef } from '@angular/core';
 import {
   CdkDragDrop,
   DragDropModule,
-  moveItemInArray,
-  transferArrayItem
+  moveItemInArray
 } from '@angular/cdk/drag-drop';
 
 import {
@@ -65,13 +67,77 @@ export class TaskBoardComponent {
     closing: [TASK_STATUS_IDS.HOAN_THANH, TASK_STATUS_IDS.DONG, TASK_STATUS_IDS.HUY]
   } as const;
 
-  readonly tasks = this.taskService.tasks;
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly tasks = signal<Task[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly listError = signal('');
+  readonly query = signal<TaskListQuery>({ page: 1, pageSize: 25, sort: 'createdAt', direction: 'desc' });
+  readonly pageCount = computed(() => Math.ceil(this.total() / this.query().pageSize));
+  private sequence = 0;
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => { this.destroyed = true; ++this.sequence; clearTimeout(this.searchTimer); });
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const integer = (key: string, fallback: number, max = Number.MAX_SAFE_INTEGER) => {
+        const n = Number(params.get(key)); return Number.isSafeInteger(n) && n > 0 && n <= max ? n : fallback;
+      };
+      const view = params.get('view');
+      this.statusView.set(view === 'active' || view === 'closing' || view === 'all' ? view : 'focus');
+      this.search.set(params.get('search') ?? '');
+      this.filterPriority.set(params.has('priorityId') ? integer('priorityId', 0, 4) || null : null);
+      const sort = params.get('sort'); const direction = params.get('direction');
+      this.query.set({ page: integer('page', 1), pageSize: integer('pageSize', 25, 100),
+        search: this.search(), priorityId: this.filterPriority() ?? undefined,
+        departmentId: params.has('departmentId') ? integer('departmentId', 0) || undefined : undefined,
+        projectId: params.get('projectId') || undefined, assigneeId: params.get('assigneeId') || undefined,
+        dueFrom: params.get('dueFrom') || undefined, dueTo: params.get('dueTo') || undefined,
+        sort: ['createdAt','updatedAt','dueDate','title','priority','progress'].includes(sort ?? '') ? sort as TaskListQuery['sort'] : 'createdAt',
+        direction: direction === 'asc' ? 'asc' : 'desc',
+        statusIds: this.statusView() === 'all' ? [] : [...this.statusPresets[this.statusView() as 'focus' | 'active' | 'closing']]
+      });
+    });
+    effect(() => { const query = this.query(); this.taskService.listRevision(); void this.loadPage(query); });
+  }
+  async loadPage(query = this.query()) {
+    const ticket = ++this.sequence;
+    this.loading.set(true); this.listError.set(''); this.tasks.set([]);
+    try {
+      const result = await this.taskService.getPage(query);
+      if (ticket !== this.sequence || this.destroyed) return;
+      if (result.total > 0 && query.page > Math.ceil(result.total / query.pageSize)) {
+        this.applyQuery({ page: Math.ceil(result.total / query.pageSize) }); return;
+      }
+      this.total.set(result.total); this.tasks.set(result.items); this.taskService.cachePage(result.items);
+    } catch {
+      if (ticket === this.sequence && !this.destroyed) { this.total.set(0); this.listError.set('Không thể tải danh sách công việc. Vui lòng thử lại.'); }
+    } finally { if (ticket === this.sequence && !this.destroyed) this.loading.set(false); }
+  }
+  applyQuery(changes: Record<string, string | number | null>) {
+    clearTimeout(this.searchTimer);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { page: 1, ...changes }, queryParamsHandling: 'merge' });
+  }
+  onSearch(value: string) {
+    this.search.set(value); clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.applyQuery({ search: value.trim() || null }), 300);
+  }
+  changePage(delta: number) { this.applyQuery({ page: this.query().page + delta }); }
+
   readonly formOptions = this.taskService.formOptions;
 
   readonly selectedTask = signal<Task | null>(null);
   readonly editingTask = signal<Task | null>(null);
   readonly isCreateModalOpen = signal(false);
   readonly transitionMessage = signal('');
+  readonly creating = signal(false);
+  readonly createError = signal('');
+  readonly savingEdit = signal(false);
+  readonly editError = signal('');
+  readonly loadingEdit = signal(false);
 
   readonly search = signal('');
   readonly filterPriority = signal<number | null>(null);
@@ -85,13 +151,7 @@ export class TaskBoardComponent {
     { value: 3, label: 'Cao' },
     { value: 4, label: 'Khẩn cấp' }
   ];
-  readonly nextTaskCode = computed(() => {
-    const numericIds = this.tasks()
-      .map((task) => task.id)
-      .filter((id): id is number => typeof id === 'number');
-    const nextId = numericIds.length ? Math.max(...numericIds) + 1 : this.tasks().length + 1;
-    return `CV-${String(nextId).padStart(4, '0')}`;
-  });
+  readonly nextTaskCode = computed(() => 'Tự động khi lưu');
 
   readonly statuses = TASK_STATUS_DEFINITIONS;
   readonly canManageClosedTasks = computed(() => this.authService.hasSpecialTaskPermission());
@@ -99,7 +159,7 @@ export class TaskBoardComponent {
     { value: 'focus' as const, label: 'Trọng tâm', helper: 'Giữ các trạng thái cần theo dõi nhiều nhất' },
     { value: 'active' as const, label: 'Đang xử lý', helper: 'Nhóm các trạng thái vận hành trong ngày' },
     { value: 'closing' as const, label: 'Kết thúc', helper: 'Các việc đã chốt, hủy hoặc đóng' },
-    { value: 'all' as const, label: 'Tất cả', helper: 'Hiển thị toàn bộ 10 trạng thái' }
+    { value: 'all' as const, label: 'Tất cả', helper: 'Không lọc theo trạng thái' }
   ];
   readonly visibleStatuses = computed(() => {
     const mode = this.statusView();
@@ -118,21 +178,7 @@ export class TaskBoardComponent {
     return this.statuses.filter((status) => visibleIds.includes(status.id as never));
   });
 
-  readonly filteredTasks = computed(() => {
-    const keyword = this.search().toLowerCase().trim();
-    const priority = this.filterPriority();
-
-    return this.tasks().filter((task) => {
-      const matchSearch =
-        !keyword ||
-        task.title.toLowerCase().includes(keyword) ||
-        (task.description ?? '').toLowerCase().includes(keyword);
-
-      const matchPriority = !priority || task.priorityId === priority;
-
-      return matchSearch && matchPriority;
-    });
-  });
+  readonly filteredTasks = this.tasks;
 
   readonly summaryCards = computed(() => {
     const tasks = this.filteredTasks();
@@ -143,37 +189,33 @@ export class TaskBoardComponent {
 
     return [
       {
-        label: 'Tổng công việc',
+        label: 'Công việc trong trang',
         value: tasks.length,
-        helper: 'Đang hiển thị theo bộ lọc hiện tại'
+        helper: 'Chỉ tính trang đang xem'
       },
       {
         label: 'Trễ hạn',
         value: overdueCount,
-        helper: 'Cần ưu tiên xử lý trước'
+        helper: 'Trong trang đang xem'
       },
       {
         label: 'Tiến độ trung bình',
         value: `${completionRate}%`,
-        helper: 'Mức hoàn thành của cả bảng'
+        helper: 'Chỉ tính trang đang xem'
       }
     ];
   });
 
   onPriorityChange(value: string | number | null | Array<string | number>) {
-    this.filterPriority.set(typeof value === 'number' ? value : null);
+    this.applyQuery({ priorityId: typeof value === 'number' ? value : null });
   }
 
   clearFilters() {
-    this.search.set('');
-    this.filterPriority.set(null);
-    this.statusView.set('focus');
+    clearTimeout(this.searchTimer);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {} });
     this.transitionMessage.set('');
   }
-
-  setStatusView(view: 'focus' | 'active' | 'closing' | 'all') {
-    this.statusView.set(view);
-  }
+  setStatusView(view: 'focus' | 'active' | 'closing' | 'all') { this.applyQuery({ view }); }
 
   getTasks(statusId: number) {
     return this.filteredTasks().filter((task) => task.statusId === statusId);
@@ -195,21 +237,31 @@ export class TaskBoardComponent {
     return task.id;
   }
 
-  openTask(task: Task) {
-    this.selectedTask.set(task);
+  async openTask(task: Task) {
+    try { this.selectedTask.set(await this.taskService.loadTaskDetail(task.id)); }
+    catch { this.transitionMessage.set('Không thể tải chi tiết công việc. Vui lòng thử lại.'); }
   }
 
   closeDrawer() {
     this.selectedTask.set(null);
   }
 
-  openEdit(task: Task) {
+  async openEdit(task: Task) {
+    if (this.loadingEdit() || this.savingEdit()) return;
     if (!this.authService.canEditTask(task)) {
       this.transitionMessage.set('Bạn không có quyền sửa công việc của bộ phận khác.');
       return;
     }
 
-    this.editingTask.set({ ...task });
+    this.loadingEdit.set(true);
+    this.editError.set('');
+    this.transitionMessage.set('Đang tải thông tin công việc...');
+    try {
+      this.editingTask.set(await this.taskService.loadTaskDetail(task.id));
+      this.transitionMessage.set('');
+    } catch {
+      this.transitionMessage.set('Không thể tải công việc. Công việc có thể đã bị xóa hoặc bạn không còn quyền truy cập.');
+    } finally { this.loadingEdit.set(false); }
   }
 
   openCreateModal() {
@@ -217,38 +269,56 @@ export class TaskBoardComponent {
   }
 
   closeCreateModal() {
-    this.isCreateModalOpen.set(false);
+    if (!this.creating()) this.isCreateModalOpen.set(false);
   }
 
-  createTask(payload: CreateTaskInput) {
-    const createdTask = this.taskService.createTask(payload);
-    this.isCreateModalOpen.set(false);
-    this.selectedTask.set(createdTask);
+  async createTask(payload: CreateTaskInput) {
+    if (this.creating()) return;
+    this.creating.set(true); this.createError.set('');
+    try {
+      const result = await this.taskService.createTask(payload);
+      if (!result.success) { this.createError.set(result.message ?? 'Không thể tạo công việc.'); return; }
+      this.isCreateModalOpen.set(false);
+      if (result.task) this.selectedTask.set(result.task);
+      this.transitionMessage.set(result.message ?? 'Đã tạo công việc.');
+    } finally { this.creating.set(false); }
   }
 
   closeEditModal() {
+    if (this.savingEdit()) return;
     this.editingTask.set(null);
+    this.editError.set('');
   }
 
-  saveTask(updated: Task) {
-    const result = this.taskService.updateTask(updated);
-    if (!result.success) {
-      this.transitionMessage.set(result.message ?? 'Không thể cập nhật công việc.');
-      return;
+  async saveTask(updated: Task) {
+    if (this.savingEdit()) return;
+    this.savingEdit.set(true);
+    this.editError.set('');
+    try {
+      const result = await this.taskService.updateTask(updated);
+      if (!result.success) {
+        this.editError.set(result.message ?? 'Không thể cập nhật công việc.');
+        return;
+      }
+      if (this.selectedTask()?.id === result.task?.id) this.selectedTask.set(result.task!);
+      this.editingTask.set(null);
+      this.transitionMessage.set(result.message ?? 'Đã lưu thay đổi.');
+    } catch {
+      this.editError.set('Không thể cập nhật công việc. Vui lòng thử lại.');
+    } finally {
+      this.savingEdit.set(false);
     }
-
-    this.editingTask.set(null);
-    this.transitionMessage.set('');
   }
 
   handleTaskChanged(task: Task) {
     this.selectedTask.set(task);
+    void this.loadPage();
     this.transitionMessage.set('');
   }
 
   handleTaskCreated(task: Task) {
     this.selectedTask.set(task);
-    this.statusView.set('all');
+    this.setStatusView('all');
     this.transitionMessage.set('');
   }
 
@@ -276,7 +346,7 @@ export class TaskBoardComponent {
     return 'normal';
   }
 
-  drop(event: CdkDragDrop<Task[]>, newStatus: number) {
+  async drop(event: CdkDragDrop<Task[]>, newStatus: number) {
     if (event.previousContainer === event.container) {
       moveItemInArray(event.container.data, event.previousIndex, event.currentIndex);
       return;
@@ -295,18 +365,9 @@ export class TaskBoardComponent {
       return;
     }
 
-    transferArrayItem(
-      event.previousContainer.data,
-      event.container.data,
-      event.previousIndex,
-      event.currentIndex
-    );
-
-    const movedTaskInTarget = event.container.data[event.currentIndex];
-    movedTaskInTarget.statusId = newStatus;
-    this.transitionMessage.set('');
-
-    this.taskService.replaceAll([...this.tasks()]);
+    const result = await this.taskService.changeStatus(movedTask.id, newStatus);
+    this.transitionMessage.set(result.message ?? (result.success ? 'Đã chuyển trạng thái.' : 'Không thể chuyển trạng thái.'));
+    if (result.success && result.task && this.selectedTask()?.id === result.task.id) this.selectedTask.set(result.task);
   }
 
   getStatusLabel(statusId?: number) {

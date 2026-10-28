@@ -4,15 +4,20 @@ namespace EnterpriseTask.Application.Tasks;
 
 public interface ITaskQueries
 {
+    Task<ListPage<TaskDto>> GetTaskPageAsync(Guid actorUserId, TaskListQuery query, CancellationToken cancellationToken);
     Task<IReadOnlyList<TaskDto>> GetTasksAsync(Guid actorUserId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<TaskActivityDto>> GetActivitiesAsync(Guid actorUserId, CancellationToken cancellationToken);
+    Task<TaskDto?> GetTaskAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TaskActivityDto>> GetActivitiesAsync(Guid actorUserId, CancellationToken cancellationToken, Guid? taskId = null);
 
     Task<TaskFormOptionsDto> GetFormOptionsAsync(Guid actorUserId, CancellationToken cancellationToken);
 }
 
 public interface ITaskCommands
 {
+    Task<TaskCommandResult> SetProgressModeAsync(Guid actorUserId, Guid taskId, SetTaskProgressModeRequest request, CancellationToken cancellationToken);
+    Task<TaskCommandResult> ArchiveAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken);
     Task<TaskCreateResult> CreateAsync(Guid actorUserId, CreateTaskRequest request, CancellationToken cancellationToken);
 
     Task<TaskCommandResult> UpdateAsync(Guid actorUserId, Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken);

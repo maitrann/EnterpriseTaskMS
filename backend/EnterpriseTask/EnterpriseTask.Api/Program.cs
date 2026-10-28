@@ -195,3 +195,6 @@ static void AddPermissionPolicy(AuthorizationOptions options, string policyName,
         policy.AddRequirements(new PermissionRequirement(permissionCode));
     });
 }
+
+// Expose the real entry point to WebApplicationFactory without replacing auth middleware.
+public partial class Program { }

@@ -1,5 +1,7 @@
+import { ServerListState } from '../../shared/ui/server-list-controls/server-list-state';
+import { ServerListControlsComponent } from '../../shared/ui/server-list-controls/server-list-controls.component';
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, DestroyRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -70,7 +72,7 @@ const REQUEST_TYPE_TEMPLATES: Record<RequestType, RequestFieldTemplate[]> = {
 @Component({
   standalone: true,
   selector: 'app-inter-department-request',
-  imports: [CommonModule, FormsModule, CustomSelectComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, ServerListControlsComponent],
   templateUrl: './inter-department-request.component.html',
   styleUrl: './inter-department-request.component.scss'
 })
@@ -78,6 +80,11 @@ export class InterDepartmentRequestComponent {
   private readonly requestService = inject(InterDepartmentRequestService);
   private readonly authService = inject(AuthService);
 
+  readonly list = new ServerListState<InterDepartmentRequest>('inter-department-requests', items => items, items => this.requestService.requests.set(items));
+  constructor() {
+    this.requestService.reloadPage = () => this.list.reload();
+    inject(DestroyRef).onDestroy(() => this.requestService.reloadPage = undefined);
+  }
   readonly currentUser = computed(() => this.authService.user() as MockAuthUser | null);
   readonly departments = this.requestService.departmentOptions;
   readonly statusOptions = this.requestService.statusOptions;
@@ -85,7 +92,7 @@ export class InterDepartmentRequestComponent {
 
   readonly departmentSelectOptions = computed<CustomSelectOption[]>(() => [
     { value: '', label: 'Tất cả' },
-    ...this.departments.map((department) => ({
+    ...this.departments().map((department) => ({
       value: department.id,
       label: department.name
     }))
@@ -114,11 +121,7 @@ export class InterDepartmentRequestComponent {
     { value: 'Critical', label: 'Khẩn cấp' }
   ];
 
-  readonly filters = signal<RequestFilters>({
-    type: '',
-    targetDepartmentId: '',
-    status: ''
-  });
+  readonly filters = computed<RequestFilters>(() => ({ type: this.list.query()['type'] || '', targetDepartmentId: this.list.query()['departmentId'] || '', status: this.list.query()['status'] || '' }));
 
   readonly feedbackMessage = signal('');
   readonly selectedRequest = signal<InterDepartmentRequest | null>(null);
@@ -131,19 +134,8 @@ export class InterDepartmentRequestComponent {
   readonly isCreateModalOpen = signal(false);
   readonly createForm = signal<CreateInterDepartmentRequest>(this.getInitialForm());
 
-  readonly availableRequests = computed(() => this.requestService.getVisibleRequests(this.currentUser()));
-  readonly filteredRequests = computed(() => {
-    const activeFilters = this.filters();
-
-    return this.availableRequests().filter((request) => {
-      const matchesType = !activeFilters.type || request.type === activeFilters.type;
-      const matchesTarget =
-        !activeFilters.targetDepartmentId || request.targetDepartmentId === activeFilters.targetDepartmentId;
-      const matchesStatus = !activeFilters.status || request.status === activeFilters.status;
-
-      return matchesType && matchesTarget && matchesStatus;
-    });
-  });
+  readonly availableRequests = this.list.items;
+  readonly filteredRequests = this.list.items;
 
   readonly summaryCards = computed(() => this.requestService.summaryFactory(this.filteredRequests()));
   readonly statusBuckets = computed(() => this.requestService.statusBucketFactory(this.filteredRequests()));
@@ -193,7 +185,7 @@ export class InterDepartmentRequestComponent {
   }
 
   updateTargetDepartment(departmentId: string) {
-    const department = this.departments.find((item) => String(item.id) === departmentId);
+    const department = this.departments().find((item) => String(item.id) === departmentId);
 
     this.createForm.update((form) => ({
       ...form,
@@ -213,18 +205,11 @@ export class InterDepartmentRequestComponent {
   }
 
   updateFilter<K extends keyof RequestFilters>(field: K, value: RequestFilters[K]) {
-    this.filters.update((filters) => ({
-      ...filters,
-      [field]: value
-    }));
+    this.list.change({ [field === 'targetDepartmentId' ? 'departmentId' : field]: value || null });
   }
 
   clearFilters() {
-    this.filters.set({
-      type: '',
-      targetDepartmentId: '',
-      status: ''
-    });
+    this.list.change({ type: null, departmentId: null, status: null, search: null });
   }
 
   createRequest() {

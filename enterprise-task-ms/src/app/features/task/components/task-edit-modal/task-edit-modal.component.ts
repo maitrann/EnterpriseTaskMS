@@ -30,6 +30,8 @@ export class TaskEditModalComponent {
   @Input({ required: true }) formOptions!: TaskFormOptions;
   @Input() projectOptions: Array<{ value: EntityId; label: string }> = [];
   @Input() canManageClosedTasks = false;
+  @Input() saving = false;
+  @Input() saveError = '';
 
   @Input({ required: true }) set task(value: Task) {
     this._task = {
@@ -41,9 +43,7 @@ export class TaskEditModalComponent {
       processingNotes: [...(value.processingNotes ?? [])]
     };
     this.originalStatusId.set(value.statusId);
-    this.attachmentDraft.set('');
     this.tagDraft.set('');
-    this.processingNoteDraft.set('');
   }
 
   get task() {
@@ -63,9 +63,7 @@ export class TaskEditModalComponent {
   readonly statuses = TASK_STATUS_OPTIONS;
   readonly originalStatusId = signal<number | undefined>(undefined);
 
-  readonly attachmentDraft = signal('');
   readonly tagDraft = signal('');
-  readonly processingNoteDraft = signal('');
 
   readonly taskTypeOptions = computed<CustomSelectOption[]>(() => [
     { value: '', label: 'Chưa chọn' },
@@ -103,7 +101,7 @@ export class TaskEditModalComponent {
     }))
   ]);
 
-  readonly filteredUsers = computed(() => {
+  readonly filteredUsers = () => {
     const users = this.formOptions?.users ?? [];
     const departmentId = this.task?.departmentId;
 
@@ -112,19 +110,16 @@ export class TaskEditModalComponent {
     }
 
     return users.filter((user) => user.departmentId === departmentId);
-  });
+  };
 
-  readonly assigneeOptions = computed<CustomSelectOption[]>(() =>
-    this.filteredUsers().map((user) => this.mapUserToOption(user))
-  );
+  readonly assigneeOptions = (): CustomSelectOption[] =>
+    this.filteredUsers().map((user) => this.mapUserToOption(user));
 
-  readonly collaboratorOptions = computed<CustomSelectOption[]>(() =>
-    this.filteredUsers().map((user) => this.mapUserToOption(user))
-  );
+  readonly collaboratorOptions = (): CustomSelectOption[] =>
+    this.filteredUsers().map((user) => this.mapUserToOption(user));
 
-  readonly watcherOptions = computed<CustomSelectOption[]>(() =>
-    this.filteredUsers().map((user) => this.mapUserToOption(user))
-  );
+  readonly watcherOptions = (): CustomSelectOption[] =>
+    this.filteredUsers().map((user) => this.mapUserToOption(user));
 
   readonly availableStatuses = computed(() => {
     const currentStatus = this.originalStatusId();
@@ -143,7 +138,8 @@ export class TaskEditModalComponent {
     return `Có thể chuyển sang: ${nextStatusIds.map((statusId) => getTaskStatusLabel(statusId)).join(' / ')}.`;
   });
 
-  readonly validationMessage = computed(() => {
+  // ngModel edits a plain draft object; re-evaluate rather than caching a computed signal.
+  validationMessage() {
     if (!this.task.title?.trim()) {
       return 'Tên công việc không được để trống.';
     }
@@ -152,8 +148,13 @@ export class TaskEditModalComponent {
       return 'Cần chọn ít nhất 1 người xử lý chính.';
     }
 
+    if (this.task.title.trim().length > 300) return 'Tên công việc không được dài quá 300 ký tự.';
+    if (this.task.progress < 0 || this.task.progress > 100) return 'Tiến độ phải nằm trong khoảng từ 0 đến 100%.';
+    if ((this.task.estimatedHours ?? 0) < 0 || (this.task.actualHours ?? 0) < 0)
+      return 'Số giờ dự kiến và thực tế không được âm.';
+
     if (this.startDateValue && this.dueDateValue && this.dueDateValue < this.startDateValue) {
-      return 'Deadline không được nhỏ hơn ngày bắt đầu.';
+      return 'Hạn hoàn thành không được trước ngày bắt đầu.';
     }
 
     if (
@@ -166,7 +167,7 @@ export class TaskEditModalComponent {
     }
 
     return '';
-  });
+  }
 
   get startDateValue() {
     return this.toDateInputValue(this.task.startDate);
@@ -196,24 +197,6 @@ export class TaskEditModalComponent {
     return this.resolveUserName(this.task.assigneeId) ?? 'Chưa chọn';
   }
 
-  addAttachment() {
-    const value = this.attachmentDraft().trim();
-    if (!value) {
-      return;
-    }
-
-    const attachments = this.task.attachmentNames ?? [];
-    if (!attachments.includes(value)) {
-      this.task.attachmentNames = [...attachments, value];
-    }
-
-    this.attachmentDraft.set('');
-  }
-
-  removeAttachment(name: string) {
-    this.task.attachmentNames = (this.task.attachmentNames ?? []).filter((item) => item !== name);
-  }
-
   addTag() {
     const value = this.tagDraft().trim();
     if (!value) {
@@ -230,20 +213,6 @@ export class TaskEditModalComponent {
 
   removeTag(tag: string) {
     this.task.tags = (this.task.tags ?? []).filter((item) => item !== tag);
-  }
-
-  addProcessingNote() {
-    const value = this.processingNoteDraft().trim();
-    if (!value) {
-      return;
-    }
-
-    this.task.processingNotes = [value, ...(this.task.processingNotes ?? [])];
-    this.processingNoteDraft.set('');
-  }
-
-  removeProcessingNote(note: string) {
-    this.task.processingNotes = (this.task.processingNotes ?? []).filter((item) => item !== note);
   }
 
   updateStatus(value: string | number | null | Array<string | number>) {
@@ -278,14 +247,11 @@ export class TaskEditModalComponent {
   }
 
   saveTask() {
-    if (this.validationMessage()) {
+    if (this.saving || this.validationMessage()) {
       return;
     }
 
-    this.addAttachment();
     this.addTag();
-    this.addProcessingNote();
-    this.task.updatedAt = new Date();
     this.save.emit(this.task);
   }
 

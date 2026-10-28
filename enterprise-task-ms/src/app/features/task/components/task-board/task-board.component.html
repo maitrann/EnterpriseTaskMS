@@ -5,7 +5,7 @@
       <h2>Điều phối công việc liên phòng ban theo từng trạng thái</h2>
       <p class="hero-desc">
         Theo dõi công việc đang xử lý, ưu tiên các việc trễ hạn và cập nhật nhanh tiến độ từ
-        mock data trước khi nối backend.
+        dữ liệu đã lưu trên máy chủ.
       </p>
     </div>
 
@@ -26,8 +26,8 @@
           class="search-input"
           type="text"
           [value]="search()"
-          placeholder="Tìm theo tên công việc hoặc mô tả..."
-          (input)="search.set($any($event.target).value)" />
+          placeholder="Tìm tên, mã hoặc mô tả công việc..."
+          (input)="onSearch($any($event.target).value)" />
       </label>
 
       <div class="select-field">
@@ -42,11 +42,32 @@
     </div>
 
     <div class="toolbar-meta">
-      <span class="result-pill ui-pill ui-pill-info">{{ filteredTasks().length }} công việc</span>
+      <span class="result-pill ui-pill ui-pill-info">{{ total() }} công việc</span>
       <button class="ui-button-primary" type="button" (click)="openCreateModal()">Tạo công việc</button>
       <button class="ghost-btn ui-button-ghost" type="button" (click)="clearFilters()">Xóa bộ lọc</button>
     </div>
   </section>
+
+  <section class="server-filters surface-card" aria-label="Bộ lọc công việc">
+    <label>Phòng ban<select [value]="query().departmentId ?? ''" (change)="applyQuery({ departmentId: $any($event.target).value || null })"><option value="">Tất cả phòng ban</option><option *ngFor="let d of formOptions().departments" [value]="d.id">{{ d.label }}</option></select></label>
+    <label>Dự án<select [value]="query().projectId ?? ''" (change)="applyQuery({ projectId: $any($event.target).value || null })"><option value="">Tất cả dự án</option><option *ngFor="let p of projectOptions()" [value]="p.value">{{ p.label }}</option></select></label>
+    <label>Người xử lý<select [value]="query().assigneeId ?? ''" (change)="applyQuery({ assigneeId: $any($event.target).value || null })"><option value="">Tất cả người xử lý</option><option *ngFor="let u of formOptions().users" [value]="u.id">{{ u.label }}</option></select></label>
+    <label>Hạn từ<input type="date" [value]="query().dueFrom ?? ''" (change)="applyQuery({ dueFrom: $any($event.target).value || null })" /></label>
+    <label>Hạn đến<input type="date" [value]="query().dueTo ?? ''" (change)="applyQuery({ dueTo: $any($event.target).value || null })" /></label>
+    <label>Sắp xếp<select [value]="query().sort" (change)="applyQuery({ sort: $any($event.target).value })"><option value="createdAt">Ngày tạo</option><option value="updatedAt">Ngày cập nhật</option><option value="dueDate">Hạn xử lý</option><option value="title">Tên công việc</option><option value="priority">Mức ưu tiên</option><option value="progress">Tiến độ</option></select></label>
+    <label>Thứ tự<select [value]="query().direction" (change)="applyQuery({ direction: $any($event.target).value })"><option value="desc">Giảm dần</option><option value="asc">Tăng dần</option></select></label>
+  </section>
+  <div class="list-feedback" aria-live="polite">
+    <p *ngIf="loading()">Đang tải công việc...</p>
+    <p role="alert" *ngIf="listError()">{{ listError() }} <button type="button" (click)="loadPage()">Thử lại</button></p>
+    <p *ngIf="!loading() && !listError() && total() === 0">Không có công việc phù hợp với bộ lọc.</p>
+  </div>
+  <nav class="page-controls surface-card" aria-label="Phân trang công việc">
+    <button type="button" [disabled]="loading() || query().page <= 1" (click)="changePage(-1)">Trang trước</button>
+    <span>Trang {{ query().page }} / {{ pageCount() || 1 }} · {{ total() }} công việc</span>
+    <button type="button" [disabled]="loading() || query().page >= pageCount()" (click)="changePage(1)">Trang sau</button>
+    <label>Số dòng<select [value]="query().pageSize" (change)="applyQuery({ pageSize: $any($event.target).value })"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+  </nav>
 
   <section class="status-preset-bar surface-card">
     <div class="preset-copy">
@@ -123,6 +144,7 @@
   [formOptions]="formOptions()"
   (taskChanged)="handleTaskChanged($event)"
   (taskCreated)="handleTaskCreated($event)"
+  (archived)="closeDrawer()"
   (close)="closeDrawer()"></app-task-detail-drawer>
 
 <app-task-edit-modal
@@ -131,12 +153,16 @@
   [formOptions]="formOptions()"
   [projectOptions]="projectOptions()"
   [canManageClosedTasks]="canManageClosedTasks()"
+  [saving]="savingEdit()"
+  [saveError]="editError()"
   (close)="closeEditModal()"
   (save)="saveTask($event)"></app-task-edit-modal>
 
 <app-task-create-modal
   *ngIf="isCreateModalOpen()"
   [taskCode]="nextTaskCode()"
+  [saving]="creating()"
+  [saveError]="createError()"
   [formOptions]="formOptions()"
   [projectOptions]="projectOptions()"
   (close)="closeCreateModal()"

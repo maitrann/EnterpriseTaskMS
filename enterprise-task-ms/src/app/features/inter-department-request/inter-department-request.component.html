@@ -1,3 +1,4 @@
+<app-server-list-controls [state]="list" />
 <div class="request-shell">
   <section class="hero surface-card">
     <div class="hero-copy">
@@ -65,7 +66,7 @@
     </label>
 
     <div class="filter-actions">
-      <span class="ui-pill ui-pill-info">{{ filteredRequests().length }} kết quả</span>
+      <span class="ui-pill ui-pill-info">{{ list.total() }} kết quả · {{ filteredRequests().length }} trong trang</span>
       <button class="ui-button-ghost" type="button" (click)="clearFilters()">Xóa lọc</button>
     </div>
   </section>

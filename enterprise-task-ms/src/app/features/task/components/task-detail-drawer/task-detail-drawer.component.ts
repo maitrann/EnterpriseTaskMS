@@ -1,3 +1,4 @@
+import { AuthService } from '../../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
 import { Component, computed, EventEmitter, Input, Output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -27,7 +28,7 @@ import { TaskActivityTimelineComponent } from '../task-activity-timeline/task-ac
   styleUrl: './task-detail-drawer.component.scss'
 })
 export class TaskDetailDrawerComponent {
-  constructor(private readonly taskService: TaskService) {}
+  constructor(private readonly taskService: TaskService, private readonly auth: AuthService) {}
 
   private _task!: Task;
 
@@ -46,6 +47,10 @@ export class TaskDetailDrawerComponent {
   @Output() taskChanged = new EventEmitter<Task>();
   @Output() taskCreated = new EventEmitter<Task>();
 
+  @Output() archived = new EventEmitter<void>();
+  readonly archivePrompt = signal(false);
+  readonly busy = computed(() => this.taskService.busy());
+  readonly canArchive = computed(() => this.auth.isAdmin());
   readonly subtasks = signal<SubTask[]>([]);
   readonly taskComments = signal<TaskComment[]>([]);
   readonly newSubtaskTitle = signal('');
@@ -65,16 +70,13 @@ export class TaskDetailDrawerComponent {
   readonly cancelReason = signal('');
   readonly extensionReviewNote = signal('');
 
-  readonly progress = computed(() => {
-    const list = this.subtasks();
-    if (!list.length) {
-      return 0;
-    }
+  readonly progress = () => this.task.progress;
+  readonly checklistLocked = () => [TASK_STATUS_IDS.DONG,TASK_STATUS_IDS.HUY].includes(this.task.statusId as 6 | 8);
+  setProgressMode(autoSync: boolean) { return this.run(this.taskService.setProgressMode(this.task.id,autoSync),'Đã cập nhật chế độ đồng bộ tiến độ.'); }
+  readonly canSubmitReview = () => !!this.task.parentCompletionSuggested && canTransitionTaskStatus(this.task.statusId,TASK_STATUS_IDS.CHO_PHE_DUYET);
+  submitForReview() { return this.run(this.taskService.changeStatus(this.task.id,TASK_STATUS_IDS.CHO_PHE_DUYET),'Đã gửi công việc chờ phê duyệt.'); }
 
-    return Math.round(list.reduce((sum, subtask) => sum + subtask.progress, 0) / list.length);
-  });
-
-  readonly taskActivities = computed(() => this.taskService.getActivitiesByTaskId(this.task.id));
+  readonly taskActivities = () => this.taskService.getActivitiesByTaskId(this.task.id);
   readonly assigneeOptions = computed(() => this.formOptions?.users ?? []);
   readonly assigneeSelectOptions = computed<CustomSelectOption<EntityId | null>[]>(() => [
     { value: null, label: 'Chưa chọn' },
@@ -84,20 +86,16 @@ export class TaskDetailDrawerComponent {
       description: user.role
     }))
   ]);
-  readonly extensionRequests = computed(() => this.task.extensionRequests ?? []);
-  readonly pendingExtensionRequest = computed(
-    () => this.extensionRequests().find((request) => request.status === 'pending') ?? null
-  );
-  readonly parentCompletionSuggested = computed(
-    () => !!this.subtasks().length && this.subtasks().every((subtask) => subtask.done) && this.task.progress === 100
-  );
+  readonly extensionRequests = () => this.task.extensionRequests ?? [];
+  readonly pendingExtensionRequest = () => this.extensionRequests().find(request => request.status === 'pending') ?? null;
+  readonly parentCompletionSuggested = () => !!this.task.parentCompletionSuggested;
 
-  readonly overviewItems = computed(() => [
+  readonly overviewItems = () => [
     { label: 'Mã công việc', value: this.task.code || `#${this.task.id}` },
     { label: 'Người phụ trách', value: this.resolveUserLabel(this.task.assigneeId) },
     { label: 'Dự kiến', value: `${this.task.estimatedHours ?? 0}h` },
     { label: 'Thực tế', value: `${this.task.actualHours ?? 0}h` }
-  ]);
+  ];
 
   get priorityLabel() {
     switch (this.task.priorityId) {
@@ -153,137 +151,52 @@ export class TaskDetailDrawerComponent {
     }
   }
 
-  addSubtask() {
-    const title = this.newSubtaskTitle().trim();
-    if (!title) {
-      return;
-    }
-
-    const result = this.taskService.createSubtask(this.task.id, {
-      title,
+  async addSubtask() {
+    const title = this.newSubtaskTitle().trim(); if (!title) return;
+    await this.run(this.taskService.createSubtask(this.task.id, { title,
       assigneeId: this.newSubtaskAssigneeId() ?? undefined,
-      dueDate: this.fromDateInputValue(this.newSubtaskDueDate()),
-      progress: this.newSubtaskProgress()
-    });
-
-    this.applySubtaskResult(result, 'Đã thêm nhiệm vụ con.');
-
-    if (result.success) {
-      this.newSubtaskTitle.set('');
-      this.newSubtaskAssigneeId.set(null);
-      this.newSubtaskDueDate.set('');
-      this.newSubtaskProgress.set(0);
-    }
+      dueDate: this.fromDateInputValue(this.newSubtaskDueDate()), progress: this.newSubtaskProgress() }),
+      'Đã thêm nhiệm vụ con.', () => { this.newSubtaskTitle.set(''); this.newSubtaskProgress.set(0); });
   }
-
-  toggleSubtask(subtask: SubTask) {
-    this.applySubtaskResult(this.taskService.toggleSubtaskDone(this.task.id, subtask.id), 'Đã cập nhật nhiệm vụ con.');
-  }
-
-  deleteSubtask(id: EntityId) {
-    this.applySubtaskResult(this.taskService.deleteSubtask(this.task.id, id), 'Đã xóa nhiệm vụ con.');
-  }
-
-  acceptTask() {
-    this.applyActionResult(this.taskService.acceptTask(this.task.id), 'Đã nhận việc.');
-  }
-
-  rejectAcceptance() {
-    this.applyActionResult(
-      this.taskService.rejectAcceptance(this.task.id, this.rejectReason()),
-      'Đã từ chối tiếp nhận.'
-    );
-    this.rejectReason.set('');
-  }
-
-  sendFeedback() {
-    this.applyActionResult(
-      this.taskService.addTaskFeedback(this.task.id, this.feedbackDraft()),
-      'Đã gửi phản hồi.'
-    );
-    this.feedbackDraft.set('');
-  }
-
+  toggleSubtask(subtask: SubTask) { return this.run(this.taskService.toggleSubtaskDone(this.task.id, subtask.id), 'Đã cập nhật nhiệm vụ con.'); }
+  deleteSubtask(id: EntityId) { return this.run(this.taskService.deleteSubtask(this.task.id, id), 'Đã xóa nhiệm vụ con.'); }
+  acceptTask() { return this.run(this.taskService.acceptTask(this.task.id), 'Đã nhận việc.'); }
+  rejectAcceptance() { return this.run(this.taskService.rejectAcceptance(this.task.id, this.rejectReason()), 'Đã từ chối tiếp nhận.', () => this.rejectReason.set('')); }
+  sendFeedback() { return this.run(this.taskService.addTaskFeedback(this.task.id, this.feedbackDraft()), 'Đã gửi phản hồi.', () => this.feedbackDraft.set('')); }
   requestExtension() {
-    if (!this.extensionDate()) {
-      this.actionMessage.set('Cần chọn hạn xử lý mới.');
-      return;
-    }
-
-    this.applyActionResult(
-      this.taskService.requestExtension(
-        this.task.id,
-        new Date(`${this.extensionDate()}T00:00:00`),
-        this.extensionReason()
-      ),
-      'Đã gửi yêu cầu gia hạn.'
-    );
-    this.extensionReason.set('');
+    if (!this.extensionDate()) { this.actionMessage.set('Cần chọn hạn xử lý mới.'); return; }
+    return this.run(this.taskService.requestExtension(this.task.id, new Date(`${this.extensionDate()}T00:00:00`), this.extensionReason()),
+      'Đã gửi yêu cầu gia hạn.', () => this.extensionReason.set(''));
   }
-
-  approveExtensionRequest(request: TaskExtensionRequest) {
-    this.applyActionResult(
-      this.taskService.approveExtensionRequest(this.task.id, request.id, this.extensionReviewNote()),
-      'Đã duyệt yêu cầu gia hạn.'
-    );
-    this.extensionReviewNote.set('');
-  }
-
-  rejectExtensionRequest(request: TaskExtensionRequest) {
-    this.applyActionResult(
-      this.taskService.rejectExtensionRequest(this.task.id, request.id, this.extensionReviewNote()),
-      'Đã từ chối yêu cầu gia hạn.'
-    );
-    this.extensionReviewNote.set('');
-  }
-
+  approveExtensionRequest(request: TaskExtensionRequest) { return this.run(this.taskService.approveExtensionRequest(this.task.id, request.id, this.extensionReviewNote()), 'Đã duyệt gia hạn.', () => this.extensionReviewNote.set('')); }
+  rejectExtensionRequest(request: TaskExtensionRequest) { return this.run(this.taskService.rejectExtensionRequest(this.task.id, request.id, this.extensionReviewNote()), 'Đã từ chối gia hạn.', () => this.extensionReviewNote.set('')); }
   transferAssignee() {
-    if (!this.transferAssigneeId()) {
-      this.actionMessage.set('Cần chọn người xử lý mới.');
-      return;
+    if (!this.transferAssigneeId()) { this.actionMessage.set('Cần chọn người xử lý mới.'); return; }
+    return this.run(this.taskService.transferAssignee(this.task.id, this.transferAssigneeId()!, this.transferReason()), 'Đã chuyển người xử lý.', () => this.transferReason.set(''));
+  }
+  completeTask() { return this.run(this.taskService.completeTask(this.task.id, this.completionNote()), 'Đã hoàn thành công việc.', () => this.completionNote.set('')); }
+  confirmCompletion() { return this.run(this.taskService.confirmCompletion(this.task.id, this.completionNote()), 'Đã đóng công việc.', () => this.completionNote.set('')); }
+  reopenTask() { return this.run(this.taskService.reopenTask(this.task.id), 'Đã mở lại công việc.'); }
+  cancelTask() { return this.run(this.taskService.cancelTask(this.task.id, this.cancelReason()), 'Đã hủy công việc.', () => this.cancelReason.set('')); }
+  async duplicateTask() { const result = await this.run(this.taskService.duplicateTask(this.task.id), 'Đã sao chép công việc.'); if (result.task) this.taskCreated.emit(result.task); }
+  async createSimilarTask() { const result = await this.run(this.taskService.createSimilarTask(this.task.id), 'Đã tạo công việc tương tự.'); if (result.task) this.taskCreated.emit(result.task); }
+  async archiveTask() {
+    const result = await this.taskService.archiveTask(this.task.id);
+    this.actionMessage.set(result.message ?? 'Không thể lưu trữ công việc.');
+    if (result.success) this.archived.emit();
+  }
+  private async run(operation: Promise<TaskActionResult>, message: string, clear?: () => void) {
+    const result = await operation;
+    this.actionMessage.set(result.message ?? (result.success ? message : 'Không thể thực hiện thao tác.'));
+    if (result.success) {
+      if (result.task) { this._task = result.task; this.subtasks.set(result.task.subtasks ?? []); this.taskChanged.emit(result.task); }
+      clear?.();
     }
-
-    this.applyActionResult(
-      this.taskService.transferAssignee(this.task.id, this.transferAssigneeId()!, this.transferReason()),
-      'Đã chuyển người xử lý.'
-    );
-    this.transferReason.set('');
-  }
-
-  completeTask() {
-    this.applyActionResult(
-      this.taskService.completeTask(this.task.id, this.completionNote()),
-      'Đã đánh dấu hoàn thành.'
-    );
-    this.completionNote.set('');
-  }
-
-  confirmCompletion() {
-    this.applyActionResult(
-      this.taskService.confirmCompletion(this.task.id, this.completionNote()),
-      'Đã xác nhận hoàn thành.'
-    );
-    this.completionNote.set('');
-  }
-
-  cancelTask() {
-    this.applyActionResult(this.taskService.cancelTask(this.task.id, this.cancelReason()), 'Đã hủy công việc.');
-    this.cancelReason.set('');
-  }
-
-  duplicateTask() {
-    this.applyCreateResult(this.taskService.duplicateTask(this.task.id), 'Đã sao chép công việc.');
-  }
-
-  createSimilarTask() {
-    this.applyCreateResult(
-      this.taskService.createSimilarTask(this.task.id),
-      'Đã tạo công việc tương tự.'
-    );
+    return result;
   }
 
   closeDrawer() {
-    this.close.emit();
+    if (!this.busy()) this.close.emit();
   }
 
   canAccept() {
@@ -311,37 +224,37 @@ export class TaskDetailDrawerComponent {
     this.editingTitle.set(subtask.title);
   }
 
-  saveEdit(subtask: SubTask) {
+  async saveEdit(subtask: SubTask) {
     const nextTitle = this.editingTitle().trim();
     if (!nextTitle) {
       this.cancelEdit();
       return;
     }
 
-    this.applySubtaskResult(
+    const result = await this.run(
       this.taskService.updateSubtask(this.task.id, subtask.id, { title: nextTitle }),
       'Đã cập nhật nhiệm vụ con.'
     );
 
-    this.editingSubtaskId.set(null);
+    if (result.success) this.editingSubtaskId.set(null);
   }
 
-  updateSubtaskProgress(subtask: SubTask, value: string | number) {
-    this.applySubtaskResult(
+  async updateSubtaskProgress(subtask: SubTask, value: string | number) {
+    await this.run(
       this.taskService.updateSubtask(this.task.id, subtask.id, { progress: Number(value) }),
       'Đã cập nhật tiến độ nhiệm vụ con.'
     );
   }
 
-  updateSubtaskAssignee(subtask: SubTask, value: EntityId | null) {
-    this.applySubtaskResult(
+  async updateSubtaskAssignee(subtask: SubTask, value: EntityId | null) {
+    await this.run(
       this.taskService.updateSubtask(this.task.id, subtask.id, { assigneeId: value ?? undefined }),
       'Đã cập nhật người xử lý nhiệm vụ con.'
     );
   }
 
-  updateSubtaskDueDate(subtask: SubTask, value: string) {
-    this.applySubtaskResult(
+  async updateSubtaskDueDate(subtask: SubTask, value: string) {
+    await this.run(
       this.taskService.updateSubtask(this.task.id, subtask.id, { dueDate: this.fromDateInputValue(value) }),
       'Đã cập nhật deadline nhiệm vụ con.'
     );
@@ -374,31 +287,6 @@ export class TaskDetailDrawerComponent {
     this.completionNote.set('');
     this.cancelReason.set('');
     this.extensionReviewNote.set('');
-  }
-
-  private applyActionResult(result: TaskActionResult, successMessage: string) {
-    this.actionMessage.set(result.success ? successMessage : result.message ?? 'Không thể thực hiện thao tác.');
-
-    if (result.success && result.task) {
-      this._task = result.task;
-      this.taskChanged.emit(result.task);
-    }
-  }
-
-  private applySubtaskResult(result: TaskActionResult, successMessage: string) {
-    this.applyActionResult(result, successMessage);
-
-    if (result.success && result.task) {
-      this.subtasks.set(result.task.subtasks ?? []);
-    }
-  }
-
-  private applyCreateResult(result: TaskActionResult, successMessage: string) {
-    this.actionMessage.set(result.success ? successMessage : result.message ?? 'Không thể tạo công việc.');
-
-    if (result.success && result.task) {
-      this.taskCreated.emit(result.task);
-    }
   }
 
   private resolveUserLabel(userId?: EntityId) {

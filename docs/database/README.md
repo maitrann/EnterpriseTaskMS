@@ -56,17 +56,17 @@ No secret or connection string value is returned.
 
 If the database already has the current EnterpriseTask schema, do not run the old reset script. Call `POST /api/dev/migrate` once. The migrator detects `public.tasks` and records the initial migration as a baseline.
 
-This prevents data loss while giving future migrations a versioned starting point.
+This skips the initial schema script for an existing database. Detection checks for `public.tasks`; it does not prove the rest of the schema matches the baseline. Compare the existing schema with the initial migration before baselining. Later migrations still execute, and migration SQL plus history insertion are not wrapped in one shared transaction by the current runner. Keep backups and use the recovery procedure below; empty/existing-schema and failure recovery integration tests remain pending.
 
 ## Clean Database Setup
 
-For a brand-new empty database:
+For a new Supabase database (Supabase Auth objects and required extension support must already be available; this is not a standalone vanilla PostgreSQL bootstrap):
 
 1. Configure user secrets or environment variables.
 2. Start the API in Development.
 3. Call `POST /api/dev/migrate`.
-4. Create users in Supabase Auth.
-5. Assign roles in `public.user_roles`.
+4. Create users in Supabase Auth and ensure each has a matching active `public.profiles` row with the same id (see below).
+5. Bootstrap the initial admin role in `public.user_roles`; subsequent supported role/scope changes can use the admin user UI.
 
 `POST /api/dev/seed` is intentionally a no-op. It does not create default users or passwords.
 
@@ -111,7 +111,7 @@ Replace `AUTH_USER_UUID` with the actual user id from `auth.users`.
 
 ## Refresh Token Sessions
 
-`0002_auth_refresh_sessions.sql` creates `public.auth_refresh_sessions` for local API-issued refresh tokens. The API stores SHA-256 hashes only. Access tokens remain short-lived JWTs; refresh tokens rotate through `POST /api/auth/refresh`, and `POST /api/auth/logout` revokes the refresh-token family.
+`0002_auth_refresh_sessions.sql` creates `public.auth_refresh_sessions` for local API-issued refresh tokens. The API stores SHA-256 hashes only. Access tokens remain short-lived JWTs; refresh tokens rotate through `POST /api/auth/refresh`, and `POST /api/auth/logout` revokes the refresh-token family. This is not an access-token blacklist: a previously issued access token can remain valid until expiry while its profile/roles still validate. Bearer validation rechecks active profile and current role claims; focused refresh/replay/concurrency, family logout and replacement-failure rollback now pass HTTP/PostgreSQL tests. External Supabase login, production RLS and full migration lifecycle remain unverified by that suite.
 
 ## Recovery Notes
 
@@ -126,3 +126,17 @@ Migrations are forward-only. If a migration fails:
 ## Legacy Reset Script
 
 `supabase_schema_v2_clean.sql` is still useful as a local reference and for disposable demo databases only. It contains destructive `DROP ... CASCADE` statements and must not be used as an incremental migration path.
+
+## Isolated Integration Tests
+
+Run `./scripts/Test-Integration.ps1` from the repository root. The fixture creates a disposable local PostgreSQL cluster and a fresh database per test, never consuming the application connection string. It uses production non-vector table/type/function/trigger/RLS SQL and migrations 0002/0005 with local auth.users/auth.uid() shims. Focused authenticated-role RLS and task-trigger assertions pass. It does not validate every policy/trigger, pgvector, hosted Supabase login or deployed migration equivalence. See [test setup and coverage](../../backend/EnterpriseTask/EnterpriseTask.Api.Tests/README.md).
+
+## P1-04 task lifecycle migration
+
+Apply **0005_task_lifecycle.sql** in sequence through the existing migration runner before using the new task code on an existing database. It adds archived_at/archived_by/revision, an active-task index and revision trigger, task.archive permission (admin by default), revokes authenticated DELETE on tasks and replaces can_access_task to conceal archived resources. No reset or destructive backfill is performed. Applied to the existing project database on 2026-10-21 with explicit user authorization. Its history already contained 0003_collision_safe_task_code and 0004_task_archive_policy; the new lifecycle migration was therefore numbered 0005 to preserve history. SQL and the ledger record were committed atomically. Runtime status reports last=0005 and no pending migrations; task list/detail queries succeed and all 3 existing task rows remain. This is migration/read verification, not a full hosted authorization acceptance suite. Archive is retained-data deletion through POST /api/tasks/{id}/archive; no physical delete/restore API. The old clean schema script alone does not contain this feature migration.
+
+## P1-06 checklist integrity migration
+
+0006_subtask_integrity.sql requires 0005. Apply SQL and the schema_migrations record in one transaction. It normalizes existing checklist progress/done/status/timestamps and backfills parent progress/suggestion while preserving task statuses and row counts. Legacy status/due guards are disabled only for this backfill under exclusive tasks/subtasks table locks, then re-enabled. It installs statement-level locking/rollup, per-row integrity and transactional audit/activity triggers. Failure rollback (including guard state) is tested; see [P1-06 rules and deployment evidence](../progress/P1-06.md).
+
+Deployment verification (2026-10-21): 0006 is applied to the existing project database (PostgreSQL 17.6), ledger last=0006/pending=[]. Task/subtask counts remain 3/4, child/parent inconsistency counts are zero, validation guards are enabled and runtime list/detail reads succeed. A live trigger probe ran inside a savepoint and was fully rolled back. No trial task/checklist records were committed.

@@ -4,3 +4,17 @@
 **/bin/
 **/obj/
 *.user
+.test-tools/
+tools/integration-tests/node_modules/
+.test-artifacts/
+
+# QA automation (Playwright) - cache/report/traces/deps; GIU LAI evidence/runs screenshots
+qa/automation/playwright/node_modules/
+qa/automation/playwright/.token-cache.json
+qa/automation/playwright/playwright-report/
+qa/automation/playwright/blob-report/
+qa/automation/playwright/test-results/
+qa/automation/playwright/.cache/
+
+# Root Playwright runner state (generated, not QA evidence)
+/test-results/

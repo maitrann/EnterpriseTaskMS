@@ -1,4 +1,4 @@
-<div class="modal-backdrop" (click)="close.emit()">
+<div class="modal-backdrop" (click)="!saving && close.emit()">
   <section class="modal" (click)="$event.stopPropagation()">
     <header class="modal-header">
       <div class="header-copy">
@@ -8,13 +8,13 @@
         </div>
 
         <h3>Chỉnh sửa công việc</h3>
-        <p>Cập nhật nội dung, ngữ cảnh, phân công xử lý và các mốc theo dõi để form sửa đồng bộ hơn với form tạo mới.</p>
+        <p>Cập nhật nội dung, phân công và thời hạn của công việc.</p>
       </div>
 
-      <button class="close-btn" type="button" (click)="close.emit()">X</button>
+      <button class="close-btn" type="button" [disabled]="saving" aria-label="Đóng cửa sổ chỉnh sửa" (click)="!saving && close.emit()">X</button>
     </header>
 
-    <div class="modal-body">
+    <div class="modal-body" [attr.inert]="saving ? '' : null" [attr.aria-busy]="saving">
       <section class="hero-strip surface-card-muted">
         <div class="hero-item">
           <span>Mã công việc</span>
@@ -89,7 +89,7 @@
               helperLabel="Chọn dự án quản lý"
               placeholder="Chọn dự án"
               searchPlaceholder="Tìm dự án..."
-              (valueChange)="task.projectId = $any($event) ?? 1; task.parentTaskId = undefined"></app-custom-select>
+              (valueChange)="task.projectId = $any($event) ?? undefined; task.parentTaskId = undefined"></app-custom-select>
           </div>
 
           <div class="field-stack">
@@ -108,7 +108,7 @@
       <section class="form-section surface-card-muted">
         <div class="section-head">
           <h4>Phân công và trạng thái</h4>
-          <p>Giữ cùng một nhịp layout với form tạo để việc đọc và cập nhật thông tin đỡ bị lệch mạch.</p>
+          <p>Chọn người xử lý, người phối hợp, người theo dõi và trạng thái phù hợp.</p>
         </div>
 
         <div class="field-grid">
@@ -181,7 +181,8 @@
             <span class="ui-pill ui-pill-info">{{ statusLabel }}</span>
           </div>
 
-          <input class="progress-slider" type="range" min="0" max="100" [(ngModel)]="task.progress" />
+          <input class="progress-slider" type="range" min="0" max="100" [(ngModel)]="task.progress" [disabled]="!!task.subtaskProgressAutoSync && !!task.subtasks?.length" />
+          <p *ngIf="task.subtaskProgressAutoSync && task.subtasks?.length">Tiến độ được đồng bộ từ nhiệm vụ con. Đổi chế độ tại màn chi tiết để cập nhật thủ công.</p>
 
           <div class="progress-bar">
             <div class="progress-fill" [style.width.%]="task.progress"></div>
@@ -252,37 +253,21 @@
 
       <section class="form-section surface-card-muted">
         <div class="section-head">
-          <h4>Đính kèm, gắn thẻ và ghi chú xử lý</h4>
-          <p>Giữ phần lõi giống form tạo, đồng thời vẫn cho phép bổ sung ghi chú vận hành trong quá trình xử lý.</p>
+          <h4>Thẻ, đính kèm và ghi chú xử lý</h4>
+          <p>Cập nhật thẻ tại đây. Tệp đính kèm và ghi chú chỉ hiển thị để tham khảo.</p>
         </div>
 
         <div class="field-grid">
           <div class="field-stack">
-            <label class="field-label" for="task-attachment">File đính kèm</label>
-            <div class="token-input-row">
-              <input
-                id="task-attachment"
-                class="text-field"
-                [ngModel]="attachmentDraft()"
-                (ngModelChange)="attachmentDraft.set($event)"
-                (keyup.enter)="addAttachment()"
-                placeholder="Ví dụ: bien-ban-hop.docx" />
-              <button class="ui-button-ghost" type="button" (click)="addAttachment()">Thêm file</button>
-            </div>
-
-            <div class="token-list" *ngIf="(task.attachmentNames ?? []).length">
-              <button
-                class="token-chip"
-                type="button"
-                *ngFor="let attachment of task.attachmentNames ?? []"
-                (click)="removeAttachment(attachment)">
-                {{ attachment }} <span>x</span>
-              </button>
+            <span class="field-label">Tệp đính kèm</span>
+            <p class="field-helper">Chưa hỗ trợ tải lên hoặc sửa tệp tại đây.</p>
+            <div class="token-list">
+              <span class="token-chip" *ngFor="let attachment of task.attachmentNames ?? []">{{ attachment }}</span>
             </div>
           </div>
 
           <div class="field-stack">
-            <label class="field-label" for="task-tag">Thẻ (tag)</label>
+            <label class="field-label" for="task-tag">Thẻ</label>
             <div class="token-input-row">
               <input
                 id="task-tag"
@@ -291,7 +276,7 @@
                 (ngModelChange)="tagDraft.set($event)"
                 (keyup.enter)="addTag()"
                 placeholder="Ví dụ: Báo cáo tuần" />
-              <button class="ui-button-ghost" type="button" (click)="addTag()">Thêm tag</button>
+              <button class="ui-button-ghost" type="button" (click)="addTag()">Thêm thẻ</button>
             </div>
 
             <div class="token-list" *ngIf="(task.tags ?? []).length">
@@ -306,34 +291,26 @@
           </div>
 
           <div class="field-stack field-span-2">
-            <label class="field-label" for="task-note">Ghi chú xử lý</label>
-            <textarea
-              id="task-note"
-              class="text-field textarea-field note-field"
-              [ngModel]="processingNoteDraft()"
-              (ngModelChange)="processingNoteDraft.set($event)"
-              placeholder="Ví dụ: Đã làm việc với phòng ban liên quan và chờ phản hồi cuối cùng..."></textarea>
-            <button class="ui-button-ghost note-button" type="button" (click)="addProcessingNote()">
-              Thêm ghi chú
-            </button>
+            <span class="field-label">Ghi chú xử lý</span>
+            <p class="field-helper">Để thêm phản hồi, hãy mở chi tiết công việc sau khi lưu.</p>
           </div>
         </div>
 
         <div class="notes-list" *ngIf="(task.processingNotes ?? []).length">
           <article class="note-card" *ngFor="let note of task.processingNotes ?? []">
             <p>{{ note }}</p>
-            <button type="button" (click)="removeProcessingNote(note)">Xóa</button>
           </article>
         </div>
       </section>
     </div>
 
     <footer class="modal-footer">
-      <p class="validation-message" *ngIf="validationMessage()">{{ validationMessage() }}</p>
+      <p class="validation-message" role="alert" *ngIf="saveError">{{ saveError }}</p>
+      <p class="validation-message" role="status" *ngIf="validationMessage()">{{ validationMessage() }}</p>
       <div class="footer-actions">
-        <button class="ui-button-ghost" type="button" (click)="close.emit()">Đóng</button>
-        <button class="ui-button-primary" type="button" [disabled]="!!validationMessage()" (click)="saveTask()">
-          Lưu thay đổi
+        <button class="ui-button-ghost" type="button" [disabled]="saving" (click)="!saving && close.emit()">Đóng</button>
+        <button class="ui-button-primary" type="button" [disabled]="saving || !!validationMessage()" (click)="saveTask()">
+          {{ saving ? 'Đang lưu...' : 'Lưu thay đổi' }}
         </button>
       </div>
     </footer>

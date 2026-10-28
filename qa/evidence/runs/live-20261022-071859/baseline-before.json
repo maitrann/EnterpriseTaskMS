@@ -1,0 +1,52 @@
+[
+  [
+    {
+      "captured_at": "2026-10-22T07:19:01.510673Z",
+      "database_name": "postgres",
+      "version": "PostgreSQL 17.6 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit"
+    }
+  ],
+  [
+    {
+      "entity": "tasks",
+      "total": 3,
+      "active": 3
+    },
+    {
+      "entity": "subtasks",
+      "total": 4,
+      "active": 4
+    },
+    {
+      "entity": "profiles",
+      "total": 7,
+      "active": 7
+    },
+    {
+      "entity": "departments",
+      "total": 7,
+      "active": 6
+    }
+  ],
+  [
+    {
+      "id": "b6eb8426-c358-4e04-97e5-5e6859f44f10",
+      "code": "CV-000003",
+      "revision": 0,
+      "archived_at": null
+    },
+    {
+      "id": "bc5d736f-22fa-415d-b168-d7b06347cb68",
+      "code": "CV-000002",
+      "revision": 0,
+      "archived_at": null
+    },
+    {
+      "id": "f105967e-6835-418f-a92f-14e347b40450",
+      "code": "CV-000001",
+      "revision": 0,
+      "archived_at": null
+    }
+  ],
+  []
+]

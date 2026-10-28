@@ -1,12 +1,22 @@
 # 04 - Backend Collaboration, Realtime and Jobs Audit
 
+> P1-06 current update (2026-10-21): checklist integrity/normalization, DB parent progress/suggestion, auto/manual mode and scoped activity refresh are implemented. See [current rules and evidence](../progress/P1-06.md); older absent-rollup statements are historical.
+
+> P1-05 current update (2026-10-21): task/project/request main lists are bounded and use scoped server filters/search/sort with URL restoration. See [P1-05 progress and verification limits](../progress/P1-05.md); earlier unbounded main-list findings are superseded.
+
+> Current P1-04 evidence (2026-10-21): implemented typed/confirmed task lifecycle, revision, audited archive and defined duplicate contract. 103 backend tests + 1 browser E2E pass; 18 frontend tests pass. Initial bundle 392.15 kB (<500 kB); NuGet vulnerable-package scan clean. Local non-vector RLS/trigger coverage is focused, not full hosted Supabase verification. See [current progress and limits](../progress/P1-04.md). Older dated evidence below is historical.
+
+> Historical runtime baseline (2026-10-20): 91 backend tests pass including 15 HTTP/PostgreSQL integration tests; 2 frontend tests and production build pass. Existing NuGet advisory and frontend bundle warnings remain. See [current evidence and scope](11-srs-traceability-matrix.md#httpdb-baseline---2026-10-20). The original documentation-review notice below describes that earlier review only.
+
+> Historical baseline (2026-10-20): 91 backend tests (including 15 HTTP/PostgreSQL), 2 frontend tests and production build passed; advisory/bundle warnings remained. See [runtime evidence and test boundaries](11-srs-traceability-matrix.md#httpdb-baseline---2026-10-20). Older stage-specific verification below is historical.
+
 ## 1. Checklist by Group
 
 ### Comment and Activity
 
 | Feature | Status | Backend evidence | DB evidence | Test evidence | Missing behavior / risk | Severity |
 |---|---|---|---|---|---|---|
-| Task comment create | IMPLEMENTED | `TasksController.AddComment`; `PostgresTaskCommands.AddCommentAsync` checks `comment.create` and task access, then inserts `task_comments` | `task_comments` table; RLS policies for accessible task comments | No backend tests found | No input length/moderation/empty-string validation beyond trim | Medium |
+| Task comment create | IMPLEMENTED | `TasksController.AddComment`; `PostgresTaskCommands.AddCommentAsync` checks `comment.create` and task access, then inserts `task_comments` | `task_comments` table; RLS policies for accessible task comments | HTTP/DB permission/scope denial and assigned-user comment persistence tests pass | No input length/moderation/empty-string validation beyond trim | Medium |
 | Task comment read | PARTIAL | `PostgresTaskQueries.GetTasksAsync` returns comment content as `ProcessingNotes` array | `task_comments` table | No tests found | No dedicated comment list endpoint; does not expose author/time/internal flag | Medium |
 | Mention `@user` | MISSING | No backend code inserts `task_comment_mentions` | `task_comment_mentions` table and RLS policies exist | No tests found | No mention parsing, persistence, validation, notification, or API | High |
 | Internal/public note on task comment | PARTIAL | `task_comments.is_internal` exists in DB; create command inserts only `content` | `task_comments.is_internal BOOLEAN DEFAULT FALSE` | No tests found | API cannot set/read internal/public visibility distinctly | Medium |
@@ -50,7 +60,7 @@
 
 | Feature | Status | Backend evidence | DB evidence | Test evidence | Missing behavior / risk | Severity |
 |---|---|---|---|---|---|---|
-| Request types | IMPLEMENTED | `CreateInterDepartmentRequestCommand.Type`; `PostgresInterDepartmentRequestCommands.CreateAsync` casts to `inter_request_type` | `inter_request_type` enum; SLA seed includes procurement, asset, it-support, payment, recruitment, communication-design, legal | No backend tests found | Invalid type relies on DB enum exception rather than friendly validation | Low |
+| Request types | IMPLEMENTED | `CreateInterDepartmentRequestCommand.Type`; `PostgresInterDepartmentRequestCommands.CreateAsync` casts to `inter_request_type` | `inter_request_type` enum; SLA seed includes procurement, asset, it-support, payment, recruitment, communication-design, legal | No dedicated request-type/DB tests found | Invalid type relies on DB enum exception rather than friendly validation | Low |
 | Routing department | IMPLEMENTED | Create stores `target_department_id`; list joins requester/target department | `inter_department_requests.target_department_id` | No tests found | No rule requiring target department non-null observed | Medium |
 | Assignment by receiving manager | IMPLEMENTED | `AssignInterRequestOwnerHandler` plus `PostgresInterDepartmentRequestCommands.AssignOwnerAsync`; policy validates owner belongs to target department | `owner_id`, `target_department_id` | No tests found | Assignment update itself does not create notification | Medium |
 | Requester tracking | IMPLEMENTED | `GetRequestsAsync` scopes requester/owner/departments and returns messages/status/SLA snapshot | `inter_department_requests`, `inter_request_messages` | No tests found | No pagination/filtering observed | Medium |
@@ -100,8 +110,8 @@ No runtime job inventory was found.
 
 ## 5. Race Conditions and Duplicate Risks
 
-- If notifications are later added around current task/inter-request commands, assignment/status/message operations are not wrapped in an explicit application transaction with notification creation.
-- `TransferAssigneeAsync` deletes then inserts assignment; a notification producer added between those steps could see transient state unless transaction boundaries are introduced.
+- If notifications are later added around current task/inter-request commands, covered assignment/status/message operations now have transaction boundaries, but notification creation/outbox delivery is not implemented.
+- `TransferAssigneeAsync` deletes then inserts assignment; these writes now share a transaction; a future notification producer still needs transactional persistence/outbox semantics.
 - Inter-request codes use `IR-{UtcNow:yyyyMMddHHmmss}` and task codes use `CV-{UtcNow:yyyyMMddHHmmss}`, so simultaneous creates can collide.
 - Because no idempotency key exists for notifications/jobs, retries could duplicate reminders once jobs are implemented.
 - SLA breach is computed at read time in `GetRequestsAsync`; persisted `sla_breached` can become stale without a job.
@@ -112,7 +122,7 @@ No runtime job inventory was found.
 |---|---|---|
 | `dotnet build backend\EnterpriseTask\EnterpriseTask.slnx` | PASS | 0 warnings, 0 errors |
 | `npm.cmd run build` in `enterprise-task-ms` | PASS | Angular production build succeeded |
-| `npm.cmd test -- --watch=false` in `enterprise-task-ms` | FAIL | `src/app/app.spec.ts` test `should render title` fails because `querySelector('h1')?.textContent` is `undefined` |
+| `npm.cmd test -- --watch=false` in `enterprise-task-ms` | HISTORICAL PASS | Latest recorded P1-03E run: 2 tests pass; not rerun in this review |
 
 ## 7. Files Reviewed
 

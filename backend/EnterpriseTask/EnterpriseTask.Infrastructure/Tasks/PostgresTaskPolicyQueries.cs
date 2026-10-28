@@ -66,7 +66,7 @@ public sealed class PostgresTaskPolicyQueries(ApplicationDbContext dbContext) : 
         CancellationToken cancellationToken)
     {
         var exists = await ExecuteScalarAsync<bool>(
-            "SELECT EXISTS (SELECT 1 FROM tasks WHERE id = @taskId);",
+            "SELECT EXISTS (SELECT 1 FROM tasks WHERE id = @taskId AND archived_at IS NULL);",
             [("@taskId", taskId)],
             cancellationToken);
 
@@ -82,7 +82,7 @@ public sealed class PostgresTaskPolicyQueries(ApplicationDbContext dbContext) : 
             SELECT EXISTS (
                 SELECT 1
                 FROM tasks t
-                WHERE t.id = @taskId
+                WHERE t.id = @taskId AND t.archived_at IS NULL
                   AND (
                     EXISTS (
                       SELECT 1

@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../constants/app.constants';
 import { TASK_STATUS_IDS, TASK_TERMINAL_STATUS_IDS } from '../constants/task-status.constants';
 import { EntityId } from '../models/common-id.model';
 import { Project } from '../models/project.model';
+import { ListPage } from '../models/list-page.model';
 import { Task } from '../models/task.model';
 import { TaskService } from './task.service';
 
@@ -96,9 +97,9 @@ export class ProjectService {
 
   async loadFromApi() {
     try {
-      const projects = await firstValueFrom(this.http.get<Project[]>(`${API_BASE_URL}/projects`));
+      const projects = await firstValueFrom(this.http.get<ListPage<Project>>(`${API_BASE_URL}/projects?pageSize=100`));
       this.projects.set(
-        projects.map((project) => ({
+        projects.items.map((project) => ({
           ...project,
           startDate: project.startDate ? new Date(project.startDate) : undefined,
           endDate: project.endDate ? new Date(project.endDate) : undefined,
@@ -127,7 +128,7 @@ export class ProjectService {
     return this.taskService.tasks().filter((task) => task.projectId === projectId);
   }
 
-  private createOverview(project: Project, tasks: Task[]): ProjectOverview {
+  createOverview(project: Project, tasks: Task[]): ProjectOverview {
     const projectTasks = tasks.filter((task) => task.projectId === project.id);
     const completionRate = projectTasks.length
       ? Math.round(projectTasks.reduce((sum, task) => sum + task.progress, 0) / projectTasks.length)

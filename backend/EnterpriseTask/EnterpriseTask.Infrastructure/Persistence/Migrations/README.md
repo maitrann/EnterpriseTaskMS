@@ -13,3 +13,9 @@ Rules:
 `0001_initial_schema.sql` is generated from the current clean schema with the destructive drop block removed. The runtime migrator records it as a baseline when it detects an existing EnterpriseTask schema, so populated local databases are not reset.
 
 `0002_auth_refresh_sessions.sql` adds the refresh-token session table used by `POST /api/auth/refresh` and `POST /api/auth/logout`. It stores only token hashes, not plaintext refresh tokens.
+
+0005_task_lifecycle.sql is required by P1-04: archive metadata, revision trigger, active index, archive permission, authenticated DELETE revocation and active-resource RLS helper. Apply before running new code on an existing DB; the clean schema reference does not replace this migration. Applied on the existing project DB on 2026-10-21; task counts preserved, runtime readback succeeds, no pending migration. Version 0005 is intentional: the existing DB already records 0003_collision_safe_task_code and 0004_task_archive_policy. Those historical versions were retained; no ledger overwrite or reset. The active index name reuses the existing archive index to avoid a duplicate.
+
+0006_subtask_integrity.sql owns flat-checklist normalization/aggregate/integrity. Apply the full SQL plus ledger record atomically. Its backfill uses exclusive table locks and temporarily disables only the named legacy guards, re-enabling them before completion. It does not delete task/checklist rows or change task workflow status. Existing child progress/done/status/timestamp and derived parent fields may be normalized. See docs/progress/P1-06.md for exact mode/empty-set/override rules.
+
+0006 deployed to the existing project DB on 2026-10-21. Rows preserved (3 tasks/4 subtasks), consistency/guards verified, last=0006/pending=[]. Savepoint trigger probe rolled back.

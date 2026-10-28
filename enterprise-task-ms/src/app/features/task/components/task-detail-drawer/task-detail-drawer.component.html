@@ -15,7 +15,17 @@
     <button class="close-btn" type="button" (click)="closeDrawer()">X</button>
   </header>
 
-  <div class="drawer-body">
+  <p role="status" *ngIf="busy()">Đang lưu thao tác...</p>
+  <div class="drawer-body" [attr.inert]="busy() ? '' : null">
+    <section class="detail-section surface-card-muted" *ngIf="canArchive()">
+      <button type="button" class="ui-button-ghost" *ngIf="task.statusId === 6" (click)="reopenTask()">Mở lại công việc</button>
+      <button type="button" class="ui-button-ghost" (click)="archivePrompt.set(true)">Lưu trữ công việc</button>
+      <div *ngIf="archivePrompt()" role="alert">
+        <p>Công việc sẽ được ẩn khỏi danh sách. Dữ liệu và lịch sử vẫn được giữ lại.</p>
+        <button type="button" class="ui-button-primary" (click)="archiveTask()">Xác nhận lưu trữ</button>
+        <button type="button" class="ui-button-ghost" (click)="archivePrompt.set(false)">Giữ lại</button>
+      </div>
+    </section>
     <section class="hero-panel surface-card-muted">
       <div class="hero-main">
         <div class="hero-progress">
@@ -188,7 +198,7 @@
         </div>
 
         <div class="fact-item">
-          <span>Nhiệm vụ con</span>
+          <span>Tiến độ công việc</span>
           <strong>{{ progress() }}% hoàn tất</strong>
         </div>
 
@@ -247,10 +257,15 @@
       </div>
 
       <div class="subtask-hint" *ngIf="parentCompletionSuggested()">
-        Tất cả nhiệm vụ con đã hoàn thành. Hệ thống gợi ý đánh dấu công việc hiện tại hoàn thành.
+        Tất cả nhiệm vụ con đã hoàn thành. Bạn có thể gửi công việc chờ phê duyệt khi trạng thái hiện tại cho phép.
+        <button type="button" class="ui-button-primary" [disabled]="!canSubmitReview()" (click)="submitForReview()">Gửi chờ phê duyệt</button>
       </div>
 
-      <div class="subtask-list">
+      <p>Tiến độ công việc: <strong>{{ task.progress }}%</strong> · {{ task.subtaskProgressAutoSync ? 'Đồng bộ tự động từ nhiệm vụ con' : 'Cập nhật thủ công' }}</p>
+      <label><input type="checkbox" [checked]="task.subtaskProgressAutoSync" [disabled]="checklistLocked()" (change)="setProgressMode($any($event.target).checked)" /> Tự đồng bộ tiến độ công việc</label>
+      <p *ngIf="checklistLocked()">Không thể sửa nhiệm vụ con khi công việc đã đóng hoặc hủy.</p>
+
+      <div class="subtask-list" [attr.inert]="checklistLocked() ? '' : null">
         <div class="subtask-item" *ngFor="let sub of subtasks()">
           <div class="subtask-main">
             <input type="checkbox" [checked]="sub.done" (change)="toggleSubtask(sub)" />
@@ -310,7 +325,7 @@
         </div>
       </div>
 
-      <div class="add-subtask">
+      <div class="add-subtask" [attr.inert]="checklistLocked() ? '' : null">
         <input
           class="add-input add-title"
           placeholder="Thêm nhiệm vụ con..."

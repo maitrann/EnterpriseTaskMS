@@ -1,0 +1,352 @@
+﻿[
+    {
+        "id":  "TC-BND-01",
+        "name":  "pageSize=0",
+        "method":  "GET",
+        "path":  "/tasks?pageSize=0",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-02",
+        "name":  "pageSize=1",
+        "method":  "GET",
+        "path":  "/tasks?pageSize=1",
+        "status":  200,
+        "expected":  "200",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-03",
+        "name":  "pageSize=100",
+        "method":  "GET",
+        "path":  "/tasks?pageSize=100",
+        "status":  200,
+        "expected":  "200",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-04",
+        "name":  "pageSize=101",
+        "method":  "GET",
+        "path":  "/tasks?pageSize=101",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-05",
+        "name":  "page=0",
+        "method":  "GET",
+        "path":  "/tasks?page=0",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-06",
+        "name":  "page=1",
+        "method":  "GET",
+        "path":  "/tasks?page=1",
+        "status":  200,
+        "expected":  "200",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-07",
+        "name":  "page=100000 (deep)",
+        "method":  "GET",
+        "path":  "/tasks?page=100000",
+        "status":  200,
+        "expected":  "200",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-08",
+        "name":  "search len=200",
+        "method":  "GET",
+        "path":  "/tasks?search=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status":  200,
+        "expected":  "200",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-09",
+        "name":  "search len=201",
+        "method":  "GET",
+        "path":  "/tasks?search=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-10",
+        "name":  "statusIds=1\u00269",
+        "method":  "GET",
+        "path":  "/tasks?statusIds=1\u0026statusIds=9",
+        "status":  200,
+        "expected":  "200",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-11",
+        "name":  "statusIds=10",
+        "method":  "GET",
+        "path":  "/tasks?statusIds=10",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-13",
+        "name":  "sort invalid",
+        "method":  "GET",
+        "path":  "/tasks?sort=zzz",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-14",
+        "name":  "direction invalid",
+        "method":  "GET",
+        "path":  "/tasks?direction=sideways",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-15",
+        "name":  "dueFrom\u003edueTo",
+        "method":  "GET",
+        "path":  "/tasks?dueFrom=2026-12-31\u0026dueTo=2026-01-01",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-20",
+        "name":  "create title empty",
+        "method":  "POST",
+        "path":  "/tasks",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-22",
+        "name":  "create title 301",
+        "method":  "POST",
+        "path":  "/tasks",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-23",
+        "name":  "create estHours=-0.01",
+        "method":  "POST",
+        "path":  "/tasks",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-24",
+        "name":  "create due\u003cstart",
+        "method":  "POST",
+        "path":  "/tasks",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-21",
+        "name":  "create title=300 (allowed)",
+        "method":  "POST",
+        "path":  "/tasks",
+        "status":  201,
+        "expected":  "200|201",
+        "mode":  "allowed",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-31",
+        "name":  "update statusId missing",
+        "method":  "PUT",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-32",
+        "name":  "update expectedRevision missing",
+        "method":  "PUT",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-33",
+        "name":  "update progress=-1",
+        "method":  "PUT",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-35",
+        "name":  "update progress=101",
+        "method":  "PUT",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-40",
+        "name":  "comment empty",
+        "method":  "POST",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55/comments",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-42",
+        "name":  "comment 10001",
+        "method":  "POST",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55/comments",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-50",
+        "name":  "subtask title empty",
+        "method":  "POST",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55/subtasks",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-51",
+        "name":  "subtask title 301",
+        "method":  "POST",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55/subtasks",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-52",
+        "name":  "subtask progress=-1",
+        "method":  "POST",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55/subtasks",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-53",
+        "name":  "subtask progress=101",
+        "method":  "POST",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55/subtasks",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-54",
+        "name":  "subtask title blank (PUT)",
+        "method":  "PUT",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55/subtasks/00000000-0000-0000-0000-0000000000ff",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-55",
+        "name":  "subtask clearAssignee+assignee",
+        "method":  "PUT",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55/subtasks/00000000-0000-0000-0000-0000000000ff",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-56",
+        "name":  "subtask clearDueDate+dueDate",
+        "method":  "PUT",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55/subtasks/00000000-0000-0000-0000-0000000000ff",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-57",
+        "name":  "subtask progress/done disagree",
+        "method":  "PUT",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55/subtasks/00000000-0000-0000-0000-0000000000ff",
+        "status":  400,
+        "expected":  "400",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-62",
+        "name":  "route id not guid",
+        "method":  "GET",
+        "path":  "/tasks/abc",
+        "status":  404,
+        "expected":  "404",
+        "mode":  "exact",
+        "result":  "PASS"
+    },
+    {
+        "id":  "TC-BND-61",
+        "name":  "login missing fields",
+        "method":  "POST",
+        "path":  "/auth/login",
+        "status":  400,
+        "expected":  "400|401",
+        "mode":  "exact",
+        "result":  "PASS"
+    }
+]

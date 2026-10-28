@@ -1,5 +1,13 @@
 # Prompt 11 - SRS Traceability Matrix and Gap Report
 
+> P1-06 update (2026-10-21): DB-owned checklist integrity, parent rollup/suggestion, manual/auto mode and rollback/concurrency evidence now exist. See [P1-06 contracts and limits](../progress/P1-06.md). Older missing-aggregate findings are superseded.
+
+> P1-05 update (2026-10-21): task/project/request main lists now use scoped server paging/filter/search/sort with URL restoration. See [current P1-05 contracts, tests and limits](../progress/P1-05.md). This supersedes older unbounded-list findings below.
+
+> Current P1-04 evidence (2026-10-21): implemented typed/confirmed task lifecycle, revision, audited archive and defined duplicate contract. 103 backend tests + 1 browser E2E pass; 18 frontend tests pass. Initial bundle 392.15 kB (<500 kB); NuGet vulnerable-package scan clean. Local non-vector RLS/trigger coverage is focused, not full hosted Supabase verification. See [current progress and limits](../progress/P1-04.md). Older dated evidence below is historical.
+
+> Historical baseline (2026-10-20): 91 backend tests (including 15 HTTP/PostgreSQL), 2 frontend tests and production build passed; advisory/bundle warnings remained. See [runtime evidence and test boundaries](11-srs-traceability-matrix.md#httpdb-baseline---2026-10-20). Older stage-specific verification below is historical.
+
 ## Scope and Method
 
 - Inputs: `docs/audit/01-repository-inventory.md` through `docs/audit/10-tests-security-nfr.md`; all ten reports are present.
@@ -14,19 +22,19 @@
 | ID | Module | Requirement | Priority | Backend status / evidence | Frontend status / evidence | Database status / evidence | API status | Test status | Documentation | Overall | Gap | Next action | Effort | Impact |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | AUTH-01 | Auth | Login and JWT/access token | MVP | IMPLEMENTED - `EnterpriseTask.Api/Controllers/AuthController.cs` (`Login`, `Me`); `EnterpriseTask.Infrastructure/Auth/JwtAuthService.cs` | PARTIAL - `core/services/auth.service.ts`, `auth.interceptor.ts`; restores local data rather than calling `/me` | IMPLEMENTED - `profiles`, `auth.users` reference | IMPLEMENTED - `POST /api/auth/login`, `GET /api/auth/me` | MISSING - no backend auth/API tests | PARTIAL - setup documented, acceptance test absent | IMPLEMENTED | Session restoration and automated verification remain, but login is usable end-to-end | Restore through `/me`; add login/expiry tests | M | High |
-| AUTH-02 | Auth | Refresh and revoke token | MVP | MISSING - `IAuthService` exposes no refresh/revoke flow | MISSING - access token only in localStorage | MISSING - no refresh/revocation persistence | MISSING | MISSING | MISSING | MISSING | Stolen access tokens cannot be rotated or revoked | Add short-lived access token, rotating refresh token and logout revocation | L | High |
-| USER-01 | User | User CRUD and account lock | MVP | MISSING - no user controller/application commands | MISSING - `core/services/user.service.ts` is empty; no route | PARTIAL - `profiles.is_active` and user fields exist | MISSING | MISSING | PARTIAL - schema is described by audits | MISSING | Inactive users are checked at login, but there is no management flow and existing JWTs remain valid | Add scoped admin user API/UI and active-state enforcement | L | High |
-| DEPT-01 | Department | Hierarchy and manager management | MVP | PARTIAL - `DepartmentsController.GetCards`; read-only `PostgresDepartmentQueries` | PARTIAL - `/departments` renders cards only | IMPLEMENTED - `departments.parent_department_id`, `manager_id`, scope tables | PARTIAL - `GET /api/departments/cards` only | MISSING | PARTIAL | Hierarchy data exists but CRUD/manager assignment is unavailable | Add authorized department management endpoints and screen | L | Medium |
-| RBAC-01 | RBAC | Role and permission management | MVP | MISSING - no role/permission controller or commands | MISSING - empty `role.service.ts` and `role.guard.ts`; no screen | IMPLEMENTED - `roles`, `permissions`, `role_permissions`, seeded grants | MISSING | MISSING | PARTIAL | Runtime checks seeded permissions, but roles/grants cannot be managed in the product | Add admin APIs/UI plus change audit | XL | High |
-| RBAC-02 | RBAC | Self/related/department/all scope | MVP | IMPLEMENTED - `PostgresTaskQueries`, `PostgresTaskAccessReader`, request/department queries | PARTIAL - role/department checks exist only as UI gating | IMPLEMENTED - `user_department_scopes`, `can_access_task`, scope helpers | PARTIAL - enforced strongly for implemented task/request APIs, not a reusable policy across absent APIs | MISSING - no IDOR/scope tests | PARTIAL | PARTIAL | Good task/request scope logic, but no scope-management API and no regression tests | Add API scope tests and scope assignment management | L | Critical |
-| TASK-01 | Task | CRUD and generated code | MVP | PARTIAL - create/update exist; no delete/detail endpoint; timestamp code collision risk | PARTIAL - create is API-backed; edit can remain local-only | IMPLEMENTED - `tasks`, unique `code`, constraints/triggers | PARTIAL - create/update/list exist; delete and `GET /{id}` absent | MISSING | IMPLEMENTED - audits describe actual flow | PARTIAL | CRUD is incomplete and edit behavior is inconsistent | Add detail/delete policy, persist edit, generate collision-safe code | L | High |
-| TASK-02 | Task | Assignment/co-assignee/watcher | MVP | IMPLEMENTED - `CreateTaskHandler`; `PostgresTaskCommands` writes all assignment types | IMPLEMENTED - create/edit controls and task actions expose assignment fields | IMPLEMENTED - `task_assignments`, `task_assignment_type` | IMPLEMENTED - create/update/assignee routes | MISSING | PARTIAL | IMPLEMENTED | Usable end-to-end; lacks assignment-specific audit and regression tests | Add assignment audit and authorization tests | M | High |
-| TASK-03 | Task | Status workflow | MVP | PARTIAL - `TaskStatusIds` and `TaskWorkflowPolicy` now match seeded DB status IDs; command layer returns conflict for invalid transitions and sets completion/close timestamps | PARTIAL - `task-status.constants.ts` and task UI helpers now use canonical DB IDs; no E2E browser flow run | PARTIAL - lookup statuses exist and initial migration preserves canonical order; no live DB migration/status integration test run | PARTIAL - `/status` maps invalid workflow to `409 Conflict`; no API integration test yet | PARTIAL - domain tests cover seed ID order and transition matrix | IMPLEMENTED - P0-03 evidence recorded below | PARTIAL | Core ID mismatch is fixed, but live DB/API integration tests for status rows and timestamps are still missing | Add API integration tests with a configured test DB before marking implemented | M | Critical |
-| TASK-04 | Task | Filter/search/sort/paging | MVP | MISSING - list query has no filter/page DTO | PARTIAL - task board filters and searches loaded data only; no pagination | PARTIAL - indexes exist, but no supporting server query contract | MISSING | MISSING | PARTIAL | Unbounded list and client-only operations fail at production volume | Design scoped paged query with filters/sort and update UI | L | High |
-| TASK-05 | Task | Confidential task access | MVP | IMPLEMENTED - query, access reader and policy queries enforce related/admin rules | IMPLEMENTED - inaccessible rows are not surfaced; edit UI is additionally gated | IMPLEMENTED - `tasks.is_confidential`, `can_access_task` | IMPLEMENTED - checks apply to implemented task operations | MISSING | IMPLEMENTED - audits 02/03/10 document the rule | IMPLEMENTED | No known functional blocker; IDOR tests are still absent | Add employee/manager/admin confidential-task API tests | M | Critical |
-| TASK-06 | Task | Copy/similar task | MVP | PARTIAL - `DuplicateAsync` copies selected people/subtasks/attachments but omits comments/activity/extensions | PARTIAL - duplicate action exists in task workflow | IMPLEMENTED - target tables support copied records | IMPLEMENTED - `POST /api/tasks/{id}/duplicate` | MISSING | PARTIAL | Copy semantics are incomplete and attachment copying lacks a storage implementation | Define copy contract; exclude or securely clone stored files | M | Medium |
-| SUBTASK-01 | Subtask | CRUD and due-date rule | MVP | IMPLEMENTED - task controller and commands implement create/update/delete | PARTIAL - detail drawer invokes subtask actions; optimistic failure can be silent | IMPLEMENTED - `subtasks` and due-date trigger | IMPLEMENTED - subtask routes exist | MISSING | IMPLEMENTED | PARTIAL | DB authorization helper context and silent FE failures are not verified end-to-end | Add friendly validation, error rollback and DB integration tests | M | High |
-| SUBTASK-02 | Subtask | Parent progress calculation | MVP | MISSING - no calculation/update flow | PARTIAL - UI displays progress but does not derive parent progress | PARTIAL - flag `subtask_progress_auto_sync` exists without implementation | MISSING | MISSING | PARTIAL | MISSING | Completing subtasks does not recalculate or suggest parent completion | Implement transaction-safe aggregate and pending-review suggestion | M | High |
+| AUTH-02 | Auth | Refresh and revoke token | MVP | PARTIAL - hashed rotating refresh sessions and family logout in `JwtAuthService` | PARTIAL - tokens in localStorage; interceptor refresh and logout API | IMPLEMENTED - `0002_auth_refresh_sessions.sql` | IMPLEMENTED - POST refresh/logout | PARTIAL - HTTP/DB rotation/replay/concurrency/logout/expiry/rollback pass; external login untested | IMPLEMENTED - setup and implementation evidence | PARTIAL | Focused session lifecycle passes; production RLS, external login and FE concurrent refresh remain unverified | Extend production/auth-provider coverage and frontend concurrent refresh tests | L | High |
+| USER-01 | User | User CRUD and account lock | MVP | PARTIAL - user list/detail, lock/unlock and role/scope commands | PARTIAL - `/admin/users`, PrimeNG paged list and grants | IMPLEMENTED - profiles and grant/scope tables | PARTIAL - admin endpoints exist; profile create/update absent | PARTIAL - lock/last-admin domain policies; no DB/HTTP suite | IMPLEMENTED - P1-02 evidence | PARTIAL | Profile create/update, user/RBAC audit and integration tests remain | Complete missing profile/audit paths and DB/HTTP tests | L | High |
+| DEPT-01 | Department | Hierarchy and manager management | MVP | PARTIAL - list/tree/create/update/manager/deactivate with transaction-bound audit | IMPLEMENTED - `/admin/departments` management UI | IMPLEMENTED - hierarchy/manager and audit schema | IMPLEMENTED - admin read/write endpoints | PARTIAL - domain/controller plus HTTP/DB audit lifecycle, cycle denial and audit-failure rollback pass | IMPLEMENTED - P1-03A-E evidence | PARTIAL | Direct audit assertions pass; deactivate-in-use, production RLS and concurrency suite incomplete | Extend department invariants/concurrency and production RLS integration coverage | L | Medium |
+| RBAC-01 | RBAC | Role and permission management | MVP | PARTIAL - catalog reads, user role/scope grant/removal; no catalog CRUD or role-permission editing | PARTIAL - admin user grants UI and role service | IMPLEMENTED - role/permission/grant tables | PARTIAL - catalog GET and user grant endpoints | PARTIAL - role/lock domain tests only | IMPLEMENTED - P1-02 evidence | PARTIAL | Role/permission CRUD, role-permission editing and admin audit incomplete | Complete missing management and integration/audit coverage | XL | High |
+| RBAC-02 | RBAC | Self/related/department/all scope | MVP | IMPLEMENTED - named policies plus resource SQL and UserScope | PARTIAL - admin scope controls and guards; server remains authoritative | IMPLEMENTED - scope/helper tables | PARTIAL - management and scoped APIs exist; broad HTTP verification absent | PARTIAL - real JWT/policy and SQL confidential list/comment denial/assignment access tests pass; broad matrix pending | IMPLEMENTED - P1-01/P1-02 evidence | PARTIAL | Focused resource authorization passes; full scoped-manager/user scope mutation and RLS matrix remains | Expand scope mutation, cross-department and production RLS tests | L | Critical |
+| TASK-01 | Task | CRUD and generated code | MVP | IMPLEMENTED - scoped detail, validated update/revision, UUID code and audited archive | IMPLEMENTED - typed confirmed mutations, error/draft retention and reload | IMPLEMENTED - unique code, archive/revision migration | IMPLEMENTED - detail/create/update/archive, explicit no-delete policy | IMPLEMENTED - HTTP/DB, concurrency, rollback and real browser lifecycle | IMPLEMENTED - copy/archive contracts and limits documented | IMPLEMENTED | Hosted Supabase/full policy matrix unverified; see P1-04 progress | Continue P1-05 server list contracts | L | High |
+| TASK-02 | Task | Assignment/co-assignee/watcher | MVP | IMPLEMENTED - `CreateTaskHandler`; `PostgresTaskCommands` writes all assignment types | IMPLEMENTED - create/edit controls and task actions expose assignment fields | IMPLEMENTED - `task_assignments`, `task_assignment_type` | IMPLEMENTED - create/update/assignee routes | PARTIAL - retain unchanged assignment without assign grant, reject changed people without grant, persisted assignment edits | PARTIAL | IMPLEMENTED | Usable end-to-end; lacks assignment-specific audit and regression tests | Add assignment audit and authorization tests | M | High |
+| TASK-03 | Task | Status workflow | MVP | PARTIAL - canonical IDs, transition policy, conflict/close/reopen permission and timestamps | PARTIAL - confirmed status API and real CDK drag/reload E2E | PARTIAL - local production trigger fixture, deployed lookup equivalence unverified | PARTIAL - HTTP status/timestamp/reopen flow tested | PARTIAL - domain matrix plus focused HTTP/browser; exhaustive actor/transition matrix pending | IMPLEMENTED - current and historical evidence recorded | PARTIAL | Broader transition/actor and deployed lookup equivalence remain | Extend focused tests with remaining status invariants | M | Critical |
+| TASK-04 | Task | Filter/search/sort task list | MVP | IMPLEMENTED - bounded scoped query/count with literal keyword search and deterministic sorting | IMPLEMENTED - server filters, page controls, URL restoration, loading/error/retry | IMPLEMENTED - existing active/scope indexes; representative SQL plans recorded | IMPLEMENTED - page/pageSize/filter/search/sort envelope | IMPLEMENTED - HTTP scope/count/stability/validation plus FE and browser paging | IMPLEMENTED - P1-05 contract and limits | IMPLEMENTED | Deep OFFSET and production load remain performance limits | Continue P1-06 integrity; measure larger datasets before indexes | L | High |
+| TASK-05 | Task | Confidential task access | MVP | IMPLEMENTED - query, access reader and policy queries enforce related/admin rules | IMPLEMENTED - inaccessible rows are not surfaced; edit UI is additionally gated | IMPLEMENTED - `tasks.is_confidential`, `can_access_task` | IMPLEMENTED - checks apply to implemented task operations | PARTIAL - real JWT/policy and SQL confidential list/comment denial/assignment access tests pass; broad matrix pending | IMPLEMENTED - audits 02/03/10 document the rule | IMPLEMENTED | Focused confidential list/comment denial and assignment access pass; other mutations/RLS unverified | Extend confidential access matrix to update/duplicate/subtask endpoints and production RLS | M | Critical |
+| TASK-06 | Task | Copy/similar task | MVP | IMPLEMENTED - independent copy, reset status/progress/checklist; optional reset people | IMPLEMENTED - confirmed copy/similar, new UUID detail | IMPLEMENTED - source/target records and unique code | IMPLEMENTED - typed duplicate; files excluded, unsupported clone returns 409 | IMPLEMENTED - reset/exclusion/concurrent codes and browser reload | IMPLEMENTED - explicit copy contract | IMPLEMENTED | Storage file cloning excluded by contract; no history/comment/extension copy | Secure attachments in P2-02 | M | Medium |
+| SUBTASK-01 | Subtask | CRUD and due-date rule | MVP | IMPLEMENTED - transactional scoped CRUD, assignment validation, clearing, frozen-parent and due/override checks | IMPLEMENTED - confirmed commands/error retention, locked closed checklist and canonical refresh | IMPLEMENTED - 0006 normalization/integrity/locking triggers | IMPLEMENTED - existing CRUD plus explicit clear flags | IMPLEMENTED - HTTP/DB permission/date/IDOR/rollback, FE refresh and browser checklist | IMPLEMENTED - P1-06 rules/migration documented | IMPLEMENTED | Broad hosted auth/authorization matrix remains a separate security acceptance scope | Continue collaboration P2-01 | M | High |
+| SUBTASK-02 | Subtask | Parent progress calculation | MVP | IMPLEMENTED - DB-authoritative average/suggestion, mode API with revision | IMPLEMENTED - server progress, auto/manual mode, explicit review suggestion | IMPLEMENTED - one parent update per statement and backfill in 0006 | IMPLEMENTED - refreshed task snapshot after commands; mode endpoint | IMPLEMENTED - empty/50/100, concurrent API/direct SQL/bulk, rollback and browser reload | IMPLEMENTED - ownership/rounding/mode/limits documented | IMPLEMENTED | Global write lock throughput and recursive task-tree rollup are outside this increment | Measure production load before changing locking | M | High |
 | COLLAB-01 | Collaboration | Comment and mention | MVP | PARTIAL - comment REST endpoint exists; no mention parsing/notification | PARTIAL - feedback composer and timeline exist, not threaded/realtime | PARTIAL - comment/activity structures exist; runtime activity writes are incomplete | PARTIAL - comment endpoint only | MISSING | PARTIAL | PARTIAL | Basic comments work, mentions and reliable activity propagation do not | Define comment DTO, mentions, recipients, audit and tests | L | High |
 | COLLAB-02 | Collaboration | Internal/public note | MVP | MISSING - no visibility semantics in command/API | MISSING - no visibility selector | PARTIAL - schema-level fields may support messages, but no verified note flow | MISSING | MISSING | PARTIAL | MISSING | Notes cannot be classified or access-controlled as internal/public | Add visibility model, authorization, UI indicator and tests | M | Medium |
 | FILE-01 | File | Secure attachment upload/download | MVP | MISSING - no storage provider/controller | MISSING - token/name placeholders only; no file input/progress/download | PARTIAL - `attachments` and RLS exist | MISSING | MISSING | PARTIAL | MISSING | Schema and duplicate SQL create the appearance of support, but no file bytes ever flow | Add storage abstraction, validation/scanning policy and authorized APIs/UI | XL | Critical |
@@ -39,8 +47,8 @@
 | DASH-03 | Dashboard | Admin/director dashboard | MVP | MISSING - no admin aggregate endpoint | MISSING - no dedicated admin/director screen | PARTIAL - source data exists | MISSING | MISSING | PARTIAL | MISSING | No system-wide operational dashboard | Define KPIs and build aggregate API/UI with limits | L | Medium |
 | REPORT-01 | Report | Filtered reports | MVP | MISSING - no report queries/controller | MISSING - disabled menu and empty `report.service.ts` | PARTIAL - data/index foundation exists | MISSING | MISSING | PARTIAL | MISSING | Reporting is only a menu placeholder | Add scoped report query contract and screen | L | High |
 | REPORT-02 | Report | Excel/PDF export | MVP | MISSING - no exporter/controller | MISSING | PARTIAL - data exists, no export persistence needed | MISSING | MISSING | PARTIAL | MISSING | No format generation, scope/filter enforcement or size limits | Add streaming scoped export plus authorization tests | L | High |
-| AUDIT-01 | Audit | Important action audit trail | MVP | PARTIAL - task activity is read; backend does not consistently write audit/activity events | PARTIAL - task timeline shows a subset; no audit screen | PARTIAL - `audit_logs` and task trigger cover create/status/due/priority, not assignment/RBAC/settings | MISSING - no audit query API | MISSING | IMPLEMENTED - coverage matrix in audit 05 | PARTIAL | Critical mutations and administrative changes are not captured or queryable | Centralize audit writes and add scoped audit API/UI | L | High |
-| REQUEST-01 | Request | Inter-department request | Advanced | IMPLEMENTED - controller, queries, commands and owner handler cover list/create/status/assign/message/close | PARTIAL - routed workflow works, but uses mock-shaped auth fields and silent optimistic handling | IMPLEMENTED - request/message/status tables and policies | IMPLEMENTED - primary workflow endpoints exist | MISSING | IMPLEMENTED - audits 04/07/09 map workflow | PARTIAL | Strong demo path, but FE identity/DTO drift and no automated verification prevent a clean end-to-end verdict | Align FE DTOs to authenticated actor and add workflow integration/E2E tests | M | High |
+| AUDIT-01 | Audit | Important action audit trail | MVP | PARTIAL - task trigger and transactional department audit writes; no centralized audit service | PARTIAL - task timeline shows a subset; no audit screen | PARTIAL - audit_logs covers task events and department mutations; assignment/RBAC/settings gaps remain | MISSING - no audit query API | PARTIAL - direct DB department actor/before-after assertions and rollback pass | IMPLEMENTED - coverage matrix in audit 05 | PARTIAL | User/RBAC/assignment audit and scoped audit retrieval remain incomplete | Centralize audit writes and add scoped audit API/UI | L | High |
+| REQUEST-01 | Request | Inter-department request | Advanced | IMPLEMENTED - controller, queries, commands and owner handler cover list/create/status/assign/message/close | PARTIAL - REST workflow with rollback/error state; mock-shaped identity/options remain | IMPLEMENTED - request/message/status tables and policies | IMPLEMENTED - primary workflow endpoints exist | MISSING | IMPLEMENTED - audits 04/07/09 map workflow | PARTIAL | Strong demo path, but FE identity/DTO drift and no automated verification prevent a clean end-to-end verdict | Align FE DTOs to authenticated actor and add workflow integration/E2E tests | M | High |
 | REQUEST-02 | Request | SLA tracking | Advanced | PARTIAL - fields/options exist; no scheduler/escalation service | PARTIAL - request UI displays workflow data, not verified SLA escalation | IMPLEMENTED - SLA/status fields and settings exist | PARTIAL - fields flow in request API, management/escalation absent | MISSING | PARTIAL | PARTIAL | SLA is stored, not actively monitored or escalated | Add SLA policy, UTC worker, notifications and breach tests | L | High |
 | AI-01 | AI | Smart Task Creator | MVP | MISSING - no provider/service/controller | MISSING - no natural-language entry or editable AI draft | PARTIAL - request log/settings tables only | MISSING | MISSING | IMPLEMENTED - absence documented in audit 06 | MISSING | No runtime AI flow | Add provider abstraction, access/redaction policy, draft-only endpoint and UI confirmation | XL | Medium |
 | AI-02 | AI | Task summarization | MVP | MISSING | MISSING | PARTIAL - `ai_task_insights.summary` and RLS exist | MISSING | MISSING | IMPLEMENTED | MISSING | Schema is unused; no access check before prompt construction | Add permission-aware summary endpoint, cache/log policy and UI | L | High |
@@ -50,56 +58,45 @@
 | AI-06 | AI | Internal chatbot | Advanced | MISSING | MISSING | PARTIAL - generic AI logs exist, but no conversation model | MISSING | MISSING | IMPLEMENTED | MISSING | No retrieval, conversation, citation or access-control flow | Defer until authorized search is production-ready | XL | High |
 | AI-07 | AI | Auto classification | Advanced | MISSING | MISSING | PARTIAL - request classification columns exist | MISSING | MISSING | IMPLEMENTED | PARTIAL | Columns suggest support, but no classifier writes them | Add provider workflow with confidence and human override | L | Medium |
 | AI-08 | AI | Meeting/email to task | Advanced | MISSING | MISSING | PARTIAL - generic task source fields exist, but no ingestion model | MISSING | MISSING | IMPLEMENTED | MISSING | No email/calendar ingestion or consent model | Define source connector and draft-confirmation workflow | XL | Medium |
-| SEARCH-01 | Search | Authorized keyword search | MVP | MISSING - no server search/filter endpoint | PARTIAL - task board searches loaded data; header input is not an application search flow | PARTIAL - task indexes exist, query support is incomplete | MISSING | MISSING | PARTIAL | PARTIAL | Search is incomplete, client-only and cannot cover all authorized records | Add paged server search with scope predicates and index validation | L | High |
-| NFR-01 | NFR | Server pagination and indexes | MVP | MISSING - main list APIs are unbounded | MISSING - no pagination state/control | PARTIAL - many indexes exist; feed/compound/index-plan gaps remain | MISSING | MISSING | IMPLEMENTED - audits 09/10 identify risk | PARTIAL | Index foundation cannot compensate for unbounded API contracts | Add paging contracts and validate plans against representative data | L | High |
-| NFR-02 | Security | Authorization at API | MVP | PARTIAL - `[Authorize]`, permissions and task/request scope checks are strong; management/AI/file/report APIs do not exist | PARTIAL - UI gating is role-string based and unused `role.guard.ts` gives no security | IMPLEMENTED - RLS/helpers plus backend SQL checks | PARTIAL | MISSING - no IDOR/authorization suite | IMPLEMENTED | PARTIAL | Existing APIs have a solid base, but inconsistent policies and zero regression coverage are high risk | Introduce named policies and comprehensive API authorization tests | L | Critical |
+| SEARCH-01 | Search | Authorized keyword search | MVP | PARTIAL - literal scoped substring search on tasks/projects/requests | PARTIAL - list search implemented with URL state; header/global search unwired | PARTIAL - existing indexes; substring scans at scale remain | PARTIAL - bounded list-specific search, no global endpoint | PARTIAL - Unicode/wildcard/scope/list browser coverage | IMPLEMENTED - P1-05 boundaries | PARTIAL | Global/header search and scale validation remain | Implement header/global contract separately | L | High |
+| NFR-01 | NFR | Server pagination and indexes | MVP | PARTIAL - users/tasks/projects/requests server-paged; departments unbounded | PARTIAL - main list server controls and URL query; department pagination local | PARTIAL - production non-vector indexes and representative EXPLAIN evidence | PARTIAL - bounded main lists, remaining option/department contracts | PARTIAL - stable paging/scope/count/EXPLAIN and browser checks | IMPLEMENTED - current limits recorded | PARTIAL | Department/options, deep OFFSET and production load remain | Extend remaining list contracts and profile realistic production data | L | High |
+| NFR-02 | Security | Authorization at API | MVP | PARTIAL - named policies, permission SQL, active/role session checks | PARTIAL - auth/admin guards and exact-role helpers; UI is not security boundary | IMPLEMENTED - RLS/helpers plus backend SQL | PARTIAL - runtime policies exist; broad verification incomplete | PARTIAL - real JWT/policy and SQL confidential list/comment denial/assignment access tests pass; broad matrix pending | IMPLEMENTED - updated security audit | PARTIAL | Focused HTTP/DB auth passes; broad management/RLS and limiter identity tests pending | Add DB/HTTP authorization and limiter regression tests | L | Critical |
 | NFR-03 | Resilience | Retry/logging/graceful AI failure | MVP | MISSING - default logs only; no retry/circuit breaker/provider fallback | PARTIAL - services often swallow errors, which is not graceful recovery | NOT_APPLICABLE for retry state; AI logs table is unused | MISSING | MISSING | PARTIAL | MISSING | Failures can become silent and AI/email resilience is absent | Add structured errors/logging, retry policy and explicit UI states | L | High |
 | NFR-04 | AI Safety | AI suggestions require confirmation | MVP | MISSING - no AI flow or confirmation contract | MISSING | PARTIAL - settings/log schema cannot enforce confirmation | MISSING | MISSING | PARTIAL | MISSING | Cannot verify safety behavior because suggestions do not exist | Make all AI writes draft-only and test explicit user confirmation | M | High |
-| TEST-01 | Test | Automated acceptance/security coverage | MVP | MISSING - no backend test project | PARTIAL - one generated `app.spec.ts`; one assertion fails | NOT_APPLICABLE | MISSING - no integration/E2E harness | MISSING - `dotnet test` finds none; Angular test fails | IMPLEMENTED - audit 10 records commands/results | MISSING | No meaningful unit, integration, API authorization or E2E safety net | Add domain/API integration baseline, then critical E2E smoke path | XL | Critical |
+| TEST-01 | Test | Automated acceptance/security coverage | MVP | PARTIAL - domain/controller and HTTP/DB suites | PARTIAL - 27 frontend tests | NOT_APPLICABLE | PARTIAL - real JWT/TestServer/PostgreSQL and main-list browser checks | PARTIAL - 115 backend + 1 browser pass, no skips; focused local RLS/triggers and EXPLAIN | IMPLEMENTED - current and historical boundaries | PARTIAL | Broader hosted auth/RLS and CI remain | Extend acceptance with future runtime features | XL | Critical |
 
 ## Completion Analysis
 
-### MVP by Module
-
-Completion counts only `IMPLEMENTED`; weighted progress is directional, not an acceptance result.
-
-| Module | Implemented / total | Completion | Weighted progress | Interpretation |
-| --- | ---: | ---: | ---: | --- |
-| Authentication | 1 / 2 | 50.0% | 50.0% | Login works; token lifecycle is absent |
-| User/Department/RBAC | 0 / 4 | 0.0% | 25.0% | Read/scope/schema foundations, no management product |
-| Task | 2 / 6 | 33.3% | 66.7% | Assignment and confidentiality are strongest; workflow/list CRUD gaps block acceptance |
-| Subtask | 0 / 2 | 0.0% | 25.0% | CRUD is close, parent aggregation is absent |
-| Collaboration/File | 0 / 3 | 0.0% | 16.7% | Basic comments only; notes/files missing |
-| Notification/Jobs | 0 / 4 | 0.0% | 0.0% | Schema without runtime services |
-| Dashboard/Report/Audit | 0 / 6 | 0.0% | 25.0% | Client aggregates and partial triggers only |
-| AI MVP | 0 / 3 | 0.0% | 0.0% | Schema only |
-| Search/NFR/Test | 0 / 6 | 0.0% | 25.0% | Security base and indexes exist; production safeguards do not |
-| **All MVP** | **3 / 36** | **8.3%** | **27.8%** | Strict end-to-end scoring |
-
-### Advanced
+Counts are recalculated from all 43 current matrix rows (36 MVP, 7 Advanced). Weighted progress (IMPLEMENTED=1, PARTIAL=0.5) is directional, not acceptance evidence. Partial items are not promoted solely for files or passing unit tests.
 
 | Module | Implemented / total | Completion | Weighted progress |
 | --- | ---: | ---: | ---: |
-| Inter-department request/SLA | 0 / 2 | 0.0% | 50.0% |
-| Advanced AI/Search | 0 / 5 | 0.0% | 20.0% |
-| **All Advanced** | **0 / 7** | **0.0%** | **28.6%** |
+| Authentication | 1 / 2 | 50.0% | 75.0% |
+| User/Department/RBAC | 0 / 4 | 0.0% | 50.0% |
+| Task | 5 / 6 | 83.3% | 91.7% |
+| Subtask | 2 / 2 | 100.0% | 100.0% |
+| Collaboration/File | 0 / 3 | 0.0% | 16.7% |
+| Notification/Jobs | 0 / 4 | 0.0% | 0.0% |
+| Dashboard/Report/Audit | 0 / 6 | 0.0% | 25.0% |
+| AI MVP | 0 / 3 | 0.0% | 0.0% |
+| Search/NFR/Test | 0 / 6 | 0.0% | 33.3% |
+| **All MVP** | 8 / 36 | 22.2% | 41.7% |
+| **All Advanced** | 0 / 7 | 0.0% | 28.6% |
 
-The strict rate is intentionally low: a passing build, broad schema, or convincing UI is not counted as completed SRS behavior unless the necessary layers are connected.
+## Current Priority Gaps
 
-## Top 10 Gaps
+1. P2-01 comments/mentions/visibility, followed by safe storage and central audit. P1-04/P1-05/P1-06 core increments are implemented.
+2. Extend focused local non-vector RLS/trigger tests to full hosted migration/auth context and broader role/scope coverage. P1-04 and old advisory/bundle warnings are resolved.
+3. Remaining department/option paging, deep OFFSET and representative production-load verification; task/project/request main lists are now server-paged.
+4. User profile CRUD, role/permission editing and user/RBAC audit.
+5. Expand department integration coverage to deactivate-in-use, cross-company manager/parent rules and concurrency; audit persistence and cycle denial now have direct DB assertions.
+6. Complete comment/mention and central timeline semantics; subtask parent progress is now implemented.
+7. Secure attachment storage/upload/download.
+8. Persistent notifications/realtime/email and due/overdue/SLA workers.
+9. Server dashboard/report/export paths.
+10. AI runtime and authorized retrieval, after core authorization/audit gates.
 
-| Rank | Gap | Why it matters | Primary requirements |
-| ---: | --- | --- | --- |
-| 1 | Status IDs in `TaskWorkflowPolicy` do not match seeded DB status IDs | Can apply semantically wrong transitions in the main task flow | TASK-03 |
-| 2 | No automated backend/API authorization tests | A future raw-SQL/controller change can create an undetected IDOR or confidential-data leak | RBAC-02, TASK-05, NFR-02, TEST-01 |
-| 3 | No refresh rotation/revocation or login rate limiting | Stolen tokens remain usable and login is brute-forceable | AUTH-02, NFR-02 |
-| 4 | No server paging/filter/search contract | Unbounded lists make task/request/dashboard behavior unreliable at realistic volume | TASK-04, SEARCH-01, NFR-01 |
-| 5 | No transactions around multi-step raw SQL commands | Partial task/request writes can survive a later command failure | TASK-01, TASK-02, NFR-03 |
-| 6 | File support is schema/placeholder only | Portfolio demo can imply uploads that cannot store or authorize bytes | FILE-01 |
-| 7 | Realtime notifications, read state and email fallback are absent | Collaboration is polling/local state, not the SRS notification system | NOTIF-01, NOTIF-02 |
-| 8 | Due-soon/overdue/SLA workers are absent | Time-driven business rules never execute | JOB-01, JOB-02, REQUEST-02 |
-| 9 | Dashboard/report/export APIs are absent | UI metrics are client-derived; reporting/export claims are unsupported | DASH-01..03, REPORT-01..02 |
-| 10 | All AI runtime features are absent | AI tables/settings can be mistaken for delivered AI capability | AI-01..08, NFR-04 |
+Source status alignment, refresh endpoints, named policies, transactions, SQL migrations and the unit-test baseline are implemented foundations, not missing code. Focused HTTP/DB evidence now exists; broader migration/RLS/trigger/authorization scenarios remain open gaps.
 
 ## Features That Look Implemented but Are Not End-to-End
 
@@ -107,42 +104,42 @@ The strict rate is intentionally low: a passing build, broad schema, or convinci
 - Notifications: tables/preferences and a bell exist, but the badge is hard-coded and there is no producer, API, SignalR client, read action or email provider.
 - AI and semantic search: settings/log/insight/vector tables exist, but no provider, indexing job, controller, service or UI consumes them.
 - Reports: a disabled sidebar item and empty service exist, but no report query or exporter exists.
-- User/RBAC management: schema and seeded grants are substantial, but management services/screens and change audit are absent.
+- User/RBAC management: list/lock/role/scope APIs and admin UI exist; profile CRUD, role/permission editing and change audit remain incomplete.
 - Dashboard: KPI cards render, but values are calculated from an unbounded client task snapshot rather than a server aggregate contract.
-- Task edit: the modal changes local state, while only selected action helpers persist through API endpoints.
-- Subtask progress: a configuration flag exists, but no parent aggregation is executed.
+- Task core lifecycle is confirmed and browser-tested. Read paths still retain fixtures on network failure; paging and parent aggregation remain incomplete.
+- Subtask progress is now DB-derived under the auto-sync flag; recursive task-tree rollup is not implemented.
 - SLA: fields/settings exist and are displayed, but no clock, breach worker, escalation or notification is active.
 
 ## Unused or Misleading Code Paths
 
-- `enterprise-task-ms/src/app/core/guards/role.guard.ts`, `user.service.ts`, `role.service.ts`, `report.service.ts`, and `notification.service.ts` are empty/unwired.
-- NgRx task reducer is registered, but effects are commented out and the running application primarily uses signal services.
+- `enterprise-task-ms/src/app/core/guards/role.guard.ts`, `report.service.ts` and `notification.service.ts` remain empty/unwired. User/role services are implemented and used by admin screens.
+- NgRx packages/reducer remain in the repository, but unused initialization was removed; runtime state uses signals/services.
 - `PasswordHasher.cs` is not used by the normal Supabase authentication path.
-- `DatabaseSeeder` is registered, but its runtime path throws `NotSupportedException`; SQL is the actual seed path.
-- `TaskWorkflowPolicy` has a reopen branch, but callers never enable it.
-- `tasks.subtask_progress_auto_sync`, AI settings, AI logs/insights and `embedding_index` are not consumed by runtime services.
+- `DatabaseSeeder` is an intentional no-op; create Supabase Auth users/profiles and bootstrap roles manually after forward migrations.
+- `TaskWorkflowPolicy` reopen is now enabled only with task.reopen permission; general closed-content edit remains forbidden.
+- AI settings, AI logs/insights and `embedding_index` are not consumed by runtime services.
 - The database HNSW vector index is commented out.
 - `GET /api/auth/me` exists, but frontend session restoration reads localStorage rather than invoking it.
-- The development seed endpoint is mapped but cannot complete seeding.
+- The development seed endpoint creates no users or credentials by design.
 
 ## Frontend/Backend Mismatches
 
-- Frontend edit can still report success in local state without calling the general backend task update endpoint, but task/request optimistic API mutations now roll back and expose mutation errors when persistence fails.
-- Frontend filters/searches locally while backend list endpoints accept no filter, sort or pagination parameters.
-- Frontend uses `unknown` task API payloads and duplicated status/priority models, weakening compile-time contract checks.
-- C# task workflow uses numeric status IDs that conflict with SQL seed ordering; frontend action labels can therefore diverge from persisted meaning.
+- P1-04 task mutations, including cross-column drag/drop, await API persistence; request workflows retain separate optimistic behavior.
+- Task/project/request lists now filter/search/page on the server with URL state. Department admin list remains unbounded; users were already server-paged.
+- TaskApiClient now uses typed request/response models; legacy numeric IDs remain in mock models and are rejected before persistent general edits.
+- C#/FE workflow constants now match canonical SQL seed IDs; local timestamp behavior is tested; deployed lookup equivalence remains unverified.
 - Inter-department request UI relies on mock-shaped user fields/role strings while backend authorization derives identity and scope from JWT claims/database queries.
 - Header search and notification badge look interactive but have no corresponding application API flow.
 - `/api/auth/me` is available but not used for startup validation or token-expiry recovery.
 
 ## Portfolio Demo Risks
 
-- The demo can appear healthy because both builds pass and read paths retain mock/local state when the API is offline. Covered task/request mutations now roll back on API failure, but edit/paging gaps remain.
-- Changing task status is the highest functional demo risk because of the C#/DB status-ID mismatch.
+- Read paths can retain fixture state if API is offline; task mutations reject fixture IDs and require API confirmation. Paging remains a scalability gap.
+- Canonical status/timestamps/reopen are covered on local fixture rows; deployed lookup equivalence remains unverified.
 - Any attachment, notification, report/export or AI interaction will expose a non-functional placeholder immediately.
 - A larger dataset will expose unbounded queries and client-derived dashboard metrics.
-- The Angular test suite is red, there are no backend/E2E tests, and no CI pipeline prevents regressions.
-- Startup requires external DB/JWT configuration, while the registered development seeder cannot provision a working environment.
+- Backend, focused local RLS/trigger and task browser E2E tests pass; hosted migrations/auth, broader acceptance and CI remain uncovered.
+- JWT and real database/auth configuration require setup; migrations are forward-only and the seeder intentionally leaves identity bootstrap manual.
 - Direct PostgreSQL access and Supabase RLS/helper assumptions need live integration verification; build success alone does not validate runtime authorization context.
 
 ## CV Claim Guidance
@@ -159,8 +156,8 @@ Qualify these as project implementation experience, not production readiness; me
 
 ### Do Not Claim Yet
 
-- Production-ready RBAC/security, because refresh rotation, logout revocation and rate limiting now exist but still lack DB-backed integration/replay tests and broad authorization tests.
-- Complete task workflow, because status IDs are mismatched and reopen/overdue paths are inactive.
+- Production-ready RBAC/security, because focused refresh/replay/logout and authorization HTTP/DB tests now pass, but production RLS, broader authorization and limiter-identity tests remain incomplete.
+- Complete task workflow, because reopen/overdue paths are inactive and DB/HTTP status verification is pending; source status IDs are aligned.
 - Realtime collaboration/notifications, background scheduling, email fallback or secure file management.
 - Reporting, Excel/PDF export, server-side search/pagination or production-scale dashboards.
 - Any implemented AI, RAG, chatbot, smart assignment, classification, or meeting/email ingestion capability.
@@ -168,15 +165,48 @@ Qualify these as project implementation experience, not production readiness; me
 
 ## Verification Baseline
 
-No source code was changed and builds/tests were not rerun for this consolidation prompt. The latest recorded verification from audits 09 and 10 is:
-
-- `dotnet build backend\EnterpriseTask\EnterpriseTask.slnx` - passed.
-- `dotnet test backend\EnterpriseTask\EnterpriseTask.slnx --no-build` - exited successfully, but discovered no backend test projects.
-- `npm.cmd run build` in `enterprise-task-ms` - passed.
-- `npm.cmd test -- --watch=false` in `enterprise-task-ms` - failed at the stale generated title assertion in `src/app/app.spec.ts`.
-- `npm.cmd run lint` in `enterprise-task-ms` - failed because no lint script is configured.
+The original documentation-only reconciliation reran no commands. The subsequent HTTP/DB baseline below supersedes it: 91 backend tests pass with all integration tests enabled, frontend 2 tests and production build pass (warnings remain). Prior P1-03E results were backend build passing with 0 warnings/errors, 76 backend tests (72 domain, 4 controller), frontend build passing with an initial bundle warning, 2 frontend tests passing and a manual department browser mutation check. No npm lint script or automated browser E2E harness exists; the new disposable PostgreSQL/TestServer harness is documented below. Chronological results below describe their implementation stage; older failures or zero-test runs are historical, not the current baseline.
 
 ## Post-Roadmap Implementation Evidence
+
+### P1-04A - Typed Detail and Persistent Edit - 2026-10-21
+
+Implemented scoped `GET /api/tasks/{id}` using the same SQL access predicates as list reads, with an ID filter before materializing tasks/children. Inaccessible/missing details both return 404. General PUT now validates required name/status, title length, progress/hours and date ordering; updates `is_confidential` with security level; permits unchanged people without task.assign but requires that permission for assignee/co-assignee/watcher changes.
+
+Frontend TaskApiClient has concrete mutation request/response DTOs and date/null conversion. Board loads fresh detail to edit, waits for PUT confirmation and detail reload before closing, prevents duplicate saves and preserves draft/error state. A failed GET after confirmed PUT reports a refresh warning rather than falsely reporting a failed save. Edit form files/notes are read-only until supported APIs exist. UI messages use accented Vietnamese.
+
+- `scripts/Test-Integration.ps1 -NoRestore`: **98 passed, 0 skipped** (72 domain, 4 controller, 22 HTTP/DB); 7 new task tests prove fresh-client persistence/null clearing, access, validation, invalid transition, assignment permissions, confidential visibility and late-tag-failure rollback.
+- `npm.cmd test -- --watch=false`: **14 passed**; 12 new task client/service/board/modal tests.
+- Backend build passed. Frontend production build and existing warnings are recorded in the [P1-04 progress report](../progress/P1-04.md).
+- Historical P1-04A boundary: browser/lifecycle work was pending at that increment. Superseded by [P1-04 completion and verification limits](../progress/P1-04.md).
+
+### HTTP/DB Baseline - 2026-10-20
+
+The dependency blockers from the earlier progress recheck are resolved: `dotnet restore` and frontend `npm.cmd ci` completed. No package versions in the application manifests were changed to restore the baseline. The only application-source seam added is `public partial class Program` for `WebApplicationFactory`.
+
+- Full backend run with disposable PostgreSQL: **91 passed, 0 failed, 0 skipped** (72 domain, 4 direct controller, 15 HTTP/DB integration tests).
+- `npm.cmd test -- --watch=false`: **2 passed**.
+- `npm.cmd run build`: **passed**, existing initial-bundle warning remains at **582.78 kB / 500 kB**.
+- NuGet restore/build still emits NU1902/NU1903 advisories for existing OpenAPI/cryptography dependencies; passing tests do not resolve those advisories. Dependency security upgrades remain separate follow-up work.
+- Frontend feature/layout/shared files were scanned as UTF-8 for replacement characters and common mojibake markers; none found. This change modifies no frontend UI labels or DB-provided display text.
+
+`EnterpriseTask.Api.Tests/Integration` exercises the real entry point, JWT bearer/session middleware, named policies and raw PostgreSQL services. Coverage includes anonymous/non-admin denial, confidential task list/comment scope, assigned-user access, missing permission, inactive/stale-role JWT rejection, persisted department audit with actor/before-after JSON, hierarchy-cycle conflict, refresh hashing/rotation/replay/concurrency, family logout isolation and rejected invalid/expired/inactive sessions. Fault-injection triggers prove department create/update rollback on audit failure and refresh revocation rollback on replacement failure.
+
+Run the complete backend baseline with `./scripts/Test-Integration.ps1`; see [test setup and boundaries](../../backend/EnterpriseTask/EnterpriseTask.Api.Tests/README.md). PostgreSQL is a temporary local cluster, one fresh database per test. No live Supabase/application connection string is used. An ordinary unit-test command without `ETMS_TEST_PG_BIN` explicitly skips the 15 integration tests.
+
+The fixture uses production type/table DDL and the unchanged refresh-session migration, but omits pgvector, Supabase RLS and application triggers. It does not prove external Supabase login, full migration lifecycle, task trigger behavior, complete role/scope management, E2E UI or production RLS. Failed audit/refresh writes are tested directly through production services against PostgreSQL; ordinary request paths use real HTTP middleware in TestServer. These remaining limits keep broad SRS statuses `PARTIAL`.
+
+Current next work is P2-01 collaboration after P1-06 checklist integrity and parent progress. P1-04 and the old dependency/bundle warnings are resolved as documented in the current progress report.
+
+### Progress Recheck - 2026-10-20
+
+This check ran the existing test commands without changing application code or installing dependencies. It supersedes the historical passing baseline only for the current environment; the P1-03E results below remain historical evidence.
+
+- `dotnet test backend\EnterpriseTask\EnterpriseTask.slnx --no-restore`: 72 domain tests passed, but the solution command exited 1 because `Microsoft.AspNetCore.OpenApi` version `10.0.8` could not be resolved for `EnterpriseTask.Api.Tests` (`NETSDK1064`). The four controller tests were not verified in this run.
+- `npm.cmd test -- --watch=false` in `enterprise-task-ms`: exited 1 during test bundle generation because `primeicons/primeicons.css` could not be resolved. Frontend assertions did not run. `primeicons` is declared in the dependency manifests; the required installed CSS file is absent in this workspace.
+- These are dependency/build blockers, not evidence that previously passing assertions now fail. Restore/install dependencies and rerun the baseline before implementing the next feature. A fresh standalone production build was not run.
+
+Recommended sequence: restore the executable baseline; add a small dedicated HTTP/DB integration fixture covering authorization and persisted department audit (then auth lifecycle/rollback); complete P1-04 general task edit persistence and typed contracts; continue P1-05 server list contracts and P1-06 subtask integrity. Keep missing code unchanged until implementation work is authorized.
 
 ### P0-01 - Reproducible Configuration and Schema Lifecycle
 
@@ -240,7 +270,7 @@ Verification:
 - `npm.cmd run build` in `enterprise-task-ms` - passed.
 - `npm.cmd test -- --watch=false` in `enterprise-task-ms` - passed: 2 tests.
 
-Traceability note: the critical semantic ID mismatch in `TASK-03` is resolved in code and domain tests. `TASK-03` remains `PARTIAL` until a configured test database verifies status lookup IDs, timestamp updates, and `/api/tasks/{id}/status` conflict behavior end-to-end.
+Historical P0-03 note: semantic ID alignment was completed first. Current focused HTTP/DB timestamp/reopen/conflict and browser drag tests pass; TASK-03 stays PARTIAL for the broader actor/transition matrix and deployed lookup equivalence.
 
 ### P0-04 - Auth Hardening, Transactions and Error Contract
 

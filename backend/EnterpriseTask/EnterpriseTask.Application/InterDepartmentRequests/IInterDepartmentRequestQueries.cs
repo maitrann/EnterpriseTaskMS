@@ -4,7 +4,7 @@ namespace EnterpriseTask.Application.InterDepartmentRequests;
 
 public interface IInterDepartmentRequestQueries
 {
-    Task<IReadOnlyList<InterDepartmentRequestDto>> GetRequestsAsync(UserScope scope, CancellationToken cancellationToken);
+    Task<ListPage<InterDepartmentRequestDto>> GetRequestsAsync(UserScope scope, ScopedListQuery query, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<RequestDepartmentRefDto>> GetDepartmentOptionsAsync(CancellationToken cancellationToken);
 

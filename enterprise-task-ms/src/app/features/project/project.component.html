@@ -1,4 +1,10 @@
 <div class="project-shell ds-page">
+  <app-server-list-controls [state]="list" />
+  <section class="surface-card" style="display:flex;gap:16px;flex-wrap:wrap;padding:16px">
+    <label>Phòng ban <select [value]="list.query()['departmentId'] || ''" (change)="list.change({departmentId:$any($event.target).value || null})"><option value="">Tất cả</option><option *ngFor="let d of formOptions().departments" [value]="d.id">{{ d.label }}</option></select></label>
+    <label>Trạng thái <select [value]="list.query()['status'] || ''" (change)="list.change({status:$any($event.target).value || null})"><option value="">Tất cả</option><option value="planning">Lập kế hoạch</option><option value="active">Đang thực hiện</option><option value="on_hold">Tạm dừng</option><option value="completed">Hoàn thành</option><option value="cancelled">Đã hủy</option></select></label>
+  </section>
+  <p class="ds-muted-text">Danh sách công việc và tiến độ dự án hiện chỉ phản ánh phần công việc đã tải; mở Tổng quan công việc và lọc theo dự án để xem các trang khác.</p>
   <section class="project-hero ds-hero surface-card">
     <div class="hero-copy">
       <p class="ds-hero-kicker">Phân hệ dự án</p>

@@ -19,7 +19,7 @@ export class SidebarComponent {
 
   readonly menuGroups = [
     {
-      title: 'Dieu hanh',
+      title: 'Điều hành',
       items: [
         { label: 'Dashboard lãnh đạo', caption: 'Tổng quan KPI và deadline', route: '/dashboard' },
         { label: 'Dự án', caption: 'Quản lý dự án và tiến độ', route: '/projects' },

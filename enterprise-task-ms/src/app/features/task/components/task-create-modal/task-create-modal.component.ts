@@ -42,7 +42,11 @@ type TaskDraft = {
 })
 export class TaskCreateModalComponent {
   @Input({ required: true }) taskCode!: string;
-  @Input({ required: true }) formOptions!: TaskFormOptions;
+  private readonly options = signal<TaskFormOptions | null>(null);
+  @Input({ required: true }) set formOptions(value: TaskFormOptions) { this.options.set(value); }
+  get formOptions(): TaskFormOptions { return this.options()!; }
+  @Input() saving = false;
+  @Input() saveError = '';
   @Input() projectOptions: Array<{ value: EntityId; label: string }> = [];
 
   @Output() close = new EventEmitter<void>();
@@ -64,7 +68,7 @@ export class TaskCreateModalComponent {
     estimatedHours: null,
     attachmentNames: [],
     tags: [],
-    projectId: 1,
+    projectId: null,
     source: ''
   });
 
@@ -185,7 +189,7 @@ export class TaskCreateModalComponent {
   }
 
   createTask() {
-    if (this.validationMessage()) {
+    if (this.saving || this.validationMessage()) {
       return;
     }
 
@@ -205,7 +209,7 @@ export class TaskCreateModalComponent {
       urgencyLevel: draft.urgencyLevel || undefined,
       securityLevel: draft.securityLevel || undefined,
       estimatedHours: draft.estimatedHours ?? undefined,
-      attachmentNames: draft.attachmentNames,
+      attachmentNames: [],
       tags: draft.tags,
       projectId: draft.projectId ?? undefined,
       parentTaskId: undefined,

@@ -1,5 +1,15 @@
 # Prompt 08 - Frontend Realtime, Notification, Collaboration, and AI UX Audit
 
+> P1-06 current update (2026-10-21): checklist integrity/normalization, DB parent progress/suggestion, auto/manual mode and scoped activity refresh are implemented. See [current rules and evidence](../progress/P1-06.md); older absent-rollup statements are historical.
+
+> P1-05 current update (2026-10-21): task/project/request main lists are bounded and use scoped server filters/search/sort with URL restoration. See [P1-05 progress and verification limits](../progress/P1-05.md); earlier unbounded main-list findings are superseded.
+
+> Current P1-04 evidence (2026-10-21): implemented typed/confirmed task lifecycle, revision, audited archive and defined duplicate contract. 103 backend tests + 1 browser E2E pass; 18 frontend tests pass. Initial bundle 392.15 kB (<500 kB); NuGet vulnerable-package scan clean. Local non-vector RLS/trigger coverage is focused, not full hosted Supabase verification. See [current progress and limits](../progress/P1-04.md). Older dated evidence below is historical.
+
+> Historical runtime baseline (2026-10-20): 91 backend tests pass including 15 HTTP/PostgreSQL integration tests; 2 frontend tests and production build pass. Existing NuGet advisory and frontend bundle warnings remain. See [current evidence and scope](11-srs-traceability-matrix.md#httpdb-baseline---2026-10-20). The original documentation-review notice below describes that earlier review only.
+
+> Historical baseline (2026-10-20): 91 backend tests (including 15 HTTP/PostgreSQL), 2 frontend tests and production build passed; advisory/bundle warnings remained. See [runtime evidence and test boundaries](11-srs-traceability-matrix.md#httpdb-baseline---2026-10-20). Older stage-specific verification below is historical.
+
 ## Scope
 
 - Source reviewed only; no application code changed.
@@ -15,8 +25,8 @@
 | Access token for realtime | None found | HTTP interceptor exists only for normal API calls | MISSING | `enterprise-task-ms/src/app/core/interceptors/auth.interceptor.ts` |
 | Subscribe by user/task/group | None found | None found | MISSING | No hub/topic subscription code found |
 | Reconnect/backoff | None found | None found | MISSING | No realtime connection lifecycle code found |
-| Cleanup on destroy/logout | None found | `AuthService.logout()` clears localStorage and routes to `/login`; no realtime cleanup exists | MISSING | `enterprise-task-ms/src/app/core/services/auth.service.ts` |
-| Task status/comment events | Backend has REST endpoints for task status/comments/subtasks/extensions | FE updates local state optimistically and reloads via REST after some actions | PARTIAL | `backend/.../TasksController.cs`, `enterprise-task-ms/src/app/core/services/task.service.ts`, `task-api.client.ts` |
+| Cleanup on destroy/logout | None found | `AuthService.logout()` calls refresh-family revocation, clears localStorage and routes to `/login`; no realtime cleanup exists | MISSING | `enterprise-task-ms/src/app/core/services/auth.service.ts` |
+| Task status/comment events | Backend has REST endpoints for task status/comments/subtasks/extensions | FE awaits mutation confirmation and reloads canonical detail; no realtime subscription | PARTIAL | `backend/.../TasksController.cs`, `enterprise-task-ms/src/app/core/services/task.service.ts`, `task-api.client.ts` |
 | Inter-department message/status events | Backend has REST endpoints for request messages/status/assign/close | FE updates local state optimistically and reloads via REST after actions | PARTIAL | `backend/.../InterDepartmentRequestsController.cs`, `inter-department-request.service.ts` |
 | Notification events | No notification controller/hub/job found | Notification model exists, service is empty, header badge is hard-coded | MISSING | `enterprise-task-ms/src/app/core/models/notification.model.ts`, `core/services/notification.service.ts`, `layout/header/header.component.html` |
 | Fallback refresh after reconnect | No reconnect flow found | Services have manual/API reload methods, but not tied to reconnect | MISSING | `task.service.ts`, `inter-department-request.service.ts` |
@@ -75,7 +85,7 @@
 
 ## Security / UX Risks
 
-- **Stale state risk:** task/request services often update local state optimistically and then call API with `.catch(() => undefined)`. If backend rejects or network fails, UI can remain stale without user-visible error. Evidence: `enterprise-task-ms/src/app/core/services/task.service.ts`, `inter-department-request.service.ts`.
+- **Stale state risk:** covered task/request API mutations now roll back and set `mutationError` on persistence failure. General task edit still remains local-only, selected reads preserve mock state, and complete error rendering is not verified. Evidence: `enterprise-task-ms/src/app/core/services/task.service.ts`, `inter-department-request.service.ts`.
 - **No realtime consistency:** there is no FE/BE realtime transport, so concurrent edits/comments/messages from other users do not appear until explicit reload/API refresh.
 - **Hard-coded notification count:** header shows unread badge `3` without service/API binding, which can mislead users during acceptance testing. Evidence: `layout/header/header.component.html`.
 - **Unauthorized UI call risk:** FE permission checks are role/department string checks and are useful for UX only. Backend authorization still matters for REST calls. Evidence: `auth.service.ts`, `task-detail-drawer.component.ts`, backend controllers with `[Authorize]`.
@@ -88,7 +98,7 @@
 
 - `dotnet build backend\EnterpriseTask\EnterpriseTask.slnx` - passed.
 - `npm.cmd run build` in `enterprise-task-ms` - passed.
-- `npm.cmd test -- --watch=false` in `enterprise-task-ms` - failed: `src/app/app.spec.ts:21` still expects an `h1` containing `Hello, enterprise-task-ms`, but the rendered app does not provide that element/text.
+- `npm.cmd test -- --watch=false` - latest recorded P1-03E result: 2 tests passed; not rerun in this review.
 
 ## Conclusion
 
@@ -96,5 +106,5 @@ Prompt 08 is **MISSING/PARTIAL overall**:
 
 - Realtime/SignalR: **MISSING**.
 - Notification UI: **MISSING**, with only a hard-coded header badge.
-- Collaboration: **PARTIAL**, because REST-based task feedback, activity timeline, subtasks, extension requests, and inter-department request messages exist, but there is no realtime delivery, mention support, upload/download, or robust error handling.
+- Collaboration: **PARTIAL**, because REST-based task feedback, activity timeline, subtasks, extension requests, and inter-department request messages exist, but there is no realtime delivery, mention support, upload/download, or complete verified UI error handling; covered REST mutations already roll back and expose error state.
 - AI UX: **MISSING**, with no Smart Task Creator, AI Summary, Risk Insight, semantic search/chatbot, or AI suggestion labeling found in frontend or backend controllers.

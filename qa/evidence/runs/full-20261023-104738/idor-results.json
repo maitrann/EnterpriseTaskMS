@@ -1,0 +1,132 @@
+﻿[
+    {
+        "name":  "admin GET IT task (sanity 200)",
+        "account":  "admin",
+        "method":  "GET",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "mgrIt GET own-dept IT task (200)",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "IDOR mgrHr GET IT task -\u003e404",
+        "account":  "mgrHr",
+        "method":  "GET",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55",
+        "status":  404,
+        "expected":  "404",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "IDOR empHr GET IT task -\u003e404",
+        "account":  "empHr",
+        "method":  "GET",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55",
+        "status":  404,
+        "expected":  "404",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "IDOR empHr PUT IT task -\u003e404/403",
+        "account":  "empHr",
+        "method":  "PUT",
+        "path":  "/tasks/cf6e4b20-0e30-4359-9413-5f2cad12ba55",
+        "status":  403,
+        "expected":  "404|403",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "IDOR mgrIt GET HR task -\u003e404",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/tasks/bc5d736f-22fa-415d-b168-d7b06347cb68",
+        "status":  404,
+        "expected":  "404",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "admin GET confidential (200)",
+        "account":  "admin",
+        "method":  "GET",
+        "path":  "/tasks/a4a8d5d7-ea2b-472f-a632-9d651ed0b4f6",
+        "status":  200,
+        "expected":  "200",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "IDOR mgrHr GET confidential -\u003e404",
+        "account":  "mgrHr",
+        "method":  "GET",
+        "path":  "/tasks/a4a8d5d7-ea2b-472f-a632-9d651ed0b4f6",
+        "status":  404,
+        "expected":  "404",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "IDOR empHr GET confidential -\u003e404",
+        "account":  "empHr",
+        "method":  "GET",
+        "path":  "/tasks/a4a8d5d7-ea2b-472f-a632-9d651ed0b4f6",
+        "status":  404,
+        "expected":  "404",
+        "result":  "PASS",
+        "detail":  ""
+    },
+    {
+        "name":  "OBSERVE mgrIt GET confidential (in-scope)",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/tasks/a4a8d5d7-ea2b-472f-a632-9d651ed0b4f6",
+        "status":  200,
+        "expected":  "observe",
+        "result":  "INFO",
+        "detail":  ""
+    },
+    {
+        "name":  "OBSERVE empIt GET confidential (in-scope, unrelated)",
+        "account":  "empIt",
+        "method":  "GET",
+        "path":  "/tasks/a4a8d5d7-ea2b-472f-a632-9d651ed0b4f6",
+        "status":  404,
+        "expected":  "observe",
+        "result":  "INFO",
+        "detail":  ""
+    },
+    {
+        "name":  "scope-leak mgrHr sees IT?",
+        "account":  "mgrHr",
+        "method":  "GET",
+        "path":  "/tasks?pageSize=100",
+        "status":  200,
+        "expected":  "leak=0",
+        "result":  "PASS",
+        "detail":  "leak=0; total=1"
+    },
+    {
+        "name":  "scope-leak mgrIt sees HR?",
+        "account":  "mgrIt",
+        "method":  "GET",
+        "path":  "/tasks?pageSize=100",
+        "status":  200,
+        "expected":  "leak=0",
+        "result":  "PASS",
+        "detail":  "leak=0; total=10"
+    }
+]

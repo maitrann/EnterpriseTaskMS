@@ -1,0 +1,149 @@
+[
+  [
+    {
+      "captured_at": "2026-10-22T07:22:52.973155Z",
+      "database_name": "postgres",
+      "version": "PostgreSQL 17.6 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit"
+    }
+  ],
+  [
+    {
+      "entity": "tasks",
+      "total": 7,
+      "active": 4
+    },
+    {
+      "entity": "subtasks",
+      "total": 4,
+      "active": 4
+    },
+    {
+      "entity": "profiles",
+      "total": 15,
+      "active": 14
+    },
+    {
+      "entity": "departments",
+      "total": 7,
+      "active": 6
+    }
+  ],
+  [
+    {
+      "id": "201a95ed-27e8-4cb9-bb13-8bcbd9fa0245",
+      "code": "CV-f390d45e6fe64db6abe1a321957da291",
+      "revision": 0,
+      "archived_at": null
+    },
+    {
+      "id": "a4a8d5d7-ea2b-472f-a632-9d651ed0b4f6",
+      "code": "QA-IT-CONF-001",
+      "revision": 1,
+      "archived_at": "2026-10-22T07:21:49.632931Z"
+    },
+    {
+      "id": "a56f436a-ef86-44e5-a88b-c7e716189992",
+      "code": "QA-IT-001",
+      "revision": 1,
+      "archived_at": "2026-10-22T07:21:48.773973Z"
+    },
+    {
+      "id": "b6eb8426-c358-4e04-97e5-5e6859f44f10",
+      "code": "CV-000003",
+      "revision": 0,
+      "archived_at": null
+    },
+    {
+      "id": "bc0e8bac-a5ae-40ae-8639-e039ffd8c6df",
+      "code": "QA-HR-001",
+      "revision": 1,
+      "archived_at": "2026-10-22T07:21:50.485423Z"
+    },
+    {
+      "id": "bc5d736f-22fa-415d-b168-d7b06347cb68",
+      "code": "CV-000002",
+      "revision": 0,
+      "archived_at": null
+    },
+    {
+      "id": "f105967e-6835-418f-a92f-14e347b40450",
+      "code": "CV-000001",
+      "revision": 0,
+      "archived_at": null
+    }
+  ],
+  [
+    {
+      "id": "f5ae1443-240d-474a-bcb4-a54aa4153600",
+      "email": "qa.admin@etms.local",
+      "department_id": 1,
+      "is_active": true,
+      "full_name": "QA Admin",
+      "role_ids": "[1]",
+      "scope_ids": "[]"
+    },
+    {
+      "id": "ceba85e8-0fb1-4fd5-99d5-b6c727075b08",
+      "email": "qa.director@etms.local",
+      "department_id": 1,
+      "is_active": true,
+      "full_name": "QA Director",
+      "role_ids": "[2]",
+      "scope_ids": "[]"
+    },
+    {
+      "id": "f334b75f-863b-4f98-982d-26b8b0e21f8b",
+      "email": "qa.employee.hr@etms.local",
+      "department_id": 2,
+      "is_active": true,
+      "full_name": "QA Employee HR",
+      "role_ids": "[4]",
+      "scope_ids": "[]"
+    },
+    {
+      "id": "4f7a020e-62f1-45e9-b339-f2d9994108ee",
+      "email": "qa.employee.it@etms.local",
+      "department_id": 1,
+      "is_active": true,
+      "full_name": "QA Employee IT",
+      "role_ids": "[4]",
+      "scope_ids": "[]"
+    },
+    {
+      "id": "3032ec57-aca2-46db-9323-12ed3f81fb8c",
+      "email": "qa.locked@etms.local",
+      "department_id": 1,
+      "is_active": false,
+      "full_name": "QA Locked",
+      "role_ids": "[4]",
+      "scope_ids": "[]"
+    },
+    {
+      "id": "d50a7d4c-da8f-4e0d-9b5f-b49b1db9631a",
+      "email": "qa.manager.hr@etms.local",
+      "department_id": 2,
+      "is_active": true,
+      "full_name": "QA Manager HR",
+      "role_ids": "[3]",
+      "scope_ids": "[2]"
+    },
+    {
+      "id": "0430c01a-69f3-403b-9a6c-281f418e1640",
+      "email": "qa.manager.it@etms.local",
+      "department_id": 1,
+      "is_active": true,
+      "full_name": "QA Manager IT",
+      "role_ids": "[3]",
+      "scope_ids": "[1]"
+    },
+    {
+      "id": "3b63e7fb-5412-4db1-bf52-4b8e29317a48",
+      "email": "qa.watcher@etms.local",
+      "department_id": 1,
+      "is_active": true,
+      "full_name": "QA Watcher",
+      "role_ids": "[5]",
+      "scope_ids": "[]"
+    }
+  ]
+]

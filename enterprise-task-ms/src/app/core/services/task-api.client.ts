@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -6,63 +6,96 @@ import { API_BASE_URL } from '../constants/app.constants';
 import { EntityId } from '../models/common-id.model';
 import { TaskFormOptions } from '../models/task-form.model';
 import { TaskActivity } from '../models/task-activity.model';
-import { Task } from '../models/task.model';
+import { ListPage, TaskListQuery } from '../models/list-page.model';
+import {
+  TaskDto, taskFromDto, TaskIdResponse, CreateTaskRequest, UpdateTaskRequest,
+  UpdateTaskStatusRequest, TransferTaskAssigneeRequest, DuplicateTaskRequest,
+  AddTaskCommentRequest, CreateTaskExtensionRequest, ReviewTaskExtensionRequest,
+  CreateSubTaskRequest, UpdateSubTaskRequest
+} from '../models/task-api.model';
 
 @Injectable({ providedIn: 'root' })
 export class TaskApiClient {
   constructor(private readonly http: HttpClient) {}
 
+  async getPage(query: TaskListQuery) {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value == null || value === '') continue;
+      if (Array.isArray(value)) { for (const id of value) params = params.append(key, id); }
+      else params = params.set(key, value);
+    }
+    const page = await firstValueFrom(this.http.get<ListPage<TaskDto>>(`${API_BASE_URL}/tasks`, { params }));
+    return { ...page, items: page.items.map(taskFromDto) };
+  }
+
   async loadSnapshot() {
     const [tasks, activities, formOptions] = await Promise.all([
-      firstValueFrom(this.http.get<Task[]>(`${API_BASE_URL}/tasks`)),
+      this.getPage({ page: 1, pageSize: 25, sort: 'createdAt', direction: 'desc' }),
       firstValueFrom(this.http.get<TaskActivity[]>(`${API_BASE_URL}/tasks/activities`)),
       firstValueFrom(this.http.get<TaskFormOptions>(`${API_BASE_URL}/tasks/form-options`))
     ]);
 
-    return { tasks, activities, formOptions };
+    return { tasks: tasks.items, activities, formOptions };
   }
 
-  createTask(payload: unknown) {
-    return firstValueFrom(this.http.post<{ id: EntityId }>(`${API_BASE_URL}/tasks`, payload));
+  async getTask(taskId: EntityId) {
+    return taskFromDto(await firstValueFrom(this.http.get<TaskDto>(`${API_BASE_URL}/tasks/${taskId}`)));
+  }
+  async getActivities(taskId: EntityId) {
+    const rows=await firstValueFrom(this.http.get<TaskActivity[]>(`${API_BASE_URL}/tasks/activities`,{params:{taskId:String(taskId)}}));
+    return rows.map(row=>({...row,createdAt:new Date(row.createdAt)}));
   }
 
-  updateTask(taskId: EntityId, payload: unknown) {
-    return firstValueFrom(this.http.put(`${API_BASE_URL}/tasks/${taskId}`, payload));
+  createTask(payload: CreateTaskRequest) {
+    return firstValueFrom(this.http.post<TaskIdResponse>(`${API_BASE_URL}/tasks`, payload));
   }
 
-  updateStatus(taskId: EntityId, payload: unknown) {
-    return firstValueFrom(this.http.post(`${API_BASE_URL}/tasks/${taskId}/status`, payload));
+  updateTask(taskId: EntityId, payload: UpdateTaskRequest) {
+    return firstValueFrom(this.http.put<void>(`${API_BASE_URL}/tasks/${taskId}`, payload));
   }
 
-  transferAssignee(taskId: EntityId, payload: unknown) {
-    return firstValueFrom(this.http.post(`${API_BASE_URL}/tasks/${taskId}/assignee`, payload));
+  setProgressMode(taskId: EntityId, payload: {autoSync: boolean; expectedRevision: number}) {
+    return firstValueFrom(this.http.put<void>(`${API_BASE_URL}/tasks/${taskId}/progress-mode`,payload));
   }
 
-  duplicateTask(taskId: EntityId, payload: unknown) {
-    return firstValueFrom(this.http.post(`${API_BASE_URL}/tasks/${taskId}/duplicate`, payload));
+  archiveTask(taskId: EntityId) {
+    return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/archive`, {}));
   }
 
-  addComment(taskId: EntityId, payload: unknown) {
-    return firstValueFrom(this.http.post(`${API_BASE_URL}/tasks/${taskId}/comments`, payload));
+  updateStatus(taskId: EntityId, payload: UpdateTaskStatusRequest) {
+    return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/status`, payload));
   }
 
-  requestExtension(taskId: EntityId, payload: unknown) {
-    return firstValueFrom(this.http.post(`${API_BASE_URL}/tasks/${taskId}/extension-requests`, payload));
+  transferAssignee(taskId: EntityId, payload: TransferTaskAssigneeRequest) {
+    return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/assignee`, payload));
   }
 
-  reviewExtension(taskId: EntityId, requestId: EntityId, payload: unknown) {
-    return firstValueFrom(this.http.post(`${API_BASE_URL}/tasks/${taskId}/extension-requests/${requestId}/review`, payload));
+  duplicateTask(taskId: EntityId, payload: DuplicateTaskRequest) {
+    return firstValueFrom(this.http.post<TaskIdResponse>(`${API_BASE_URL}/tasks/${taskId}/duplicate`, payload));
   }
 
-  createSubtask(taskId: EntityId, payload: unknown) {
-    return firstValueFrom(this.http.post(`${API_BASE_URL}/tasks/${taskId}/subtasks`, payload));
+  addComment(taskId: EntityId, payload: AddTaskCommentRequest) {
+    return firstValueFrom(this.http.post<TaskIdResponse>(`${API_BASE_URL}/tasks/${taskId}/comments`, payload));
   }
 
-  updateSubtask(taskId: EntityId, subtaskId: EntityId, payload: unknown) {
-    return firstValueFrom(this.http.put(`${API_BASE_URL}/tasks/${taskId}/subtasks/${subtaskId}`, payload));
+  requestExtension(taskId: EntityId, payload: CreateTaskExtensionRequest) {
+    return firstValueFrom(this.http.post<TaskIdResponse>(`${API_BASE_URL}/tasks/${taskId}/extension-requests`, payload));
+  }
+
+  reviewExtension(taskId: EntityId, requestId: EntityId, payload: ReviewTaskExtensionRequest) {
+    return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/extension-requests/${requestId}/review`, payload));
+  }
+
+  createSubtask(taskId: EntityId, payload: CreateSubTaskRequest) {
+    return firstValueFrom(this.http.post<TaskIdResponse>(`${API_BASE_URL}/tasks/${taskId}/subtasks`, payload));
+  }
+
+  updateSubtask(taskId: EntityId, subtaskId: EntityId, payload: UpdateSubTaskRequest) {
+    return firstValueFrom(this.http.put<void>(`${API_BASE_URL}/tasks/${taskId}/subtasks/${subtaskId}`, payload));
   }
 
   deleteSubtask(taskId: EntityId, subtaskId: EntityId) {
-    return firstValueFrom(this.http.delete(`${API_BASE_URL}/tasks/${taskId}/subtasks/${subtaskId}`));
+    return firstValueFrom(this.http.delete<void>(`${API_BASE_URL}/tasks/${taskId}/subtasks/${subtaskId}`));
   }
 }

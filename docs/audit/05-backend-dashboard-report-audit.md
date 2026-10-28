@@ -1,5 +1,19 @@
 # 05 - Backend Dashboard, Report, Export, Audit Log and Settings Audit
 
+> P1-06 current update (2026-10-21): checklist integrity/normalization, DB parent progress/suggestion, auto/manual mode and scoped activity refresh are implemented. See [current rules and evidence](../progress/P1-06.md); older absent-rollup statements are historical.
+
+> P1-05 current update (2026-10-21): task/project/request main lists are bounded and use scoped server filters/search/sort with URL restoration. See [P1-05 progress and verification limits](../progress/P1-05.md); earlier unbounded main-list findings are superseded.
+
+> Current P1-04 evidence (2026-10-21): implemented typed/confirmed task lifecycle, revision, audited archive and defined duplicate contract. 103 backend tests + 1 browser E2E pass; 18 frontend tests pass. Initial bundle 392.15 kB (<500 kB); NuGet vulnerable-package scan clean. Local non-vector RLS/trigger coverage is focused, not full hosted Supabase verification. See [current progress and limits](../progress/P1-04.md). Older dated evidence below is historical.
+
+> Historical runtime baseline (2026-10-20): 91 backend tests pass including 15 HTTP/PostgreSQL integration tests; 2 frontend tests and production build pass. Existing NuGet advisory and frontend bundle warnings remain. See [current evidence and scope](11-srs-traceability-matrix.md#httpdb-baseline---2026-10-20). The original documentation-review notice below describes that earlier review only.
+
+> Historical baseline (2026-10-20): 91 backend tests (including 15 HTTP/PostgreSQL), 2 frontend tests and production build passed; advisory/bundle warnings remained. See [runtime evidence and test boundaries](11-srs-traceability-matrix.md#httpdb-baseline---2026-10-20). Older stage-specific verification below is historical.
+
+## Administration audit update
+
+`PostgresDepartmentAdministrationCommands` writes `department.created`, `department.updated`, `department.manager_assigned` and `department.deactivated` audit entries with authenticated actor and before/after data in the same transaction as the mutation. Controller unit tests cover scope propagation/result mapping; P1-03E records a manual browser mutation check. Direct actor/before-after audit-row and failure rollback assertions now pass on disposable PostgreSQL; production RLS remains untested. User lock/role/scope audit and a general audit API/UI are still absent. The legacy department-card SLA remains hard-coded.
+
 ## 1. Dashboard Metric Matrix
 
 | Metric | Formula/query | Scope | Cache | Evidence | Status |
@@ -37,20 +51,21 @@
 
 | Audit event | Status | Evidence | Gap |
 |---|---|---|---|
-| Task create | PARTIAL | `audit_task_changes()` inserts `audit_logs` on task insert | Actor uses `auth.uid()` in DB trigger; backend direct DB connection may not populate it |
+| Task create | PARTIAL | `audit_task_changes()` inserts `audit_logs` on task insert | Task commands now set transaction-local actor context; focused production-trigger audit actor assertion passes |
 | Task update general fields | PARTIAL | Trigger only checks status, due date and priority on update | Title/description/progress/department/security/estimate changes are not audited |
-| Task delete | MISSING | No delete task endpoint; trigger does not handle delete | No delete audit |
-| Task status | PARTIAL | `audit_task_changes()` logs `task.status_changed` | Status ID mismatch risk from prompt 3; actor reliability concern |
+| Task delete | MISSING | Archive-only endpoint with explicit task.archived audit; no physical delete endpoint | Archive audit tested; physical deletion is prohibited through application |
+| Task status | PARTIAL | `audit_task_changes()` logs `task.status_changed` | Source status IDs are aligned; deployed lookup rows and trigger actor context need integration verification |
 | Task due date | PARTIAL | `audit_task_changes()` logs `task.due_date_changed` | No API search endpoint for audit |
 | Task assignee | MISSING | Assignment commands write `task_assignments`; trigger does not audit assignment table | No audit event for assign/reassign/co-assignee/watcher |
 | Task priority | PARTIAL | `audit_task_changes()` logs `task.priority_changed` | Actor reliability concern |
 | Comment/mention | MISSING | `AddCommentAsync` inserts `task_comments`; no audit insert | Comment and mention changes are not audited |
-| Role/permission changes | MISSING | No backend role/permission CRUD or audit trigger found | No audit for critical RBAC changes |
+| Role/permission changes | MISSING | User role/scope mutation endpoints exist, but no user/RBAC audit writes were found; catalog CRUD remains absent | No audit for critical RBAC changes |
 | AI request metadata | PARTIAL | `ai_request_logs` table exists | No backend AI runtime/API writes metadata |
 | Audit API search | MISSING | No audit controller/service found | No admin/manager search by user/time/entity/action |
 | User deletion of audit logs | PARTIAL | No backend delete API; DB RLS only defines select/insert policies | No API, but no explicit delete route found |
 | Sensitive value masking | MISSING | Trigger stores `to_jsonb(NEW)` for task create | No masking strategy found |
-| Reliable transaction/outbox | PARTIAL | DB trigger runs with task insert/update transaction | No outbox or retry for application-level audit events |
+| Department administration | PARTIAL | Explicit actor-bound create/update/manager/deactivate audit in the mutation transaction | Direct DB audit-row assertions pass; no general audit query API |
+| Reliable transaction/outbox | PARTIAL | Task triggers and department mutation/audit share transaction boundaries | No shared outbox or retry for other application events |
 | Console-only logging | IMPLEMENTED | No console-only audit substitute found; DB audit table exists | Coverage remains incomplete |
 
 ## 4. Settings Matrix
@@ -84,7 +99,7 @@
 |---|---|---|
 | `dotnet build backend\EnterpriseTask\EnterpriseTask.slnx` | PASS | 0 warnings, 0 errors |
 | `npm.cmd run build` in `enterprise-task-ms` | PASS | Angular production build succeeded |
-| `npm.cmd test -- --watch=false` in `enterprise-task-ms` | FAIL | `src/app/app.spec.ts` test `should render title` fails because `querySelector('h1')?.textContent` is `undefined` |
+| `npm.cmd test -- --watch=false` in `enterprise-task-ms` | HISTORICAL PASS | Latest recorded P1-03E run: 2 tests pass; not rerun in this review |
 
 ## 7. Files Reviewed
 

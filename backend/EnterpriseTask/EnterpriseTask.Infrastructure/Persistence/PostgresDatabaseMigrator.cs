@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using EnterpriseTask.Application.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace EnterpriseTask.Infrastructure.Persistence;
 
@@ -94,6 +95,9 @@ public sealed class PostgresDatabaseMigrator(
                 "No embedded migrations were found.");
         }
 
+        // DDL/backfill and ledger must commit together; also serialize competing runners.
+        await using var transaction=await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await ExecuteNonQueryAsync("SELECT pg_advisory_xact_lock(7312404);",cancellationToken);
         await ExecuteNonQueryAsync(MigrationTableSql, cancellationToken);
 
         var applied = await ReadAppliedMigrationVersionsAsync(cancellationToken);
@@ -130,6 +134,7 @@ public sealed class PostgresDatabaseMigrator(
             appliedNow.Add(migration.FileName);
         }
 
+        await transaction.CommitAsync(cancellationToken);
         return new DatabaseMigrationResult(
             true,
             true,
@@ -257,6 +262,7 @@ public sealed class PostgresDatabaseMigrator(
         }
 
         var command = connection.CreateCommand();
+        command.Transaction = dbContext.Database.CurrentTransaction?.GetDbTransaction();
         command.CommandText = sql;
         return command;
     }

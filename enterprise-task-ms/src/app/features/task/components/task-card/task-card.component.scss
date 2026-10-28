@@ -47,6 +47,13 @@
 }
 
 .task-code {
+  display: block;
+  min-width: 0;
+  max-width: 65%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 30px;
   background: #f1f5f9;
   color: #475569;
 }
@@ -96,6 +103,9 @@
 }
 
 .meta-item strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: #0f172a;
   font-size: 0.86rem;
 }

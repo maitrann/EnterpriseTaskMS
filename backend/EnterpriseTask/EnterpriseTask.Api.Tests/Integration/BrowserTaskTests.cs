@@ -1,0 +1,193 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json;
+using Microsoft.Playwright;
+using Xunit;
+
+namespace EnterpriseTask.Api.Tests.Integration;
+
+public sealed class BrowserFactAttribute : FactAttribute
+{
+    public BrowserFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("ETMS_TEST_BROWSER") != "1") Skip="Run scripts/Test-Integration.ps1 -Browser.";
+    }
+}
+
+[Collection(PostgresCollection.Name)]
+[Trait("Category","Browser")]
+public sealed class BrowserTaskTests(PostgresFixture postgres)
+{
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int,System.Collections.Concurrent.ConcurrentQueue<string>> Logs=new();
+    [BrowserFact]
+    public async Task BrowserCreatesEditsReloadsDuplicatesDragsAndArchivesAgainstRealApiAndDatabase()
+    {
+        await using var db=await postgres.CreateDatabaseAsync();await TaskLifecycleTests.PrepareAsync(db);
+        var root=new DirectoryInfo(AppContext.BaseDirectory);
+        while(root is not null && !Directory.Exists(Path.Combine(root.FullName,"enterprise-task-ms"))) root=root.Parent;
+        Assert.NotNull(root);
+        var apiOrigin=$"http://127.0.0.1:{FreePort()}";
+        var frontOrigin=$"http://127.0.0.1:{FreePort()}";
+        using var api=Start("dotnet",root!.FullName,
+            [Path.Combine(root.FullName,"backend/EnterpriseTask/EnterpriseTask.Api/bin/Debug/net10.0/EnterpriseTask.Api.dll"),"--urls",apiOrigin],
+            new(){["ASPNETCORE_ENVIRONMENT"]="Testing",["ConnectionStrings__DefaultConnection"]=db.ConnectionString,
+                ["Jwt__Secret"]="integration-only-signing-key-at-least-32-bytes-long",["Jwt__Issuer"]="EtmsIntegration",["Jwt__Audience"]="EtmsIntegrationClients",
+                ["Supabase__Url"]="",["Supabase__AnonKey"]="",["Auth__AllowProfilePasswordBypass"]="false"});
+        using var front=Start("node",Path.Combine(root.FullName,"enterprise-task-ms"),
+            ["node_modules/@angular/cli/bin/ng.js","serve","--host","127.0.0.1","--port",new Uri(frontOrigin).Port.ToString()],[]);
+        try
+        {
+            await ReadyAsync(apiOrigin+"/api/auth/me",api);await ReadyAsync(frontOrigin,front);
+            using var playwright=await Playwright.CreateAsync();
+            await using var browser=await playwright.Chromium.LaunchAsync(new(){Channel="msedge",Headless=true});
+            var page=await browser.NewPageAsync(new(){ViewportSize=new(){Width=1440,Height=1080}});
+            page.SetDefaultTimeout(30000);
+            var errors=new List<string>();page.PageError+=(_,error)=>errors.Add(error);
+            var user=JsonSerializer.Serialize(new{id=TestDatabase.Admin,username="integration-admin",email="admin@test.invalid",role="admin",departmentId=1,createdAt="2026-10-21T00:00:00Z"});
+            await page.AddInitScriptAsync($"localStorage.setItem('etms-auth-token',{JsonSerializer.Serialize(ApiFactory.Token(TestDatabase.Admin,"admin"))});localStorage.setItem('etms-auth-user',{JsonSerializer.Serialize(user)});");
+            // Transparent test proxy: forwards every business request to real Kestrel.
+            // Only local transport/CORS is adapted; no API/DB responses are mocked.
+            await page.RouteAsync("https://localhost:7154/api/**",async route=>
+            {
+                var headers=new Dictionary<string,string>{{"access-control-allow-origin",frontOrigin},{"access-control-allow-headers","authorization,content-type"},{"access-control-allow-methods","GET,POST,PUT,DELETE,OPTIONS"}};
+                if(route.Request.Method=="OPTIONS") {await route.FulfillAsync(new(){Status=204,Headers=headers});return;}
+                var response=await route.FetchAsync(new(){Url=route.Request.Url.Replace("https://localhost:7154",apiOrigin)});
+                var combined=response.Headers.ToDictionary(p=>p.Key,p=>p.Value);foreach(var pair in headers)combined[pair.Key]=pair.Value;
+                await route.FulfillAsync(new(){Response=response,Headers=combined});
+            });
+            var loaded = page.WaitForResponseAsync(r => r.Url.EndsWith("/tasks/form-options") && r.Status == 200);
+            await page.GotoAsync(frontOrigin+"/tasks");
+            await loaded;
+            await page.GetByRole(AriaRole.Button,new(){Name="Tạo công việc",Exact=true}).ClickAsync();
+            var modal=page.Locator("app-task-create-modal");
+            await modal.Locator("#task-title").FillAsync("E2E công việc có dấu");
+            await modal.Locator(".field-stack").Filter(new(){HasText="Loại công việc"}).First.GetByRole(AriaRole.Combobox).ClickAsync();
+            await page.Locator("[role='option']").Last.ClickAsync();
+            await modal.Locator("input[type='date']").Nth(1).FillAsync("2026-12-31");
+            var assigneeField=modal.Locator(".field-stack").Filter(new(){HasText="Người xử lý chính"}).First;
+            await assigneeField.GetByRole(AriaRole.Combobox).ClickAsync();
+            await page.Locator("[role='option']").Filter(new(){HasText="Người dùng kiểm thử"}).First.ClickAsync();
+            await modal.GetByRole(AriaRole.Button,new(){Name="Tạo công việc",Exact=true}).ClickAsync();
+            await Assertions.Expect(modal).ToHaveCountAsync(0);
+            await Assertions.Expect(page.Locator(".drawer h2")).ToHaveTextAsync("E2E công việc có dấu");
+            await page.Locator(".drawer .close-btn").ClickAsync();
+            var card=page.Locator("app-task-card").Filter(new(){HasText="E2E công việc có dấu"});
+            await card.GetByRole(AriaRole.Button,new(){Name="Cập nhật",Exact=true}).ClickAsync();
+            var edit=page.Locator("app-task-edit-modal");
+            await edit.Locator("#task-title").FillAsync("E2E đã sửa và lưu");
+            await edit.GetByRole(AriaRole.Button,new(){Name="Lưu thay đổi",Exact=true}).ClickAsync();
+            await Assertions.Expect(edit).ToHaveCountAsync(0);
+            await page.ReloadAsync();
+            card=page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu"});
+            await Assertions.Expect(card).ToHaveCountAsync(1);
+            await card.Locator("article").ClickAsync();
+            var checklist=page.Locator(".detail-section").Filter(new(){Has=page.GetByRole(AriaRole.Heading,new(){Name="Nhiệm vụ con",Exact=true})});
+            await checklist.Locator(".add-title").FillAsync("Nhiệm vụ con kiểm chứng E2E");
+            await checklist.GetByRole(AriaRole.Button,new(){Name="Thêm",Exact=true}).ClickAsync();
+            await Assertions.Expect(checklist.Locator(".subtask-item")).ToHaveCountAsync(1);
+            var childProgress=checklist.Locator(".subtask-item input[type='number']");
+            await childProgress.FillAsync("100");await childProgress.PressAsync("Tab");
+            await Assertions.Expect(checklist).ToContainTextAsync("Tiến độ công việc: 100%");
+            await Assertions.Expect(checklist.Locator(".subtask-hint")).ToContainTextAsync("Gửi chờ phê duyệt");
+            var mode=checklist.GetByLabel("Tự đồng bộ tiến độ công việc",new(){Exact=true});
+            await mode.UncheckAsync();
+            await Assertions.Expect(checklist).ToContainTextAsync("Cập nhật thủ công");
+            await childProgress.FillAsync("50");await childProgress.PressAsync("Tab");
+            await Assertions.Expect(checklist.Locator(".subtask-hint")).ToHaveCountAsync(0);
+            await Assertions.Expect(checklist).ToContainTextAsync("Tiến độ công việc: 100%");
+            await mode.CheckAsync();await Assertions.Expect(checklist).ToContainTextAsync("Tiến độ công việc: 50%");
+            await page.Locator(".drawer .close-btn").ClickAsync();await page.ReloadAsync();
+            await page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu"}).Locator("article").ClickAsync();
+            await Assertions.Expect(checklist).ToContainTextAsync("Tiến độ công việc: 50%");
+            await checklist.GetByRole(AriaRole.Button,new(){Name="Xóa",Exact=true}).ClickAsync();
+            await Assertions.Expect(checklist).ToContainTextAsync("Tiến độ công việc: 0%");
+            await page.GetByRole(AriaRole.Button,new(){Name="Sao chép công việc",Exact=true}).ClickAsync();
+            await Assertions.Expect(page.Locator(".drawer h2")).ToHaveTextAsync("E2E đã sửa và lưu (bản sao)");
+            await page.Locator(".drawer .close-btn").ClickAsync();
+            // Exercise the actual CDK pointer path to an allowed terminal state.
+            await page.GetByRole(AriaRole.Button,new(){Name="Tất cả",Exact=false}).Last.ClickAsync();
+            var copy=page.Locator(".task-item").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"});
+            await copy.ScrollIntoViewIfNeededAsync();
+            var from=await copy.BoundingBoxAsync();var target=await page.Locator("#task-column-2").BoundingBoxAsync();
+            Assert.NotNull(from);Assert.NotNull(target);
+            await page.Mouse.MoveAsync(from!.X+25,from.Y+25);await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(from.X+35,from.Y+35,new(){Steps=5});
+            await page.Mouse.MoveAsync(target!.X+target.Width/2,target.Y+Math.Min(target.Height/2,150),new(){Steps=25});
+            await page.WaitForTimeoutAsync(300);await page.Mouse.UpAsync();
+            var diagnostics=Path.Combine(root.FullName,".test-artifacts");Directory.CreateDirectory(diagnostics);
+            await page.ScreenshotAsync(new(){Path=Path.Combine(diagnostics,"p104-drag.png"),FullPage=true});
+            await Assertions.Expect(page.Locator("#task-column-2 app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"})).ToHaveCountAsync(1);
+            await page.ReloadAsync();await page.GetByRole(AriaRole.Button,new(){Name="Tất cả",Exact=false}).Last.ClickAsync();
+            await Assertions.Expect(page.Locator("#task-column-2 app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"})).ToHaveCountAsync(1);
+            await page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"}).Locator("article").ClickAsync();
+            await page.GetByRole(AriaRole.Button,new(){Name="Lưu trữ công việc",Exact=true}).ClickAsync();
+            await page.GetByRole(AriaRole.Button,new(){Name="Xác nhận lưu trữ",Exact=true}).ClickAsync();
+            await Assertions.Expect(page.Locator(".drawer")).ToHaveCountAsync(0);
+            await page.ReloadAsync();await page.GetByRole(AriaRole.Button,new(){Name="Tất cả",Exact=false}).Last.ClickAsync();
+            await Assertions.Expect(page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu"})).ToHaveCountAsync(1);
+            await Assertions.Expect(page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"})).ToHaveCountAsync(0);
+            Assert.Equal(1L,await db.ScalarAsync<long>("SELECT count(*) FROM tasks WHERE title='E2E đã sửa và lưu (bản sao)' AND archived_at IS NOT NULL;"));
+            Assert.Empty(errors);
+            // Server paging/search must reach records outside the first page and survive URL reload.
+            await db.ExecuteAsync($$"""
+                INSERT INTO tasks(code,title,created_by,status_id,priority_id,department_id)
+                SELECT 'E2E-PAGE-'||i,CASE WHEN i=31 THEN 'Kết quả 100% có dấu' ELSE 'Phân trang '||i END,
+                '{{TestDatabase.Admin}}',1,2,1 FROM generate_series(1,31)i;
+                """);
+            await page.GotoAsync(frontOrigin+"/tasks?view=all&pageSize=10&sort=createdAt&direction=asc");
+            await Assertions.Expect(page.Locator("app-task-card")).ToHaveCountAsync(10);
+            var firstPage=await page.Locator("app-task-card h4").AllTextContentsAsync();
+            await page.GetByRole(AriaRole.Button,new(){Name="Trang sau",Exact=true}).ClickAsync();
+            await page.WaitForURLAsync("**page=2**");
+            await Assertions.Expect(page.Locator("app-task-card")).ToHaveCountAsync(10);
+            var secondPage=await page.Locator("app-task-card h4").AllTextContentsAsync();
+            Assert.Empty(firstPage.Intersect(secondPage));
+            await page.Locator("input.search-input").FillAsync("Kết quả 100%");
+            await page.WaitForURLAsync(url=>url.Contains("search="));
+            await Assertions.Expect(page.Locator("app-task-card")).ToHaveCountAsync(1);
+            await Assertions.Expect(page.Locator("app-task-card h4")).ToHaveTextAsync("Kết quả 100% có dấu");
+            await page.ReloadAsync();
+            await Assertions.Expect(page.Locator("app-task-card h4")).ToHaveTextAsync("Kết quả 100% có dấu");
+            await page.GotoAsync(frontOrigin+"/projects?pageSize=10&search=khong-co");
+            await Assertions.Expect(page.Locator("app-server-list-controls")).ToContainTextAsync("Không có dữ liệu phù hợp.");
+            await page.GotoAsync(frontOrigin+"/inter-department-requests?pageSize=10&search=khong-co");
+            await Assertions.Expect(page.Locator("app-server-list-controls")).ToContainTextAsync("Không có dữ liệu phù hợp.");
+            Assert.Empty(errors);
+            await page.GotoAsync(frontOrigin+"/tasks?view=all&pageSize=10&search="+Uri.EscapeDataString("Kết quả 100%"));
+            await Assertions.Expect(page.Locator("app-task-card h4")).ToHaveTextAsync("Kết quả 100% có dấu");
+            var artifacts=Path.Combine(root.FullName,".test-artifacts");Directory.CreateDirectory(artifacts);
+            await page.ScreenshotAsync(new(){Path=Path.Combine(artifacts,"p104-browser.png"),FullPage=true});
+        }
+        catch(Exception error)
+        {
+            var artifacts=Path.Combine(root.FullName,".test-artifacts");Directory.CreateDirectory(artifacts);
+            await File.WriteAllTextAsync(Path.Combine(artifacts,"p105-browser-failure.txt"),error.ToString());
+            throw;
+        }
+        finally { Stop(front);Stop(api); }
+    }
+
+    private static int FreePort(){var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();var port=((IPEndPoint)listener.LocalEndpoint).Port;listener.Stop();return port;}
+    private static Process Start(string file,string directory,string[] args,Dictionary<string,string> env)
+    {
+        var start=new ProcessStartInfo(file){WorkingDirectory=directory,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
+        foreach(var arg in args)start.ArgumentList.Add(arg);foreach(var pair in env)start.Environment[pair.Key]=pair.Value;
+        var process=new Process{StartInfo=start};var log=new System.Collections.Concurrent.ConcurrentQueue<string>();
+        process.OutputDataReceived+=(_,e)=>{if(e.Data is not null)log.Enqueue(e.Data);};
+        process.ErrorDataReceived+=(_,e)=>{if(e.Data is not null)log.Enqueue(e.Data);};
+        process.Start();Logs[process.Id]=log;process.BeginOutputReadLine();process.BeginErrorReadLine();return process;
+    }
+    private static void Stop(Process process){if(!process.HasExited){process.Kill(entireProcessTree:true);process.WaitForExit(10000);}}
+    private static async Task ReadyAsync(string url,Process process)
+    {
+        using var client=new HttpClient(){Timeout=TimeSpan.FromSeconds(2)};
+        for(var i=0;i<180;i++)
+        {
+            if(process.HasExited)throw new InvalidOperationException("E2E server exited before readiness: "+string.Join("\n",Logs[process.Id].TakeLast(15)));
+            try{var response=await client.GetAsync(url);if((int)response.StatusCode<500)return;}catch(HttpRequestException){}catch(TaskCanceledException){}
+            await Task.Delay(500);
+        }
+        throw new TimeoutException("E2E server did not start.");
+    }
+}

@@ -1,3 +1,4 @@
+import { ListPage } from '../models/list-page.model';
 import { HttpClient } from '@angular/common/http';
 import { Inject, Injectable, computed, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -33,8 +34,8 @@ type RequestActionResult = {
 
 @Injectable({ providedIn: 'root' })
 export class InterDepartmentRequestService {
-  readonly departmentOptions: RequestDepartmentRef[];
-  readonly ownerOptions: RequestOwnerRef[];
+  readonly departmentOptions = signal<RequestDepartmentRef[]>([]);
+  readonly ownerOptions = signal<RequestOwnerRef[]>([]);
   readonly slaPolicies: RequestSlaPolicy[];
   readonly mockUsers: MockAuthUser[];
   readonly requests = signal<InterDepartmentRequest[]>([]);
@@ -67,24 +68,30 @@ export class InterDepartmentRequestService {
     private readonly requestDataSource: InterDepartmentRequestDataSource,
     private readonly http: HttpClient
   ) {
-    this.departmentOptions = this.requestDataSource.getDepartmentOptions();
-    this.ownerOptions = this.requestDataSource.getOwnerOptions();
+    this.departmentOptions.set(this.requestDataSource.getDepartmentOptions());
+    this.ownerOptions.set(this.requestDataSource.getOwnerOptions());
     this.slaPolicies = this.requestDataSource.getSlaPolicies();
     this.mockUsers = this.authDataSource.getMockUsers();
     this.requests.set(this.requestDataSource.getRequests());
     void this.loadFromApi();
+    void this.loadOptions();
   }
 
+  private async loadOptions() {
+    try {
+      const [departments, owners] = await Promise.all([
+        firstValueFrom(this.http.get<RequestDepartmentRef[]>(`${API_BASE_URL}/inter-department-requests/department-options`)),
+        firstValueFrom(this.http.get<RequestOwnerRef[]>(`${API_BASE_URL}/inter-department-requests/owner-options`))
+      ]);
+      this.departmentOptions.set(departments); this.ownerOptions.set(owners);
+    } catch { this.departmentOptions.set([]); this.ownerOptions.set([]); }
+  }
+  reloadPage?: () => Promise<void>;
   async loadFromApi() {
     try {
-      this.requests.set(
-        await firstValueFrom(
-          this.http.get<InterDepartmentRequest[]>(`${API_BASE_URL}/inter-department-requests`)
-        )
-      );
-    } catch {
-      // Keep mock requests while the API is offline.
-    }
+      const page = await firstValueFrom(this.http.get<ListPage<InterDepartmentRequest>>(`${API_BASE_URL}/inter-department-requests`));
+      if (!this.reloadPage) this.requests.set(page.items);
+    } catch { /* Legacy consumers retain their read-only fixtures. Paged screens expose errors. */ }
   }
 
   createRequest(payload: CreateInterDepartmentRequest): RequestActionResult {
@@ -209,7 +216,7 @@ export class InterDepartmentRequestService {
 
   assignOwner(requestId: string, ownerId: string, actor: MockAuthUser): RequestActionResult {
     const request = this.requests().find((item) => item.id === requestId);
-    const owner = this.ownerOptions.find((item) => item.id === ownerId);
+    const owner = this.ownerOptions().find((item) => item.id === ownerId);
 
     if (!request || !owner) {
       return { success: false, message: 'Không tìm thấy phiếu hoặc người xử lý.' };
@@ -432,7 +439,7 @@ export class InterDepartmentRequestService {
   }
 
   getOwnersByDepartment(departmentId: string) {
-    return this.ownerOptions.filter((owner) => owner.departmentId === departmentId);
+    return this.ownerOptions().filter((owner) => owner.departmentId === departmentId);
   }
 
   getStatusLabel(status: RequestStatus) {
@@ -482,7 +489,7 @@ export class InterDepartmentRequestService {
   ];
 
   readonly departmentSummaryFactory = (items: InterDepartmentRequest[]) =>
-    this.departmentOptions
+    this.departmentOptions()
       .map((department) => {
         const matching = items.filter((request) => request.targetDepartmentId === department.id);
 
@@ -602,7 +609,7 @@ export class InterDepartmentRequestService {
   private persistRequestMutation(operation: Promise<unknown>, rollbackRequests: InterDepartmentRequest[]) {
     this.mutationError.set(null);
     void operation
-      .then(() => this.loadFromApi())
+      .then(() => this.reloadPage ? this.reloadPage() : this.loadFromApi())
       .catch(() => {
         this.requests.set(rollbackRequests);
         this.mutationError.set('Thao tác phiếu chưa được lưu vì API từ chối hoặc mất kết nối. Trạng thái đã được hoàn tác.');

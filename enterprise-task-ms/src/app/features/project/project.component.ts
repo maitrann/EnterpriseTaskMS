@@ -1,3 +1,6 @@
+import { ServerListState } from '../../shared/ui/server-list-controls/server-list-state';
+import { ServerListControlsComponent } from '../../shared/ui/server-list-controls/server-list-controls.component';
+import { Project } from '../../core/models/project.model';
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
@@ -12,7 +15,7 @@ import { TaskDetailDrawerComponent } from '../task/components/task-detail-drawer
 @Component({
   selector: 'app-project',
   standalone: true,
-  imports: [CommonModule, RouterModule, TaskDetailDrawerComponent],
+  imports: [CommonModule, RouterModule, TaskDetailDrawerComponent, ServerListControlsComponent],
   templateUrl: './project.component.html',
   styleUrl: './project.component.scss'
 })
@@ -20,7 +23,10 @@ export class ProjectComponent {
   private readonly projectService = inject(ProjectService);
   private readonly taskService = inject(TaskService);
 
-  readonly overviews = this.projectService.overviews;
+  readonly list = new ServerListState<Project>('projects', items => items.map(p => ({ ...p,
+    startDate: p.startDate ? new Date(p.startDate) : undefined, endDate: p.endDate ? new Date(p.endDate) : undefined,
+    createdAt: new Date(p.createdAt), updatedAt: p.updatedAt ? new Date(p.updatedAt) : undefined })));
+  readonly overviews = computed(() => this.list.items().map(p => this.projectService.createOverview(p, this.taskService.tasks())));
   readonly formOptions = this.taskService.formOptions;
   readonly selectedProjectId = signal<EntityId>(1);
   readonly selectedTask = signal<Task | null>(null);
@@ -38,8 +44,8 @@ export class ProjectComponent {
 
     return [
       { label: 'Dự án', value: overviews.length, helper: 'Đang quản lý riêng theo projectId' },
-      { label: 'Công việc', value: taskCount, helper: 'Tổng số công việc trong các dự án' },
-      { label: 'Tiến độ TB', value: `${completionRate}%`, helper: 'Tổng hợp từ tiến độ công việc' }
+      { label: 'Công việc', value: taskCount, helper: 'Trong dữ liệu công việc đã tải' },
+      { label: 'Tiến độ TB', value: `${completionRate}%`, helper: 'Trong dữ liệu công việc đã tải' }
     ];
   });
 

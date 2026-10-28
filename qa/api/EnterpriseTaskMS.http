@@ -1,0 +1,197 @@
+### ETMS API — VS Code REST Client collection
+### Dùng với extension "REST Client". Chạy "Send Request" trên từng block.
+### Đăng nhập trước (lưu token), rồi các request dùng {{login.response.body.accessToken}}.
+
+@baseUrl = https://localhost:7154/api
+
+# ---- Mật khẩu test (xem ../01-test-accounts.md). Đổi email để test role khác ----
+@adminEmail = qa.admin@etms.local
+@adminPwd = Qa!Admin2026
+@mgrItEmail = qa.manager.it@etms.local
+@mgrItPwd = Qa!Manager2026
+@mgrHrEmail = qa.manager.hr@etms.local
+@empItEmail = qa.employee.it@etms.local
+@watcherEmail = qa.watcher@etms.local
+
+### === AUTH ===
+
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{adminEmail}}", "password": "{{adminPwd}}" }
+
+###
+@token = {{login.response.body.accessToken}}
+@refresh = {{login.response.body.refreshToken}}
+
+### GET me
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{token}}
+
+### Refresh (xoay vòng)
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{refresh}}" }
+
+### Logout (thu hồi family)
+POST {{baseUrl}}/auth/logout
+Content-Type: application/json
+
+{ "refreshToken": "{{refresh}}" }
+
+### Login SAI mật khẩu (kỳ vọng 401 ở đường Supabase)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{adminEmail}}", "password": "wrong-password" }
+
+### Login tài khoản khóa (kỳ vọng 401)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "qa.locked@etms.local", "password": "Qa!Locked2026" }
+
+### === TASKS ===
+
+### List mặc định (envelope items/total/page/pageSize)
+GET {{baseUrl}}/tasks?page=1&pageSize=25
+Authorization: Bearer {{token}}
+
+### List có filter + sort
+GET {{baseUrl}}/tasks?page=1&pageSize=10&statusIds=3&priorityId=3&sort=dueDate&direction=asc&search=QA
+Authorization: Bearer {{token}}
+
+### pageSize vượt max → 400
+GET {{baseUrl}}/tasks?page=1&pageSize=101
+Authorization: Bearer {{token}}
+
+### Form options
+GET {{baseUrl}}/tasks/form-options
+Authorization: Bearer {{token}}
+
+# @name createTask
+### Tạo task
+POST {{baseUrl}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "QA - Task kiểm thử",
+  "description": "Tạo bởi QA kit",
+  "departmentId": 1,
+  "priorityId": 2,
+  "dueDate": "2026-12-31"
+}
+
+###
+@taskId = {{createTask.response.body.id}}
+
+### Detail
+GET {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+
+### Update (cần expectedRevision — lấy từ detail)
+PUT {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "QA - Task kiểm thử (đã sửa)",
+  "priorityId": 3,
+  "expectedRevision": 1
+}
+
+### Đổi status
+POST {{baseUrl}}/tasks/{{taskId}}/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "statusId": 3 }
+
+### Chuyển assignee
+POST {{baseUrl}}/tasks/{{taskId}}/assignee
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "assigneeId": "00000000-0000-0000-0000-000000000000" }
+
+### Progress mode (auto/manual)
+PUT {{baseUrl}}/tasks/{{taskId}}/progress-mode
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "autoSync": false, "expectedRevision": 2 }
+
+### Thêm subtask
+POST {{baseUrl}}/tasks/{{taskId}}/subtasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "QA - Checklist item 1" }
+
+### Comment
+POST {{baseUrl}}/tasks/{{taskId}}/comments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "content": "QA comment" }
+
+### Duplicate (Tạo tương tự — bỏ người)
+POST {{baseUrl}}/tasks/{{taskId}}/duplicate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "resetPeople": true, "resetAttachments": true }
+
+### Archive (chỉ admin)
+POST {{baseUrl}}/tasks/{{taskId}}/archive
+Authorization: Bearer {{token}}
+
+### === PROJECTS / DEPARTMENTS / IDR ===
+
+### Projects
+GET {{baseUrl}}/projects?page=1&pageSize=25
+Authorization: Bearer {{token}}
+
+### Department cards (scoped)
+GET {{baseUrl}}/departments/cards
+Authorization: Bearer {{token}}
+
+### Department admin list (AdminOnly)
+GET {{baseUrl}}/departments?includeInactive=true
+Authorization: Bearer {{token}}
+
+### Tạo department
+POST {{baseUrl}}/departments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "companyId": 1, "code": "QA", "name": "QA Test Dept" }
+
+### Inter-department requests
+GET {{baseUrl}}/inter-department-requests?page=1&pageSize=25
+Authorization: Bearer {{token}}
+
+### === USERS / ROLES (AdminOnly) ===
+
+### Users
+GET {{baseUrl}}/users?page=1&pageSize=25
+Authorization: Bearer {{token}}
+
+### Roles
+GET {{baseUrl}}/roles
+Authorization: Bearer {{token}}
+
+### Permissions
+GET {{baseUrl}}/roles/permissions
+Authorization: Bearer {{token}}
+
+### === HEALTH / DEV ===
+
+### Health DB (anonymous)
+GET {{baseUrl}}/health/database
+
+### Migrate (Development)
+POST {{baseUrl}}/dev/migrate

@@ -17,19 +17,28 @@ public sealed class TasksController(
     ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<TaskDto>>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<ListPage<TaskDto>>> Get([FromQuery] TaskListQuery query, CancellationToken cancellationToken)
     {
         return TryGetActorId(out var actorUserId)
-            ? Ok(await taskQueries.GetTasksAsync(actorUserId, cancellationToken))
+            ? Ok(await taskQueries.GetTaskPageAsync(actorUserId, query, cancellationToken))
             : Unauthorized();
     }
 
     [HttpGet("activities")]
-    public async Task<ActionResult<IReadOnlyList<TaskActivityDto>>> GetActivities(CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<TaskActivityDto>>> GetActivities(CancellationToken cancellationToken, [FromQuery] Guid? taskId = null)
     {
         return TryGetActorId(out var actorUserId)
-            ? Ok(await taskQueries.GetActivitiesAsync(actorUserId, cancellationToken))
+            ? Ok(await taskQueries.GetActivitiesAsync(actorUserId, cancellationToken, taskId))
             : Unauthorized();
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<TaskDto>> GetById(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetActorId(out var actorUserId)) return Unauthorized();
+        var task = await taskQueries.GetTaskAsync(actorUserId, id, cancellationToken);
+        // Conceal the existence of inaccessible and confidential tasks.
+        return task is null ? NotFound() : Ok(task);
     }
 
     [HttpGet("form-options")]
@@ -53,7 +62,9 @@ public sealed class TasksController(
         var result = await createTaskHandler.HandleAsync(actorUserId, request, cancellationToken);
         return result.Result == TaskCommandResult.Forbidden
             ? Forbid()
-            : CreatedAtAction(nameof(Get), new { id = result.Id }, new { id = result.Id });
+            : result.Result == TaskCommandResult.Success
+                ? CreatedAtAction(nameof(GetById), new { id = result.Id }, new { id = result.Id })
+                : ToCreateActionResult(result);
     }
 
     [HttpPut("{id:guid}")]
@@ -68,6 +79,21 @@ public sealed class TasksController(
 
         return ToActionResult(await taskCommands.UpdateAsync(actorUserId, id, request, cancellationToken));
     }
+
+    [HttpPost("{id:guid}/archive")]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> Archive(Guid id, CancellationToken cancellationToken)
+        => TryGetActorId(out var actorId)
+            ? ToActionResult(await taskCommands.ArchiveAsync(actorId, id, cancellationToken))
+            : Unauthorized();
+
+    [HttpPut("{id:guid}/progress-mode")]
+    [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> SetProgressMode(Guid id, SetTaskProgressModeRequest request, CancellationToken cancellationToken)
+        => TryGetActorId(out var actorId)
+            ? ToActionResult(await taskCommands.SetProgressModeAsync(actorId,id,request,cancellationToken))
+            : Unauthorized();
 
     [HttpPost("{id:guid}/status")]
     [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]

@@ -4,5 +4,5 @@ namespace EnterpriseTask.Application.Projects;
 
 public interface IProjectQueries
 {
-    Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(UserScope scope, CancellationToken cancellationToken);
+    Task<ListPage<ProjectDto>> GetProjectsAsync(UserScope scope, ScopedListQuery query, CancellationToken cancellationToken);
 }

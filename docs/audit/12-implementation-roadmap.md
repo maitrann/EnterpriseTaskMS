@@ -11,6 +11,31 @@ This roadmap converts `docs/audit/11-srs-traceability-matrix.md` into safe, revi
 - Authorization is enforced by the API/database path. Frontend gating is usability only.
 - A work item is not done when only schema, API, or UI exists; its stated acceptance path and tests must pass.
 
+## Source Reconciliation - 2026-10-20
+
+This is an implementation plan, not a statement that every original gap still exists. Baseline gaps below describe the original audit. Current status comes from the source-reconciled [traceability matrix](11-srs-traceability-matrix.md) and its chronological implementation evidence. This documentation review reran no runtime verification and changed no application code.
+
+| Work item | Current implementation | Remaining acceptance work |
+| --- | --- | --- |
+| P0-01 | Forward SQL migrator, health/config handling, sanitized template and no-op seeder | Empty/existing DB migration and recovery integration tests |
+| P0-02 | Domain/controller test projects and corrected frontend shell tests | Focused HTTP/DB suite passes; broader authorization and automated E2E pending |
+| P0-03 | Canonical IDs, conflict mapping; local HTTP/DB close/reopen/timestamp and browser status tests pass | Broader actor/transition coverage and deployed lookup equivalence |
+| P0-04 | Refresh rotation/logout family revocation, rate limits, covered transactions and FE rollback/error state | Focused replay/concurrency/department-refresh rollback pass; limiter identity, other commands and consistent errors pending |
+| P1-01A-C | Named policies, controller adoption and domain scope tests | Focused SQL/HTTP confidential access passes; full role/scope/RLS matrix pending |
+| P1-02A-E | Admin user/role reads, lock/unlock, user role/scope grants and PrimeNG user UI | Profile create/update, role/permission editing, user/RBAC audit, integration tests |
+| P1-03A-E | Department read/write/UI, domain invariants, transaction-bound audit, controller unit tests and historical manual browser check | HTTP policy/audit lifecycle/cycle/rollback pass; broader deactivation/concurrency/RLS assertions pending |
+| P1-04 | Typed confirmed lifecycle, UUID codes, revision, archive/duplicate; 103 backend + 1 browser and 18 frontend tests pass | P1-05 paging/search, then P1-06 parent progress; hosted Supabase verification remains |
+
+Do not mark whole phases complete based on these foundations. Department UI pagination is local; user admin pagination is server-side. Historical bundle warnings and test counts are recorded in traceability evidence, not newly verified here.
+
+## HTTP/DB Baseline Update - 2026-10-20
+
+Dependency restoration is complete; a full disposable PostgreSQL run now passes 91 backend tests (72 domain, 4 controller, 15 HTTP/DB), and frontend 2 tests/build pass. See [test setup](../../backend/EnterpriseTask/EnterpriseTask.Api.Tests/README.md) and [runtime evidence](11-srs-traceability-matrix.md#httpdb-baseline---2026-10-20). The source-reconciliation table above includes the focused test progress; this section records its scope and results.
+
+P0-02/P0-04/P1-01 now have focused real HTTP/DB coverage for bearer/session validation, permission/resource denial, refresh/replay/concurrency/logout and rollback. P1-03E now has persisted department audit actor/before-after assertions and lifecycle/cycle/failure checks on an isolated PostgreSQL database. Full migration lifecycle, Supabase RLS, task triggers, broader role/scope/deactivation invariants and automated browser E2E remain open. NuGet advisories and the 582.78 kB initial bundle warning remain follow-ups, so no whole phase is marked complete.
+
+Next feature increment: P2-01 comments/mentions/visibility after P1-06 core integrity completion. P1-05 now bounds task/project/request lists; see its progress report. Extend missing integration scenarios alongside their related implementation changes.
+
 ## Delivery Order and Gates
 
 | Gate | Exit condition |
@@ -30,7 +55,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Make a clean environment start predictably without committed secrets or destructive schema resets.
 - **SRS:** NFR-01, NFR-02, TEST-01.
-- **Current gap:** Startup requires external DB/JWT values; `supabase_schema_v2_clean.sql` is destructive; no incremental migration history; `DatabaseSeeder` throws.
+- **Baseline gap (at roadmap creation):** Startup requires external DB/JWT values; `supabase_schema_v2_clean.sql` is destructive; no incremental migration history; `DatabaseSeeder` throws.
 - **Backend likely affected:** `EnterpriseTask.Api/Program.cs`, `appsettings*.json`, `EnterpriseTask.Infrastructure/Persistence/ApplicationDbContext*.cs`, `EnterpriseTask.Infrastructure/Development/DatabaseSeeder.cs`, `EnterpriseTask.Infrastructure/DependencyInjection.cs`.
 - **Frontend likely affected:** `enterprise-task-ms/src/app/core/constants/app.constants.ts` only if API base configuration is externalized.
 - **DB/migration:** Establish a versioned migration mechanism compatible with the current raw-SQL services; baseline the existing schema without dropping data; document local seed behavior.
@@ -48,7 +73,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Create a green, executable safety net before business changes.
 - **SRS:** TEST-01, RBAC-02, TASK-05, NFR-02.
-- **Current gap:** No backend test project/E2E harness; `app.spec.ts` has a stale failing assertion.
+- **Baseline gap (at roadmap creation):** No backend test project/E2E harness; `app.spec.ts` has a stale failing assertion.
 - **Backend likely affected:** Solution plus proposed Domain/Application/API integration test projects; existing `TaskWorkflowPolicy`, `TaskProgressPolicy`, handlers and controllers are subjects, not production refactors.
 - **Frontend likely affected:** `enterprise-task-ms/src/app/app.spec.ts`; proposed focused component tests.
 - **DB/migration:** Test database fixture only; no production schema change.
@@ -66,7 +91,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Eliminate the critical mismatch between C# numeric status IDs and SQL seed ordering.
 - **SRS:** TASK-03, JOB-02.
-- **Current gap:** `TaskStatusIds`/`TaskWorkflowPolicy` IDs conflict with seeded lookup rows; reopen is unreachable; `closed_at` is not reliably maintained.
+- **Baseline gap (at roadmap creation):** `TaskStatusIds`/`TaskWorkflowPolicy` IDs conflict with seeded lookup rows; reopen is unreachable; `closed_at` is not reliably maintained.
 - **Backend likely affected:** `EnterpriseTask.Domain/Tasks/TaskStatusIds.cs`, `TaskWorkflowPolicy.cs`, `EnterpriseTask.Application/Tasks/UpdateTaskStatusHandler.cs`, `EnterpriseTask.Infrastructure/Tasks/PostgresTaskCommands.cs`, `PostgresTaskQueries.cs`.
 - **Frontend likely affected:** `core/constants/task-status.constants.ts`, task models and task-detail action controls.
 - **DB/migration:** Stabilize immutable status codes/IDs and closure timestamps with an incremental migration if data differs.
@@ -84,7 +109,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Close immediate session/brute-force/partial-write risks and stop silent mutation failures.
 - **SRS:** AUTH-02, NFR-02, NFR-03.
-- **Current gap:** No refresh/revoke/rate limit; multi-step raw SQL has no explicit transaction; FE catches and ignores mutation errors.
+- **Baseline gap (at roadmap creation):** No refresh/revoke/rate limit; multi-step raw SQL has no explicit transaction; FE catches and ignores mutation errors.
 - **Backend likely affected:** `Program.cs`, `AuthController.cs`, `IAuthService.cs`, `JwtAuthService.cs`, persistence command bases, `PostgresTaskCommands.cs`, `PostgresInterDepartmentRequestCommands.cs`.
 - **Frontend likely affected:** `auth.service.ts`, `auth.interceptor.ts`, task/request services and affected components' error states.
 - **DB/migration:** Refresh-session/revocation table and indexes; no secrets stored in plaintext; transaction changes need no schema migration.
@@ -104,7 +129,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Make authorization rules consistent and independently testable across APIs.
 - **SRS:** RBAC-02, TASK-05, NFR-02.
-- **Current gap:** Generic `[Authorize]` plus per-command SQL checks; no named policies or broad IDOR suite.
+- **Baseline gap (at roadmap creation):** Generic `[Authorize]` plus per-command SQL checks; no named policies or broad IDOR suite.
 - **Backend likely affected:** `Program.cs`, `ControllerScopeExtensions.cs`, `HttpCurrentUserContext.cs`, task/request access and policy query classes, controllers.
 - **Frontend likely affected:** `role.guard.ts`, `auth.service.ts`, routes only for UX alignment.
 - **DB/migration:** No required schema change; validate RLS/helper behavior under backend connection context.
@@ -122,7 +147,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Manage users, lock state, roles, grants and department scopes through the product.
 - **SRS:** USER-01, RBAC-01, RBAC-02.
-- **Current gap:** Tables/seeds exist; no commands/controllers/UI; empty `user.service.ts` and `role.service.ts`.
+- **Baseline gap (at roadmap creation):** Tables/seeds exist; no commands/controllers/UI; empty `user.service.ts` and `role.service.ts`.
 - **Backend likely affected:** Proposed Application/Infrastructure Users and Roles modules, new controllers, `DependencyInjection.cs`; `JwtAuthService.cs` for active-user enforcement.
 - **Frontend likely affected:** Existing empty user/role services, `role.guard.ts`, `app.routes.ts`, sidebar; proposed admin components.
 - **DB/migration:** Audit metadata/indexes or token invalidation version if required; preserve existing role/permission seed keys.
@@ -141,7 +166,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Add authorized department CRUD, hierarchy and manager assignment.
 - **SRS:** DEPT-01.
-- **Current gap:** `GET /api/departments/cards` is read-only and does not consistently exclude inactive rows.
+- **Baseline gap (at roadmap creation):** `GET /api/departments/cards` is read-only and does not consistently exclude inactive rows.
 - **Backend likely affected:** `DepartmentsController.cs`, Application Department contracts, `PostgresDepartmentQueries.cs`; proposed command class; DI.
 - **Frontend likely affected:** `department.service.ts`, department component, app route/menu if edit screen is separated.
 - **DB/migration:** Add/validate indexes and hierarchy-cycle constraint strategy; use inactive state instead of destructive delete.
@@ -164,7 +189,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Finish task detail/update/delete behavior and remove local-only success paths.
 - **SRS:** TASK-01, TASK-02, TASK-06.
-- **Current gap:** No `GET /{id}` or delete; timestamp code can collide; general FE edit may remain local; payloads use `unknown`.
+- **Baseline gap (at roadmap creation):** No `GET /{id}` or delete; timestamp code can collide; general FE edit may remain local; payloads use `unknown`.
 - **Backend likely affected:** `TasksController.cs`, task DTOs/interfaces/handlers, `PostgresTaskQueries.cs`, `PostgresTaskCommands.cs`.
 - **Frontend likely affected:** `task-api.client.ts`, `task.service.ts`, task models, create/edit/detail components.
 - **DB/migration:** Collision-safe code generation (sequence/function/UUID-backed scheme); decide audited soft delete versus explicit no-delete policy.
@@ -178,11 +203,17 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 - **Definition of Done:** No `unknown` at task API boundary and no task mutation reports success before confirmed persistence.
 - **Suggested commit boundary:** Typed detail/update first; archive/delete and duplicate semantics separately.
 
+#### P1-04A - Completed Increment (2026-10-21)
+
+Scoped detail GET, typed TaskApiClient commands, confirmed general edit with loading/error/draft retention, edit validation, assignment-change authorization and security/confidential flag synchronization are implemented. New tests prove fresh-client readback and late-write rollback; full backend 98 tests and frontend 14 tests pass. See [P1-04 completed/remaining work](../progress/P1-04.md) and [traceability evidence](11-srs-traceability-matrix.md#p1-04a---typed-detail-and-persistent-edit---2026-10-21).
+
+P1-04 completion (2026-10-21): UUID-backed unique codes, audited archive-only policy, defined duplicate resets, confirmed remaining mutations/drag-drop, stale revision and parent-cycle guards are implemented. Browser E2E and focused local non-vector RLS/trigger tests pass. See [current evidence and boundaries](../progress/P1-04.md). P1-05 has since implemented bounded scoped main lists; next is P1-06. Full hosted Supabase verification remains separate.
+
 ### P1-05 - Scoped Paging, Filtering and Keyword Search
 
 - **Goal:** Replace unbounded client-only list operations with server contracts.
 - **SRS:** TASK-04, SEARCH-01, NFR-01.
-- **Current gap:** Task/request/project lists are unbounded; task board filters loaded rows only.
+- **Baseline gap (at roadmap creation):** Task/request/project lists are unbounded; task board filters loaded rows only.
 - **Backend likely affected:** query DTOs/interfaces, `PostgresTaskQueries.cs`, request/project queries and controllers.
 - **Frontend likely affected:** task board, `task-api.client.ts`, task/request/project services and pagination controls.
 - **DB/migration:** Add only indexes justified by `EXPLAIN` for scope + status/due/department/assignee/text/order predicates.
@@ -196,11 +227,13 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 - **Definition of Done:** Main lists are bounded and representative query plans are documented.
 - **Suggested commit boundary:** Tasks first; requests/projects in follow-up commits using the same contract.
 
+P1-05 implementation (2026-10-21): task/project/request lists use bounded envelopes, shared scope/count predicates, repeatable-read snapshots, stable sort, server filters/search and URL state. Main list controls expose totals/loading/errors; SQL plans are documented on representative local data. See [P1-05 evidence and limits](../progress/P1-05.md). Department admin pagination and server aggregates remain separate.
+
 ### P1-06 - Subtask Integrity and Parent Progress
 
 - **Goal:** Make subtask updates transactional and derive parent progress/completion suggestion.
 - **SRS:** SUBTASK-01, SUBTASK-02.
-- **Current gap:** CRUD exists, but parent aggregation/suggestion does not; due rule depends on unverified DB auth helpers.
+- **Baseline gap (at roadmap creation):** CRUD exists, but parent aggregation/suggestion does not; due rule depends on unverified DB auth helpers.
 - **Backend likely affected:** `TasksController.cs`, task command DTOs, `PostgresTaskCommands.cs`, `TaskProgressPolicy.cs`.
 - **Frontend likely affected:** task detail drawer, subtask and task models, activity timeline.
 - **DB/migration:** Trigger or application-owned aggregate, chosen once; enforce due-date rule consistently and prevent cycles if nesting remains supported.
@@ -214,13 +247,15 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 - **Definition of Done:** Parent state cannot drift from committed subtasks and tests cover concurrency.
 - **Suggested commit boundary:** Aggregate/integrity behavior plus UI adoption.
 
+P1-06 implementation (2026-10-21): migration 0006 owns checklist normalization and statement-level parent rollup, with transaction locks, mode/revision API, explicit clearing, due/assignment/frozen-parent guards, audit/timeline and confirmed UI readback. See [P1-06 evidence and exact rules](../progress/P1-06.md). This covers flat checklist aggregation, not recursive task-tree progress.
+
 ## Phase 2 - Collaboration
 
 ### P2-01 - Comments, Mentions and Note Visibility
 
 - **Goal:** Turn basic feedback into authorized comments with mentions and internal/public semantics.
 - **SRS:** COLLAB-01, COLLAB-02.
-- **Current gap:** Comment endpoint/composer exists; no mention parsing, visibility, threading or recipient events.
+- **Baseline gap (at roadmap creation):** Comment endpoint/composer exists; no mention parsing, visibility, threading or recipient events.
 - **Backend likely affected:** `TasksController.cs`, task DTOs/commands; proposed Collaboration application/infrastructure module.
 - **Frontend likely affected:** task detail drawer, comment/activity models and timeline component.
 - **DB/migration:** Add/validate comment visibility, mention join and reply relation; indexes by task/time.
@@ -238,7 +273,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Implement actual authorized upload/download/delete with storage lifecycle.
 - **SRS:** FILE-01.
-- **Current gap:** Attachment schema/name placeholders exist; no bytes, storage provider or API/UI.
+- **Baseline gap (at roadmap creation):** Attachment schema/name placeholders exist; no bytes, storage provider or API/UI.
 - **Backend likely affected:** Proposed Files application/infrastructure module and controller, `DependencyInjection.cs`; task access reader reused.
 - **Frontend likely affected:** attachment model, task create/edit/detail components and proposed attachment service.
 - **DB/migration:** Store generated object key, original name, type, size, hash, scan/status and owner/reference; indexes and cleanup state.
@@ -256,7 +291,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Capture and query important changes consistently.
 - **SRS:** AUDIT-01.
-- **Current gap:** DB trigger covers limited task fields; assignment/RBAC/settings/file events and query UI are absent.
+- **Baseline gap (at roadmap creation):** DB trigger covers limited task fields; assignment/RBAC/settings/file events and query UI are absent.
 - **Backend likely affected:** Proposed Audit application/infrastructure service/controller; task/request/user/role/department/file commands call it.
 - **Frontend likely affected:** activity timeline and proposed scoped audit screen/service.
 - **DB/migration:** Normalize event type, actor, entity, correlation, before/after metadata with redaction; indexes and retention fields.
@@ -274,7 +309,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Deliver persistent read/unread notifications, live updates and controlled fallback.
 - **SRS:** NOTIF-01, NOTIF-02.
-- **Current gap:** Tables exist; service empty; badge hard-coded; no API, SignalR or email provider.
+- **Baseline gap (at roadmap creation):** Tables exist; service empty; badge hard-coded; no API, SignalR or email provider.
 - **Backend likely affected:** Proposed Notifications module/controller/hub, `Program.cs`, `DependencyInjection.cs`; event sources in task/comment/request commands.
 - **Frontend likely affected:** `notification.service.ts`, notification model, header, app/auth lifecycle; proposed list/dropdown.
 - **DB/migration:** Validate recipient/read/deduplication/outbox/preferences indexes and delivery-attempt fields.
@@ -294,7 +329,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Execute time-based rules reliably in UTC.
 - **SRS:** JOB-01, JOB-02, REQUEST-02.
-- **Current gap:** Due/overdue/SLA fields exist; no hosted worker, schedule, dedupe or escalation.
+- **Baseline gap (at roadmap creation):** Due/overdue/SLA fields exist; no hosted worker, schedule, dedupe or escalation.
 - **Backend likely affected:** Proposed Jobs application/infrastructure services/hosted worker, task/request commands, `Program.cs`/DI.
 - **Frontend likely affected:** task/request status and SLA indicators only.
 - **DB/migration:** Job lease/checkpoint and unique dedupe keys; indexes for due/overdue/SLA batch selection.
@@ -312,7 +347,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Provide scoped personal, manager and admin aggregates from bounded server queries.
 - **SRS:** DASH-01, DASH-02, DASH-03.
-- **Current gap:** FE computes KPIs from loaded tasks; department cards are not a full dashboard.
+- **Baseline gap (at roadmap creation):** FE computes KPIs from loaded tasks; department cards are not a full dashboard.
 - **Backend likely affected:** Proposed Dashboard application/infrastructure queries/controller; reuse scope services.
 - **Frontend likely affected:** dashboard component/service and department cards.
 - **DB/migration:** Add indexes/materialization only after query-plan evidence; document freshness if cached.
@@ -330,7 +365,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Add scoped report preview and bounded exports that match filters.
 - **SRS:** REPORT-01, REPORT-02.
-- **Current gap:** Disabled menu, empty service, no backend report/export path.
+- **Baseline gap (at roadmap creation):** Disabled menu, empty service, no backend report/export path.
 - **Backend likely affected:** Proposed Reports module/controller/exporters and DI.
 - **Frontend likely affected:** `report.service.ts`, sidebar/routes and proposed report screen.
 - **DB/migration:** Usually none beyond P1-05 indexes; optional export job metadata for large asynchronous exports.
@@ -350,7 +385,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Introduce a provider-neutral, failure-tolerant AI foundation and editable task draft.
 - **SRS:** AI-01, NFR-03, NFR-04.
-- **Current gap:** AI settings/log schema exists; no provider/service/API/UI or confirmation contract.
+- **Baseline gap (at roadmap creation):** AI settings/log schema exists; no provider/service/API/UI or confirmation contract.
 - **Backend likely affected:** Proposed AI Application/Infrastructure provider, policy/logging and controller; DI/config.
 - **Frontend likely affected:** task create modal and proposed AI service/models.
 - **DB/migration:** Validate request log fields, retention/redaction, model/config version and cost/latency metadata; never store raw secrets.
@@ -368,7 +403,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Summarize only tasks and collaboration data the actor may view.
 - **SRS:** AI-02, NFR-03.
-- **Current gap:** Insight summary column/RLS exists; no runtime path.
+- **Baseline gap (at roadmap creation):** Insight summary column/RLS exists; no runtime path.
 - **Backend likely affected:** AI module, task access reader/queries, proposed AI controller/cache policy.
 - **Frontend likely affected:** task detail drawer and AI service.
 - **DB/migration:** Insight version/source hash/expiry if caching; redacted request logs.
@@ -386,7 +421,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Return explainable, non-mutating priority/risk suggestions with explicit human adoption.
 - **SRS:** AI-03, NFR-04.
-- **Current gap:** Insight fields exist; no inference/UI/confirmation.
+- **Baseline gap (at roadmap creation):** Insight fields exist; no inference/UI/confirmation.
 - **Backend likely affected:** AI module/controller and task access/query services.
 - **Frontend likely affected:** create/edit/detail components and AI service/models.
 - **DB/migration:** Version/confidence/rationale/suggested action and accepted/rejected feedback if retained.
@@ -406,7 +441,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Rank eligible assignees without bypassing scope or automatically assigning.
 - **SRS:** AI-04.
-- **Current gap:** Feature setting only; no candidate retrieval/ranking/UI.
+- **Baseline gap (at roadmap creation):** Feature setting only; no candidate retrieval/ranking/UI.
 - **Backend files likely affected:** Proposed AI assignment service/controller; existing task policy queries/commands and DI registrations.
 - **Frontend files likely affected:** Task create/edit assignee controls and proposed AI assignment service/model.
 - **DB/migration:** Optional workload/skill feature tables only with validated source/retention.
@@ -424,7 +459,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Build an access-preserving embedding lifecycle and semantic task search.
 - **SRS:** AI-05.
-- **Current gap:** pgvector/table exist, HNSW index commented, no writer/query/provider.
+- **Baseline gap (at roadmap creation):** pgvector/table exist, HNSW index commented, no writer/query/provider.
 - **Backend files likely affected:** Proposed Search/AI indexing services, worker and controller; task/comment access services.
 - **Frontend files likely affected:** Header search, task board search and proposed semantic search result UI/service.
 - **DB/migration:** Chunk provenance/version/deletion, embedding dimensions/provider, HNSW after measured data, secure backfill/checkpoint.
@@ -442,7 +477,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Answer internal questions with citations from authorized retrieval only.
 - **SRS:** AI-06.
-- **Current gap:** No conversation, retrieval, citation or UI path.
+- **Baseline gap (at roadmap creation):** No conversation, retrieval, citation or UI path.
 - **Backend files likely affected:** Proposed chatbot service/controller; reuse P5-02 retriever and P4-01 provider.
 - **Frontend files likely affected:** Proposed chatbot route/component/service; header/sidebar entry if enabled.
 - **DB/migration:** Optional bounded conversation metadata with retention/delete controls; avoid storing full sensitive prompts by default.
@@ -460,7 +495,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Suggest request/task classification with confidence and human override.
 - **SRS:** AI-07.
-- **Current gap:** Request classification columns exist; no classifier writes them.
+- **Baseline gap (at roadmap creation):** Request classification columns exist; no classifier writes them.
 - **Backend files likely affected:** Proposed AI classification service/controller; request/task command integration.
 - **Frontend files likely affected:** Inter-department request component and proposed classification review UI.
 - **DB/migration:** Model/version/confidence/review outcome fields and audit event if existing columns are insufficient.
@@ -478,7 +513,7 @@ Do not start Phase 4 before Phase 0 authorization tests and Phase 2 audit contro
 
 - **Goal:** Ingest an authorized meeting/email source into a reviewable task draft.
 - **SRS:** AI-08, NFR-04.
-- **Current gap:** Only generic task source fields; no connector, consent, ingestion or dedupe.
+- **Baseline gap (at roadmap creation):** Only generic task source fields; no connector, consent, ingestion or dedupe.
 - **Backend files likely affected:** Proposed connector/ingestion module and AI draft orchestration; task create endpoint integration only after confirmation.
 - **Frontend files likely affected:** Task create UI/source review screen and proposed connector consent/status components.
 - **DB/migration:** External source identity, consent/ownership, dedupe hash, ingestion status and retention; encrypt provider tokens outside business tables.

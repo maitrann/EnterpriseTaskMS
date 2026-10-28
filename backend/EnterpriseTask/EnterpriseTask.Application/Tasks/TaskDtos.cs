@@ -33,7 +33,8 @@ public sealed record TaskDto(
     decimal? EstimatedHours,
     decimal? ActualHours,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    long Revision = 0);
 
 public sealed record SubTaskDto(
     Guid Id,

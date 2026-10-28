@@ -1,5 +1,15 @@
 # 06 - Backend AI, AI Safety and Search Audit
 
+> P1-06 current update (2026-10-21): checklist integrity/normalization, DB parent progress/suggestion, auto/manual mode and scoped activity refresh are implemented. See [current rules and evidence](../progress/P1-06.md); older absent-rollup statements are historical.
+
+> P1-05 current update (2026-10-21): task/project/request main lists are bounded and use scoped server filters/search/sort with URL restoration. See [P1-05 progress and verification limits](../progress/P1-05.md); earlier unbounded main-list findings are superseded.
+
+> Current P1-04 evidence (2026-10-21): implemented typed/confirmed task lifecycle, revision, audited archive and defined duplicate contract. 103 backend tests + 1 browser E2E pass; 18 frontend tests pass. Initial bundle 392.15 kB (<500 kB); NuGet vulnerable-package scan clean. Local non-vector RLS/trigger coverage is focused, not full hosted Supabase verification. See [current progress and limits](../progress/P1-04.md). Older dated evidence below is historical.
+
+> Historical runtime baseline (2026-10-20): 91 backend tests pass including 15 HTTP/PostgreSQL integration tests; 2 frontend tests and production build pass. Existing NuGet advisory and frontend bundle warnings remain. See [current evidence and scope](11-srs-traceability-matrix.md#httpdb-baseline---2026-10-20). The original documentation-review notice below describes that earlier review only.
+
+> Historical baseline (2026-10-20): 91 backend tests (including 15 HTTP/PostgreSQL), 2 frontend tests and production build passed; advisory/bundle warnings remained. See [runtime evidence and test boundaries](11-srs-traceability-matrix.md#httpdb-baseline---2026-10-20). Older stage-specific verification below is historical.
+
 ## 1. AI Feature Matrix
 
 | AI feature | Status | Endpoint | Service/provider | Authorization | Validation | Logging | UI integration evidence |
@@ -97,7 +107,7 @@ Schema-level data that appears intended for AI/search:
 
 | Area | Evidence |
 |---|---|
-| Backend controllers | Only auth, tasks, departments, projects, inter-department requests, health, dev controllers were found; no AI/search controller |
+| Backend controllers | Auth, users, roles, tasks, departments, projects, inter-department requests, health and development controllers exist; no AI/search controller |
 | Backend packages | No OpenAI, Azure OpenAI, Semantic Kernel, vector/search provider, resilience or AI SDK package found |
 | Backend runtime search | `TasksController.Get` and `ITaskQueries.GetTasksAsync` do not accept search/filter parameters |
 | Frontend search | `TaskBoardComponent.filteredTasks` performs client-side title/description search |
@@ -105,7 +115,7 @@ Schema-level data that appears intended for AI/search:
 | DB vector extension | `CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions` |
 | DB vector index | HNSW index exists only as commented SQL |
 | DB policies | AI settings/logs/insights/embeddings have RLS policies |
-| Tests | No backend AI/search tests found; frontend test suite unrelated and currently failing title test |
+| Tests | No backend AI/search tests found; frontend shell tests are unrelated and passed in the latest recorded P1-03E run |
 
 ## 8. Build and Test Result
 
@@ -113,7 +123,7 @@ Schema-level data that appears intended for AI/search:
 |---|---|---|
 | `dotnet build backend\EnterpriseTask\EnterpriseTask.slnx` | PASS | 0 warnings, 0 errors |
 | `npm.cmd run build` in `enterprise-task-ms` | PASS | Angular production build succeeded |
-| `npm.cmd test -- --watch=false` in `enterprise-task-ms` | FAIL | `src/app/app.spec.ts` test `should render title` fails because `querySelector('h1')?.textContent` is `undefined` |
+| `npm.cmd test -- --watch=false` in `enterprise-task-ms` | HISTORICAL PASS | Latest recorded P1-03E run: 2 tests pass; not rerun in this review |
 
 ## 9. Files Reviewed
 
