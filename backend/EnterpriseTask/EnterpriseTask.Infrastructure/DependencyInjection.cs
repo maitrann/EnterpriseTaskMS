@@ -45,6 +45,11 @@ public static class DependencyInjection
             }
         });
 
+        var maxBytes = configuration["Attachments:MaxBytes"] is {} configuredLimit ? long.Parse(configuredLimit, System.Globalization.CultureInfo.InvariantCulture) : 10 * 1024 * 1024;
+        if (maxBytes < 1 || maxBytes > 10 * 1024 * 1024) throw new InvalidOperationException("Attachments:MaxBytes must be between 1 and 10485760.");
+        services.AddSingleton(new AttachmentLimits(maxBytes));
+        services.AddHttpClient<IAttachmentStorage, SupabaseAttachmentStorage>(client => client.Timeout = TimeSpan.FromSeconds(60))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<ITaskQueries, PostgresTaskQueries>();
         services.AddScoped<ITaskCommands, PostgresTaskCommands>();
         services.AddScoped<ITaskAccessReader, PostgresTaskAccessReader>();
