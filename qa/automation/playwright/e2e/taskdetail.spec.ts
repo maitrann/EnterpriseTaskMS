@@ -112,21 +112,21 @@ test.describe('TC-UI-TASKDETAIL', () => {
     await shot(page, 'TC-UI-TD-06');
   });
 
-  test('TC-UI-TD-07 gui phan hoi', async ({ page }) => {
+  test('TC-UI-TD-07 gui phan hoi (comment trong drawer)', async ({ page }) => {
+    // P2-01: khoi "Phan hoi xu ly" cu (processingNotes/.response-list) da duoc thay bang
+    // <app-task-comments>. Gui phan hoi = tao 1 comment, hien trong danh sach comment.
     await loginAs(page, 'mgrIt');
-    // Khoanh vung ve task QA PW-TASK-001 thay vi .task-item.first() (tranh mutate task that).
     await page.goto('/tasks?view=all');
     const targetCard = page.locator('.task-item', { hasText: 'PW-TASK-001' }).first();
     await expect(targetCard).toBeVisible();
     await targetCard.locator('.title').click();
-    await expect(page.getByRole('heading', { name: 'Nhiệm vụ con' })).toBeVisible();
+    await expect(page.locator('app-task-comments .comments')).toBeVisible();
     const feedbackText = 'Phản hồi kiểm thử UI ' + Date.now();
-    const feedbackInput = page.locator('textarea[placeholder="Nhập nội dung phản hồi"]');
-    await feedbackInput.fill(feedbackText);
+    await page.locator('#task-comment-content').fill(feedbackText);
     await page.getByRole('button', { name: 'Gửi phản hồi' }).click();
-    // Phan hoi phai xuat hien trong muc "Phan hoi xu ly" (processingNotes), khong chi tieu de section.
-    await expect(page.locator('.response-list')).toContainText(feedbackText);
-    await expect(feedbackInput).toHaveValue('');
+    await expect(page.getByText('Đã gửi bình luận.')).toBeVisible();
+    await expect(page.locator('app-task-comments .comment .comment-content', { hasText: feedbackText })).toBeVisible();
+    await expect(page.locator('#task-comment-content')).toHaveValue('');
     await shot(page, 'TC-UI-TD-07');
   });
 
