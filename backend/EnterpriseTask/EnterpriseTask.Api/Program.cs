@@ -16,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddHostedService<EnterpriseTask.Api.Services.AttachmentCleanupWorker>();
 builder.Services.AddScoped<ICurrentUserContext, HttpCurrentUserContext>();
 builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsDevelopment());
@@ -82,6 +83,11 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddConcurrencyLimiter("AttachmentUpload", limiter =>
+    {
+        limiter.PermitLimit = 4;
+        limiter.QueueLimit = 0;
+    });
     options.AddPolicy("AuthLogin", context =>
         RateLimitPartition.GetFixedWindowLimiter(
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",

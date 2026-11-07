@@ -12,7 +12,7 @@ public sealed class SupabaseAttachmentStorageTests
     private const string Key="tasks/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccc";
     private sealed class Handler : HttpMessageHandler
     {
-        public bool Public,Fail,Redirect;
+        public bool Public,Fail,Redirect,Stall,BodyReadStarted;
         public List<(string Method,string Path,string? Authorization,string? ApiKey,byte[]? Body)> Requests=[];
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
         {
@@ -21,8 +21,13 @@ public sealed class SupabaseAttachmentStorageTests
             if(Redirect)return new(HttpStatusCode.Redirect);
             return request.RequestUri.AbsolutePath.Contains("/bucket/")
               ? new(HttpStatusCode.OK) {Content=JsonContent.Create(new { @public=Public })}
-              : new(HttpStatusCode.OK) {Content=new ByteArrayContent([1,2,3])};
+              : new(HttpStatusCode.OK) {Content=Stall ? new StreamContent(new StalledStream(()=>BodyReadStarted=true)) : new ByteArrayContent([1,2,3])};
         }
+    }
+    private sealed class StalledStream(Action started) : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default)
+        { started();try {await Task.Delay(Timeout.Infinite,token);} catch(OperationCanceledException) {throw new OperationCanceledException(token);} return 0; }
     }
     private static SupabaseAttachmentStorage Create(Handler handler,string key="sb_secret_test_only") => new(new HttpClient(handler),new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>
     { ["Supabase:Url"]="https://storage.invalid",["Supabase:ServiceRoleKey"]=key,["Supabase:StorageBucket"]="task-attachments" }).Build());
@@ -53,4 +58,15 @@ public sealed class SupabaseAttachmentStorageTests
         handler.Fail=true;await Assert.ThrowsAsync<AttachmentStorageException>(()=>storage.PutAsync(Key,[1],"text/plain",default));
         handler.Fail=false;handler.Redirect=true;await Assert.ThrowsAsync<AttachmentStorageException>(()=>storage.ReadAsync(Key,100,default));
     }
+    [Fact]
+    public async Task DownloadBodyHasADeadlineAfterHeadersHaveArrived()
+    {
+        var handler=new Handler{Stall=true};
+        var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>
+            {["Supabase:Url"]="https://storage.invalid",["Supabase:ServiceRoleKey"]="sb_secret_test_only"}).Build();
+        var storage=new SupabaseAttachmentStorage(new HttpClient(handler){Timeout=TimeSpan.FromSeconds(1)},config);
+        await Assert.ThrowsAsync<AttachmentStorageException>(()=>storage.ReadAsync(Key,100,default));
+        Assert.True(handler.BodyReadStarted);
+    }
+
 }

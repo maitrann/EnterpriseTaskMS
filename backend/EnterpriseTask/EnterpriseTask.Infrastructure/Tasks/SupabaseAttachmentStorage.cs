@@ -48,6 +48,10 @@ public sealed class SupabaseAttachmentStorage(HttpClient http, IConfiguration co
     }
     public async Task<byte[]> ReadAsync(string key, long maxBytes, CancellationToken token)
     {
+        // ResponseHeadersRead ends HttpClient.Timeout coverage at the headers; bound the body too.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(http.Timeout == Timeout.InfiniteTimeSpan ? TimeSpan.FromSeconds(60) : http.Timeout);
+        token = deadline.Token;
         ValidateKey(key);
         await RequirePrivateBucket(token);
         using var request = Request(HttpMethod.Get, "object/authenticated/{bucket}/" + key);
@@ -65,7 +69,7 @@ public sealed class SupabaseAttachmentStorage(HttpClient http, IConfiguration co
             }
             return output.ToArray();
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException) { throw new AttachmentStorageException(); }
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException) { throw new AttachmentStorageException(); }
     }
     private async Task RequirePrivateBucket(CancellationToken token)
     {
@@ -78,7 +82,7 @@ public sealed class SupabaseAttachmentStorage(HttpClient http, IConfiguration co
             if (!json.RootElement.TryGetProperty("public", out var flag) || flag.ValueKind != JsonValueKind.False)
                 throw new AttachmentStorageException();
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException or JsonException) { throw new AttachmentStorageException(); }
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or JsonException) { throw new AttachmentStorageException(); }
     }
     private async Task SendAsync(HttpRequestMessage request, CancellationToken token, bool allowMissing = false)
     {
@@ -88,6 +92,6 @@ public sealed class SupabaseAttachmentStorage(HttpClient http, IConfiguration co
             if (!response.IsSuccessStatusCode && !(allowMissing && response.StatusCode == HttpStatusCode.NotFound))
                 throw new AttachmentStorageException();
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException) { throw new AttachmentStorageException(); }
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException) { throw new AttachmentStorageException(); }
     }
 }

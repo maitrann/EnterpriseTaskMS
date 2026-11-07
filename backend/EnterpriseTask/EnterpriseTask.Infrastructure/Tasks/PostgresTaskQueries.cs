@@ -128,7 +128,7 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
               (SELECT user_id FROM task_assignments WHERE task_id = t.id AND assignment_type = 'assignee' ORDER BY assigned_at LIMIT 1) AS assignee_id,
               COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'co_assignee'), ARRAY[]::uuid[]) AS collaborator_ids,
               COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'watcher'), ARRAY[]::uuid[]) AS watcher_ids,
-              COALESCE((SELECT array_agg(file_name ORDER BY id) FROM attachments WHERE task_id = t.id), ARRAY[]::text[]) AS attachment_names,
+              COALESCE((SELECT array_agg(file_name ORDER BY id) FROM attachments WHERE task_id = t.id AND coalesce(to_jsonb(attachments)->>'status','legacy') IN ('available','legacy') AND to_jsonb(attachments)->>'deleted_at' IS NULL), ARRAY[]::text[]) AS attachment_names,
               COALESCE((SELECT array_agg(tags.name ORDER BY tags.name) FROM task_tags JOIN tags ON tags.id = task_tags.tag_id WHERE task_tags.task_id = t.id), ARRAY[]::text[]) AS tags,
               COALESCE((SELECT array_agg(content ORDER BY created_at DESC,id DESC) FROM (SELECT c.content,c.created_at,c.id FROM task_comments c WHERE c.task_id = t.id AND public.can_read_task_comment_as(@actorUserId,c.id) ORDER BY c.created_at DESC,c.id DESC LIMIT 25) visible_notes), ARRAY[]::text[]) AS processing_notes
             FROM tasks t

@@ -24,6 +24,7 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
     public async Task BrowserCreatesEditsReloadsDuplicatesDragsAndArchivesAgainstRealApiAndDatabase()
     {
         await using var db=await postgres.CreateDatabaseAsync();await TaskLifecycleTests.PrepareAsync(db);
+        await db.ExecuteAsync(TestDatabase.ReadMigration("0008_secure_task_attachments.sql"));
         var root=new DirectoryInfo(AppContext.BaseDirectory);
         while(root is not null && !Directory.Exists(Path.Combine(root.FullName,"enterprise-task-ms"))) root=root.Parent;
         Assert.NotNull(root);
@@ -177,7 +178,11 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await page.WaitForURLAsync(url=>url.Contains("search="));
             await Assertions.Expect(page.Locator("app-task-card")).ToHaveCountAsync(1);
             await Assertions.Expect(page.Locator("app-task-card h4")).ToHaveTextAsync("Kết quả 100% có dấu");
-            await page.ReloadAsync();
+            // Wait for the actual filtered HTTP response after reload, rather than racing a 5s DOM assertion.
+            var filteredReload=await page.RunAndWaitForResponseAsync(async()=>{await page.ReloadAsync();},
+                response=>response.Url.Contains("/api/tasks?") && response.Url.Contains("search=") && response.Status==200);
+            using(var filteredJson=JsonDocument.Parse(await filteredReload.TextAsync()))
+                Assert.Equal(1,filteredJson.RootElement.GetProperty("total").GetInt32());
             await Assertions.Expect(page.Locator("app-task-card h4")).ToHaveTextAsync("Kết quả 100% có dấu");
             await page.GotoAsync(frontOrigin+"/projects?pageSize=10&search=khong-co");
             await Assertions.Expect(page.Locator("app-server-list-controls")).ToContainTextAsync("Không có dữ liệu phù hợp.");

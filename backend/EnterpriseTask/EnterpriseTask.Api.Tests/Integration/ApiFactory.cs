@@ -1,3 +1,6 @@
+using EnterpriseTask.Application.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -9,7 +12,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace EnterpriseTask.Api.Tests.Integration;
 
-public sealed class ApiFactory(TestDatabase database) : WebApplicationFactory<Program>
+public sealed class ApiFactory(TestDatabase database, IAttachmentStorage? attachmentStorage = null) : WebApplicationFactory<Program>
 {
     private const string Secret = "integration-only-signing-key-at-least-32-bytes-long";
     private const string Issuer = "EtmsIntegration";
@@ -18,6 +21,11 @@ public sealed class ApiFactory(TestDatabase database) : WebApplicationFactory<Pr
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        if (attachmentStorage is not null) builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IAttachmentStorage>();
+            services.AddSingleton(attachmentStorage);
+        });
         // Host settings are available when minimal Program reads configuration. Repeat
         // in app configuration so the real DI services see the same isolated values.
         var settings = new Dictionary<string, string?>

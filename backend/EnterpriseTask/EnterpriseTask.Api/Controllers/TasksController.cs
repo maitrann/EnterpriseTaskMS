@@ -9,7 +9,7 @@ namespace EnterpriseTask.Api.Controllers;
 [ApiController]
 [Authorize(Policy = AuthorizationPolicyNames.AuthenticatedUser)]
 [Route("api/tasks")]
-public sealed class TasksController(
+public sealed partial class TasksController(
     ITaskQueries taskQueries,
     ITaskCommands taskCommands,
     CreateTaskHandler createTaskHandler,
