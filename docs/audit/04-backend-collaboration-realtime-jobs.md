@@ -1,3 +1,5 @@
+> Secure attachments update (2026-11-07): task-scoped upload/list/proxied download/delete now use private Supabase Storage, explicit file permissions, shared confidential-task scope, bounded format/size validation, durable cleanup and one transactional DB event writer. Angular shows real upload progress and Vietnamese error/confirmation states. See [P2-02 contracts and verification](../progress/P2-02.md). Earlier missing-storage/attachment findings below are historical; inter-request file UI and antivirus remain out of scope.
+
 > P2-01 current update (2026-10-28): paged canonical comments, internal/public visibility, replies, eligible mentions and persistent mention events are now implemented. Comment audit/activity has one DB trigger writer; Angular renders raw content as text. See [P2-01 source/test/deployment evidence](../progress/P2-01.md). Older missing-comment/mention statements below are historical; SignalR/email/general notification UI remain unimplemented.
 
 # 04 - Backend Collaboration, Realtime and Jobs Audit

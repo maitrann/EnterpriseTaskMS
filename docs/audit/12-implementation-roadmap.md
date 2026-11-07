@@ -34,7 +34,7 @@ Dependency restoration is complete; a full disposable PostgreSQL run now passes 
 
 P0-02/P0-04/P1-01 now have focused real HTTP/DB coverage for bearer/session validation, permission/resource denial, refresh/replay/concurrency/logout and rollback. P1-03E now has persisted department audit actor/before-after assertions and lifecycle/cycle/failure checks on an isolated PostgreSQL database. Full migration lifecycle, Supabase RLS, task triggers, broader role/scope/deactivation invariants and automated browser E2E remain open. NuGet advisories and the 582.78 kB initial bundle warning remain follow-ups, so no whole phase is marked complete.
 
-Next feature increment: P2-01 comments/mentions/visibility after P1-06 core integrity completion. P1-05 now bounds task/project/request lists; see its progress report. Extend missing integration scenarios alongside their related implementation changes.
+Next feature increment: P2-03 central audit/timeline after implemented P2-01 comments and P2-02 secure task attachments. P1-05 bounds task/project/request lists; see the progress reports. Extend missing integration scenarios alongside their related implementation changes.
 
 ## Delivery Order and Gates
 
@@ -288,6 +288,8 @@ P2-01 implementation (2026-10-28): canonical paged comments/replies, server/SQL 
 - **Estimated size:** XL.
 - **Definition of Done:** Storage and metadata stay consistent, security tests pass, and secrets are externalized.
 - **Suggested commit boundary:** Storage abstraction/metadata, API security, then UI.
+
+P2-02 implementation (2026-11-07): private Supabase Storage and task-scoped upload/list/proxied download/delete, file permissions, additive 0008 metadata and client Storage restrictions, bounded content/size validation, durable compensation and transactional event triggers. UI has real progress, safe text filenames and Vietnamese confirmation/errors. Migration 0008 is applied to the existing DB with matching before/after business hashes; hosted attachment E2E passes 4/4. See [contracts, tests and outage recovery limits](../progress/P2-02.md). Antivirus and inter-request file UI remain excluded.
 
 ### P2-03 - Central Audit and Timeline
 

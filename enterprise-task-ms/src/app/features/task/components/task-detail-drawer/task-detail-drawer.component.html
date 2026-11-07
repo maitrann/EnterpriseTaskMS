@@ -197,6 +197,7 @@
     </section>
 
     <section class="detail-section surface-card-muted">
+      <app-task-attachments [taskId]="task.id" (changed)="refreshCommentActivities()"></app-task-attachments>
       <app-task-comments [taskId]="task.id" (saved)="refreshCommentActivities()"></app-task-comments>
     </section>
 

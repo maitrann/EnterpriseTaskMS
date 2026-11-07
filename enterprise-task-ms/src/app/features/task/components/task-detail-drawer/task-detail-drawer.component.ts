@@ -1,3 +1,4 @@
+import { TaskAttachmentsComponent } from '../task-attachments/task-attachments.component';
 import { TaskCommentsComponent } from '../task-comments/task-comments.component';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
@@ -24,7 +25,7 @@ import { TaskActivityTimelineComponent } from '../task-activity-timeline/task-ac
 @Component({
   selector: 'app-task-detail-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskCommentsComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskCommentsComponent, TaskAttachmentsComponent],
   templateUrl: './task-detail-drawer.component.html',
   styleUrl: './task-detail-drawer.component.scss'
 })

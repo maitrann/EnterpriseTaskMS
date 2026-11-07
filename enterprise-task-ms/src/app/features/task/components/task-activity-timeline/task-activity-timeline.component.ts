@@ -44,6 +44,8 @@ export class TaskActivityTimelineComponent {
         return 'thêm ghi chú';
       case 'attachment_added':
         return 'thêm tệp đính kèm';
+      case 'attachment_deleted':
+        return 'xóa tệp đính kèm';
       case 'attachment_change':
         return 'cập nhật tệp đính kèm';
       case 'deadline_change':

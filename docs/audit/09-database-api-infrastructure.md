@@ -1,3 +1,5 @@
+> Secure task attachments update (2026-11-07): private Supabase Storage, authorized task upload/download/delete, durable cleanup, safe-column RLS and Vietnamese progress/error UI are implemented and verified. See [P2-02 evidence and remaining limits](../progress/P2-02.md). Older attachment/storage absence statements below describe the earlier baseline.
+
 # 09 - Database, API Contract and Infrastructure Audit
 
 > P1-06 current update (2026-10-21): checklist integrity/normalization, DB parent progress/suggestion, auto/manual mode and scoped activity refresh are implemented. See [current rules and evidence](../progress/P1-06.md); older absent-rollup statements are historical.

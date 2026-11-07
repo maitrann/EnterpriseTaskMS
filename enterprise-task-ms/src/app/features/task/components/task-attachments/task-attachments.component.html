@@ -1,0 +1,43 @@
+<section class="attachments" aria-label="Tệp đính kèm">
+  <h3>Tệp đính kèm <span *ngIf="page() as data">({{ data.total }})</span></h3>
+  <p role="alert" *ngIf="error()">{{ error() }}</p>
+  <p role="status" *ngIf="notice()">{{ notice() }}</p>
+  <p *ngIf="loading()" role="status">Đang tải danh sách tệp…</p>
+  <button type="button" (click)="load()" [disabled]="loading()">Tải lại danh sách</button>
+  <ng-container *ngIf="page() as data">
+    <fieldset *ngIf="data.canUpload" [disabled]="uploading() || loading()">
+      <legend>Tải tệp lên</legend>
+      <label class="file-picker">Chọn tệp <input class="file-input" type="file" [accept]="data.allowedExtensions.join(',')" (change)="choose($event)" /></label>
+      <p>PDF, PNG, JPEG hoặc TXT · Tối đa {{ size(data.maxBytes) }}</p>
+      <p *ngIf="file() as selected">{{ selected.name }} · {{ size(selected.size) }}</p>
+      <button type="button" [disabled]="!file()" (click)="upload()">Tải lên</button>
+    </fieldset>
+    <div *ngIf="uploading()" role="status" aria-live="polite">
+      <progress aria-label="Tiến độ tải tệp" max="100" [attr.value]="progress()"></progress>
+      <span>{{ progress() === null ? 'Đang gửi tệp…' : progress() === 100 ? 'Đang xác nhận lưu tệp…' : 'Đã gửi ' + progress() + '%' }}</span>
+    </div>
+    <p *ngIf="!loading() && !data.items.length">Chưa có tệp đính kèm.</p>
+    <ul>
+      <li *ngFor="let row of data.items">
+        <div><strong class="file-name">{{ row.fileName }}</strong>
+          <p>{{ size(row.fileSize) }} · {{ row.contentType }} · {{ row.uploaderName || 'Chưa rõ người tải' }} · <time>{{ row.createdAt | date:'dd/MM/yyyy HH:mm' }}</time></p>
+          <small *ngIf="!row.canDownload">Chưa có nội dung lưu trữ cho tệp cũ này.</small>
+        </div>
+        <div class="actions">
+          <button type="button" [disabled]="!!busyId() || !row.canDownload" (click)="download(row)">Tải xuống</button>
+          <button type="button" *ngIf="data.canDelete && row.canDownload" [disabled]="!!busyId()" (click)="pendingDelete.set(row)">Xóa</button>
+        </div>
+      </li>
+    </ul>
+    <div *ngIf="pendingDelete() as row" class="confirm" role="group" aria-label="Xác nhận xóa tệp">
+      <p>Xóa tệp “{{ row.fileName }}”? Thao tác này không thể hoàn tác.</p>
+      <button type="button" [disabled]="!!busyId()" (click)="confirmDelete()">Xác nhận xóa</button>
+      <button type="button" [disabled]="!!busyId()" (click)="pendingDelete.set(null)">Hủy</button>
+    </div>
+    <nav aria-label="Phân trang tệp" *ngIf="data.total > data.pageSize">
+      <button type="button" [disabled]="loading() || data.page <= 1" (click)="load(data.page - 1)">Trang trước</button>
+      <span>Trang {{ data.page }}</span>
+      <button type="button" [disabled]="loading() || data.page * data.pageSize >= data.total" (click)="load(data.page + 1)">Trang sau</button>
+    </nav>
+  </ng-container>
+</section>
