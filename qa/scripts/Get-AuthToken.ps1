@@ -2,7 +2,7 @@
 .SYNOPSIS
   Lấy JWT access token của một tài khoản ETMS để dùng cho các lệnh curl/REST thủ công.
 .EXAMPLE
-  $t = ./Get-AuthToken.ps1 -BaseUrl https://localhost:7154/api -Email qa.admin@etms.local -Password 'Qa!Admin2026'
+  $t = ./Get-AuthToken.ps1 -BaseUrl https://localhost:7154/api -Email qa.admin@etms.local -Password $env:ETMS_QA_ADMIN_PASSWORD
   curl -k -H "Authorization: Bearer $t" https://localhost:7154/api/tasks
 .NOTES
   Yêu cầu PowerShell 7 (pwsh) cho -SkipCertificateCheck.

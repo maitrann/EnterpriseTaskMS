@@ -58,13 +58,20 @@ function Login{
   return @{token=$j.accessToken; id=$j.user.id; email=$Email}
 }
 
-# --- Tai khoan ---
-$admin=Login 'qa.admin@etms.local' 'Qa!Admin2026'
-$empIt=Login 'qa.employee.it@etms.local' 'Qa!Employee2026'
-$watcher=Login 'qa.watcher@etms.local' 'Qa!Watcher2026'
-$mgrIt=Login 'qa.manager.it@etms.local' 'Qa!Manager2026'
-$mgrHr=Login 'qa.manager.hr@etms.local' 'Qa!Manager2026'
-$empHr=Login 'qa.employee.hr@etms.local' 'Qa!Employee2026'
+# --- Tai khoan: local/env only ---
+. (Join-Path $scriptDir 'Get-QaAccounts.ps1')
+$qaAccount=Get-QaAccount 'admin'
+$admin=Login $qaAccount.email $qaAccount.pwd
+$qaAccount=Get-QaAccount 'empIt'
+$empIt=Login $qaAccount.email $qaAccount.pwd
+$qaAccount=Get-QaAccount 'watcher'
+$watcher=Login $qaAccount.email $qaAccount.pwd
+$qaAccount=Get-QaAccount 'mgrIt'
+$mgrIt=Login $qaAccount.email $qaAccount.pwd
+$qaAccount=Get-QaAccount 'mgrHr'
+$mgrHr=Login $qaAccount.email $qaAccount.pwd
+$qaAccount=Get-QaAccount 'empHr'
+$empHr=Login $qaAccount.email $qaAccount.pwd
 if(-not $admin -or -not $empIt -or -not $watcher){Write-Host "Thieu tai khoan bat buoc. Dung." -ForegroundColor Red; exit 1}
 
 # --- Phong IT ---

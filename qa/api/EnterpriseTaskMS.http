@@ -6,9 +6,9 @@
 
 # ---- Mật khẩu test (xem ../01-test-accounts.md). Đổi email để test role khác ----
 @adminEmail = qa.admin@etms.local
-@adminPwd = Qa!Admin2026
+@adminPwd = {{$processEnv ETMS_QA_ADMIN_PASSWORD}}
 @mgrItEmail = qa.manager.it@etms.local
-@mgrItPwd = Qa!Manager2026
+@mgrItPwd = {{$processEnv ETMS_QA_MGRIT_PASSWORD}}
 @mgrHrEmail = qa.manager.hr@etms.local
 @empItEmail = qa.employee.it@etms.local
 @watcherEmail = qa.watcher@etms.local
@@ -51,7 +51,7 @@ Content-Type: application/json
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{ "email": "qa.locked@etms.local", "password": "Qa!Locked2026" }
+{ "email": "qa.locked@etms.local", "password": "{{$processEnv ETMS_QA_LOCKED_PASSWORD}}" }
 
 ### === TASKS ===
 

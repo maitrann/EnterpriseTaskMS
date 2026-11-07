@@ -9,7 +9,7 @@ Route `/login`. Form prefill sẵn tài khoản mẫu (`admin@etms.local` / `Adm
   - Evidence: `TC-UI-LOGIN-01.png`
 
 - [ ] **TC-UI-LOGIN-02 — Đăng nhập thành công (admin)** · P1
-  - Tài khoản: `qa.admin@etms.local` / `Qa!Admin2026`
+  - Tài khoản: `qa.admin@etms.local` / `<configured-locally>`
   - Thao tác: Nhập email + mật khẩu → bấm "Đăng nhập vào dashboard".
   - Kết quả mong đợi: Không hiện hộp lỗi; **điều hướng vào ứng dụng** (Task Board `/tasks` hoặc Dashboard); header hiện tên user + vai trò "admin"; sidebar hiện nhóm **Quản trị** (admin mới thấy).
   - Evidence: `TC-UI-LOGIN-02.png`
@@ -32,7 +32,7 @@ Route `/login`. Form prefill sẵn tài khoản mẫu (`admin@etms.local` / `Adm
   - Evidence: `TC-UI-LOGIN-05.png`
 
 - [ ] **TC-UI-LOGIN-06 — Tài khoản bị khóa** · P1
-  - Tài khoản: `qa.locked@etms.local` / `Qa!Locked2026`
+  - Tài khoản: `qa.locked@etms.local` / `<configured-locally>`
   - Thao tác: Submit.
   - Kết quả mong đợi: Hiện hộp lỗi (không vào được hệ thống); vẫn ở `/login`.
   - Evidence: `TC-UI-LOGIN-06.png`

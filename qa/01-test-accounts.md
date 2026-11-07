@@ -2,20 +2,20 @@
 
 Tài khoản chuẩn cho kiểm thử, phủ mọi role trong hệ thống. **Role thật trong DB** (seed migration 0001): `admin, director, manager, employee, watcher`.
 
-> ⚠️ Đây là tài khoản **chỉ dùng cho môi trường test/dev**. Không commit mật khẩu thật của production. Mật khẩu dưới đây là giá trị quy ước cho môi trường test.
+> ⚠️ Đây là tài khoản **chỉ dùng cho môi trường test/dev**. Không commit mật khẩu thật của production. Mật khẩu không được công bố trong repository. Sao chép `accounts.example.json` thành `accounts.local.json` (đã ignore), đặt mật khẩu riêng cho môi trường test, hoặc dùng biến `ETMS_QA_<KEY>_PASSWORD`.
 
 ## 1. Danh sách tài khoản
 
 | # | Email (login) | Mật khẩu | Role | Phòng ban (profile) | Department scope | Mục đích test |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `qa.admin@etms.local` | `Qa!Admin2026` | **admin** | IT | (toàn hệ thống) | Toàn quyền; quản trị user/department; last-admin invariant |
-| 2 | `qa.director@etms.local` | `Qa!Director2026` | **director** | IT | (toàn công ty) | ElevatedDataReader; xem mọi task/report; KHÔNG có `task.reopen`/`task.override_subtask_due_date`/`ai.configure` |
-| 3 | `qa.manager.it@etms.local` | `Qa!Manager2026` | **manager** | IT | **IT** | Quản lý trong scope IT; không thấy dữ liệu HR |
-| 4 | `qa.manager.hr@etms.local` | `Qa!Manager2026` | **manager** | HR | **HR** | Cross-scope: không thấy/không sửa task IT (IDOR âm) |
-| 5 | `qa.employee.it@etms.local` | `Qa!Employee2026` | **employee** | IT | (chỉ bản thân) | Không có `task.assign`/`task.close`; chỉ self/related |
-| 6 | `qa.employee.hr@etms.local` | `Qa!Employee2026` | **employee** | HR | (chỉ bản thân) | Actor/đối tượng IDOR cross-department |
-| 7 | `qa.watcher@etms.local` | `Qa!Watcher2026` | **watcher** | IT | (chỉ bản thân) | Gần như chỉ đọc: `task.view`, `comment.create`; KHÔNG `task.create/update` |
-| 8 | `qa.locked@etms.local` | `Qa!Locked2026` | **employee** | IT | (chỉ bản thân) | `is_active=false` → login phải bị từ chối; test khóa + vô hiệu session |
+| 1 | `qa.admin@etms.local` | `<configured-locally>` | **admin** | IT | (toàn hệ thống) | Toàn quyền; quản trị user/department; last-admin invariant |
+| 2 | `qa.director@etms.local` | `<configured-locally>` | **director** | IT | (toàn công ty) | ElevatedDataReader; xem mọi task/report; KHÔNG có `task.reopen`/`task.override_subtask_due_date`/`ai.configure` |
+| 3 | `qa.manager.it@etms.local` | `<configured-locally>` | **manager** | IT | **IT** | Quản lý trong scope IT; không thấy dữ liệu HR |
+| 4 | `qa.manager.hr@etms.local` | `<configured-locally>` | **manager** | HR | **HR** | Cross-scope: không thấy/không sửa task IT (IDOR âm) |
+| 5 | `qa.employee.it@etms.local` | `<configured-locally>` | **employee** | IT | (chỉ bản thân) | Không có `task.assign`/`task.close`; chỉ self/related |
+| 6 | `qa.employee.hr@etms.local` | `<configured-locally>` | **employee** | HR | (chỉ bản thân) | Actor/đối tượng IDOR cross-department |
+| 7 | `qa.watcher@etms.local` | `<configured-locally>` | **watcher** | IT | (chỉ bản thân) | Gần như chỉ đọc: `task.view`, `comment.create`; KHÔNG `task.create/update` |
+| 8 | `qa.locked@etms.local` | `<configured-locally>` | **employee** | IT | (chỉ bản thân) | `is_active=false` → login phải bị từ chối; test khóa + vô hiệu session |
 
 UUID cố định dùng cho đường seed-local (mục 3B) — để script tái lập được:
 
@@ -61,7 +61,7 @@ Do `public.profiles.id` tham chiếu `auth.users(id)`, không thể tạo profil
 
 ### 3A. Đường chuẩn (khuyến nghị cho Supabase thật) — qua Supabase Auth
 
-1. Vào Supabase Dashboard → **Authentication → Users → Add user** (hoặc Admin API), tạo lần lượt 8 email + mật khẩu ở bảng trên. Trên dự án này có trigger tự tạo `public.profiles` khi có auth user.
+1. Vào Supabase Dashboard → **Authentication → Users → Add user** (hoặc Admin API), tạo lần lượt 8 email mẫu và mật khẩu riêng bạn cấu hình local. Trên dự án này có trigger tự tạo `public.profiles` khi có auth user.
 2. Chạy `scripts/setup-test-accounts.sql` (bản dùng email-lookup): nó **UPDATE** profile (full_name, department_id theo mã phòng ban, is_active) và **INSERT** `user_roles` + `user_department_scopes` theo email. Không đụng `auth.users`.
 3. Riêng tài khoản #8 `qa.locked`: sau khi seed, chạy khối "LOCK" trong script để đặt `is_active=false`.
 4. Login thật bằng email + mật khẩu (API gọi Supabase Auth với `grant_type=password`).
@@ -72,7 +72,7 @@ Cấu hình local được chọn: nếu cấu hình `Supabase:Url`/`AnonKey` r�
 
 1. Đặt user-secret / env: `Auth:AllowProfilePasswordBypass=true`, để trống `Supabase:Url` & `Supabase:AnonKey`.
 2. Vì vẫn vướng FK `profiles → auth.users`, chạy riêng khối "LOCAL AUTH SHIM" trong `setup-test-accounts.sql` (chỉ chạy trên DB test!) để insert `auth.users` với 8 UUID cố định ở mục 1, rồi insert profiles + roles + scopes.
-3. Login: POST `/api/auth/login` với email bất kỳ ở trên, **mật khẩu để giá trị nào cũng được** (bypass bỏ qua kiểm mật khẩu). Khuyến nghị vẫn gõ đúng mật khẩu quy ước để evidence nhất quán.
+3. Login: POST `/api/auth/login` với email bất kỳ ở trên, **mật khẩu để giá trị nào cũng được** (bypass bỏ qua kiểm mật khẩu). Không dùng bypass khi kiểm chứng xác thực mật khẩu thật.
 
 > ⚠️ Không bật `AllowProfilePasswordBypass` và không insert trực tiếp `auth.users` trên môi trường thật/production. Đường 3B chỉ cho DB dùng-rồi-bỏ.
 
@@ -82,7 +82,7 @@ Cấu hình local được chọn: nếu cấu hình `Supabase:Url`/`AnonKey` r�
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{ "email": "qa.admin@etms.local", "password": "Qa!Admin2026" }
+{ "email": "qa.admin@etms.local", "password": "<configured-locally>" }
 ```
 Kỳ vọng `200` + `accessToken` + `user.role` chứa `admin`. Lặp cho từng tài khoản; `qa.locked` phải trả `401`.
 

@@ -20,7 +20,7 @@ param(
   [string]$BaseUrl = 'https://localhost:7154/api',
   [string]$OutRoot = '',
   [string]$AdminEmail = 'qa.admin@etms.local',
-  [string]$AdminPwd = 'Qa!Admin2026'
+  [string]$AdminPwd = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,6 +30,7 @@ $scriptDir = $PSScriptRoot
 if (-not $scriptDir) { $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
 if (-not $scriptDir) { $scriptDir = (Get-Location).Path }
 if (-not $OutRoot) { $OutRoot = Join-Path $scriptDir '..\evidence\runs' }
+if (-not $AdminPwd) { . (Join-Path $scriptDir 'Get-QaAccounts.ps1'); $qaAdmin=Get-QaAccount 'admin'; $AdminPwd=$qaAdmin.pwd }
 
 if (-not $script:IsPS7) {
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}

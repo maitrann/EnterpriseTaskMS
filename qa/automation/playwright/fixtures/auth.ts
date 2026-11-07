@@ -4,17 +4,24 @@ import * as fs from 'fs';
 
 export const API_BASE = 'https://localhost:7154/api';
 
-/** 8 tai khoan QA — khop ../../01-test-accounts.md */
-export const ACCOUNTS: Record<string, { email: string; pwd: string; role: string }> = {
-  admin:    { email: 'qa.admin@etms.local',       pwd: 'Qa!Admin2026',    role: 'admin' },
-  director: { email: 'qa.director@etms.local',    pwd: 'Qa!Director2026', role: 'director' },
-  mgrIt:    { email: 'qa.manager.it@etms.local',  pwd: 'Qa!Manager2026',  role: 'manager' },
-  mgrHr:    { email: 'qa.manager.hr@etms.local',  pwd: 'Qa!Manager2026',  role: 'manager' },
-  empIt:    { email: 'qa.employee.it@etms.local', pwd: 'Qa!Employee2026', role: 'employee' },
-  empHr:    { email: 'qa.employee.hr@etms.local', pwd: 'Qa!Employee2026', role: 'employee' },
-  watcher:  { email: 'qa.watcher@etms.local',     pwd: 'Qa!Watcher2026',  role: 'watcher' },
-  locked:   { email: 'qa.locked@etms.local',      pwd: 'Qa!Locked2026',   role: 'employee' }
-};
+/** Synthetic account identities; real passwords live in ignored local configuration or env. */
+type QaAccount = { email: string; pwd: string; role: string };
+const qaRoot = path.resolve(__dirname, '..', '..', '..');
+const exampleAccounts = JSON.parse(fs.readFileSync(path.join(qaRoot, 'accounts.example.json'), 'utf-8')) as Record<string, QaAccount>;
+const localPath = process.env.ETMS_QA_ACCOUNTS_FILE || path.join(qaRoot, 'accounts.local.json');
+function readLocalAccounts(): Record<string, Partial<QaAccount>> {
+  if (!fs.existsSync(localPath)) return {};
+  try { return JSON.parse(fs.readFileSync(localPath, 'utf-8')); }
+  catch { throw new Error('Cannot read local QA account configuration.'); }
+}
+const localAccounts = readLocalAccounts();
+export const ACCOUNTS: Record<string, QaAccount> = Object.fromEntries(
+  Object.entries(exampleAccounts).map(([key, defaults]) => [key, {
+    ...defaults, ...localAccounts[key],
+    email: process.env[`ETMS_QA_${key.toUpperCase()}_EMAIL`] || localAccounts[key]?.email || defaults.email,
+    pwd: process.env[`ETMS_QA_${key.toUpperCase()}_PASSWORD`] || localAccounts[key]?.pwd || ''
+  }])
+);
 
 type LoginResponse = { accessToken: string; refreshToken: string; user: unknown };
 
@@ -55,6 +62,7 @@ const tokenCache = new Map<string, Promise<LoginResponse>>();
 
 /** Lay token qua API (dung cho auth nhanh, khong qua form UI). */
 export async function loginViaApi(request: APIRequestContext, email: string, pwd: string, forceRefresh = false): Promise<LoginResponse> {
+  if (!email || !pwd) throw new Error('Configure qa/accounts.local.json or ETMS_QA_<KEY>_PASSWORD before hosted tests.');
   const cacheKey = `${email}:${pwd}`;
   if (!forceRefresh && diskCache[cacheKey] && isTokenValid(diskCache[cacheKey].accessToken)) {
     return diskCache[cacheKey];

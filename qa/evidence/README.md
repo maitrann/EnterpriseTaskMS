@@ -1,6 +1,6 @@
 # Evidence
 
-Nơi lưu **bằng chứng** của mọi đợt test. Không có evidence = coi như chưa test.
+Nơi lưu **bằng chứng local** của các đợt test. Repository chỉ giữ README và template; `runs/`, ảnh, response dump và log không được commit. Tài liệu progress công khai ghi kết quả tóm tắt và lệnh tái chạy, không thay thế raw evidence khi nghiệm thu nội bộ.
 
 ## Cấu trúc
 

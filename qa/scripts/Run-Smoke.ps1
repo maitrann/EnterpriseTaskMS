@@ -58,16 +58,8 @@ function Write-Utf8 {
 }
 
 # --- Test accounts (match ../01-test-accounts.md) ---
-$accounts = @(
-  @{ key='admin';    email='qa.admin@etms.local';       pwd='Qa!Admin2026' }
-  @{ key='director'; email='qa.director@etms.local';    pwd='Qa!Director2026' }
-  @{ key='mgrIt';    email='qa.manager.it@etms.local';  pwd='Qa!Manager2026' }
-  @{ key='mgrHr';    email='qa.manager.hr@etms.local';  pwd='Qa!Manager2026' }
-  @{ key='empIt';    email='qa.employee.it@etms.local'; pwd='Qa!Employee2026' }
-  @{ key='empHr';    email='qa.employee.hr@etms.local'; pwd='Qa!Employee2026' }
-  @{ key='watcher';  email='qa.watcher@etms.local';     pwd='Qa!Watcher2026' }
-  @{ key='locked';   email='qa.locked@etms.local';      pwd='Qa!Locked2026' }
-)
+. (Join-Path $scriptDir 'Get-QaAccounts.ps1')
+$accounts = @(Get-QaAccounts)
 
 # Call API, return @{ status=<int>; content=<string> } for both PS5.1 and PS7
 function Invoke-Status {

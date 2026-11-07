@@ -8,7 +8,7 @@
 tools/integration-tests/node_modules/
 .test-artifacts/
 
-# QA automation (Playwright) - cache/report/traces/deps; GIU LAI evidence/runs screenshots
+# QA automation: reusable source stays public; raw execution evidence stays local
 qa/automation/playwright/node_modules/
 qa/automation/playwright/.token-cache.json
 qa/automation/playwright/playwright-report/
@@ -32,3 +32,41 @@ qa/automation/playwright/.cache/
 **/.token-cache.json
 .DS_Store
 Thumbs.db
+
+# Private QA inputs and raw execution data (keep templates and reusable test source)
+/qa/accounts.local.json
+/qa/*.local.md
+/qa/api/postman_environment.json
+/qa/api/*.local.json
+/qa/evidence/runs/
+/qa/automation/evidence/
+/qa/defects/*
+!/qa/defects/.gitkeep
+/qa/QA-FINAL-REPORT.md
+/qa/automation/E2E-TEST-REPORT.md
+/qa/automation/ANTIGRAVITY-BRIEF.md
+/qa/automation/FIX-PROMPT.md
+/qa/evidence/qa-kit-review-*.md
+/qa/evidence/review-*.md
+
+# Historical one-off QA helpers; canonical runners remain tracked
+/qa/scripts/Run-Smoke-Full*.ps1
+/qa/automation/playwright/seed-tokens.js
+
+# Machine/agent-specific tooling and obsolete screenshots
+/enterprise-task-ms/.vscode/mcp.json
+/docs/screenshots/login.png
+*.har
+*.dmp
+
+# Private overrides, certificates and database backups
+**/appsettings.Local.json
+**/*.local.json
+**/*.local.http
+**/secrets.json
+*.pfx
+*.p12
+*.key
+*.dump
+*.backup
+*.sql.gz

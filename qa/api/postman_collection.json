@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "ETMS - QA API",
-    "description": "Collection kiểm thử API Enterprise Task Management System. Chạy 'Login (admin)' trước để lưu accessToken vào environment. Import kèm postman_environment.json.",
+    "description": "Collection kiểm thử API Enterprise Task Management System. Chạy 'Login (admin)' trước để lưu accessToken vào environment. Import postman_environment.example.json và nhập credential vào môi trường local riêng.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -70,7 +70,7 @@
           "request": {
             "auth": { "type": "noauth" }, "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"qa.locked@etms.local\",\n  \"password\": \"Qa!Locked2026\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"qa.locked@etms.local\",\n  \"password\": \"{{adminPwd}}\"\n}" },
             "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
           }
         },

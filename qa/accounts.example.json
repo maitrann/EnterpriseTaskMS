@@ -1,0 +1,42 @@
+{
+  "admin": {
+    "email": "qa.admin@etms.local",
+    "pwd": "",
+    "role": "admin"
+  },
+  "director": {
+    "email": "qa.director@etms.local",
+    "pwd": "",
+    "role": "director"
+  },
+  "mgrIt": {
+    "email": "qa.manager.it@etms.local",
+    "pwd": "",
+    "role": "manager"
+  },
+  "mgrHr": {
+    "email": "qa.manager.hr@etms.local",
+    "pwd": "",
+    "role": "manager"
+  },
+  "empIt": {
+    "email": "qa.employee.it@etms.local",
+    "pwd": "",
+    "role": "employee"
+  },
+  "empHr": {
+    "email": "qa.employee.hr@etms.local",
+    "pwd": "",
+    "role": "employee"
+  },
+  "watcher": {
+    "email": "qa.watcher@etms.local",
+    "pwd": "",
+    "role": "watcher"
+  },
+  "locked": {
+    "email": "qa.locked@etms.local",
+    "pwd": "",
+    "role": "employee"
+  }
+}

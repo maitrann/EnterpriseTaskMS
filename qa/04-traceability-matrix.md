@@ -2,11 +2,11 @@
 
 Truy vết độ phủ: mỗi nhóm test case ánh xạ tới mã SRS và work-item roadmap (`../docs/audit/`). Trạng thái tính năng lấy từ `../docs/progress/`.
 
-> **Báo cáo QA cuối (gộp API + UI + boundary + phát hiện):** [`QA-FINAL-REPORT.md`](QA-FINAL-REPORT.md).
+> Bản public giữ kết quả tóm tắt và source kiểm thử. Báo cáo nghiệm thu chi tiết, ảnh và response dump được lưu local trong các đường dẫn đã ignore.
 
-## Kết quả thực thi — 2026-10-23 (Supabase thật, project production **TranSystem**, Windows PowerShell 5.1)
+## Kết quả thực thi — 2026-10-23 (Supabase thật trong môi trường kiểm thử đã cấu hình, Windows PowerShell 5.1)
 
-Bán tự động qua `scripts/Invoke-ApiSmoke.ps1` và `scripts/Run-Smoke-Full4.ps1`. Evidence:
+Bán tự động qua `scripts/Invoke-ApiSmoke.ps1` và runner lịch sử nội bộ. Các đường dẫn evidence dưới đây là lưu trữ local, không nằm trong bản public:
 - `evidence/runs/smoke-20261022-155822/` — Login **8/8**, RBAC **22/22 PASS**.
 - `evidence/runs/full-20261023-104738/` (run cuối) — Login **8/8**, RBAC **22/22**, IDOR/scope/confidential **11/11 PASS, 0 FAIL**.
 
@@ -66,7 +66,7 @@ Tự động qua `automation/playwright/` (8 spec, assertion thật sau khi fix 
 | Inter-Dept Requests (`idr.spec.ts`) | TC-UI-IDR-* | ✅ PASS |
 | Admin Users/Departments (`admin.spec.ts`) | TC-UI-ADM-* (deactivate ràng buộc + thành công ADM-12) | ✅ PASS |
 
-Phát hiện UI đáng lưu: `canEditTask` (FE) gate theo **phòng ban** → watcher cùng phòng khởi động kéo được nhưng API trả 403, FE báo "Bạn không có quyền", task **không chuyển cột** (đã verify) → **không phải defect**. Chi tiết: `QA-FINAL-REPORT.md` §4.
+Phát hiện UI đáng lưu: `canEditTask` (FE) gate theo **phòng ban** → watcher cùng phòng khởi động kéo được nhưng API trả 403, FE báo "Bạn không có quyền", task **không chuyển cột** (đã verify) → **không phải defect**. Chi tiết từng lần chạy được lưu trong báo cáo local; source test tương ứng vẫn được công bố.
 
 ---
 
