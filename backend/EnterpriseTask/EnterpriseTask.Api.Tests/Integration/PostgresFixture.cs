@@ -225,7 +225,17 @@ public sealed class TestDatabase(string connectionString, string adminConnection
         if (includeSubtaskIntegrity) await ExecuteAsync(ReadMigration("0006_subtask_integrity.sql"));
         if (includeSubtaskIntegrity && includeComments) await ExecuteAsync(ReadMigration("0007_task_comments.sql"));
         await ExecuteAsync("DELETE FROM audit_logs;");
+        // P2-03: every database test runs with the central audit migration, so the whole
+        // existing suite doubles as a regression check of the normalising/append-only triggers.
+        await ExecuteAsync(ReadMigration("0009_central_audit.sql"));
     }
+
+    /// <summary>Test-setup only: audit_logs is append-only, so seed cleanup bypasses the guard as table owner.</summary>
+    internal const string ClearAuditLogsSql = """
+        ALTER TABLE audit_logs DISABLE TRIGGER trg_audit_logs_append_only;
+        DELETE FROM audit_logs;
+        ALTER TABLE audit_logs ENABLE TRIGGER trg_audit_logs_append_only;
+        """;
 
     internal static string ReadMigration(string suffix)
     {

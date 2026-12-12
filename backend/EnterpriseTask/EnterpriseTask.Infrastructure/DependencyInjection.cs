@@ -1,3 +1,4 @@
+using EnterpriseTask.Application.Audit;
 using EnterpriseTask.Application.Auth;
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.Departments;
@@ -7,6 +8,7 @@ using EnterpriseTask.Application.Projects;
 using EnterpriseTask.Application.Roles;
 using EnterpriseTask.Application.Tasks;
 using EnterpriseTask.Application.Users;
+using EnterpriseTask.Infrastructure.Audit;
 using EnterpriseTask.Infrastructure.Auth;
 using EnterpriseTask.Infrastructure.Departments;
 using EnterpriseTask.Infrastructure.Development;
@@ -32,12 +34,20 @@ public static class DependencyInjection
         var databaseConnection = DatabaseConnectionOptions.From(connectionString);
         services.AddSingleton(databaseConnection);
 
-        services.AddDbContext<ApplicationDbContext>(options =>
+        services.AddScoped<AuditRequestContext>();
+        services.AddScoped<IAuditRequestContext>(provider => provider.GetRequiredService<AuditRequestContext>());
+        services.AddScoped(provider => new AuditTransactionInterceptor(
+            provider.GetRequiredService<IAuditRequestContext>(),
+            provider.GetService<ICurrentUserContext>()));
+
+        services.AddDbContext<ApplicationDbContext>((provider, options) =>
         {
             if (databaseConnection.IsConfigured)
             {
                 options.UseNpgsql(databaseConnection.ConnectionString);
             }
+
+            options.AddInterceptors(provider.GetRequiredService<AuditTransactionInterceptor>());
 
             if (enableDetailedErrors)
             {

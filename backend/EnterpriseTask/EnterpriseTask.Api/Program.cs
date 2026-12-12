@@ -173,6 +173,8 @@ app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
 
+app.UseMiddleware<EnterpriseTask.Api.Middleware.AuditRequestMiddleware>();
+
 app.UseRateLimiter();
 
 app.UseAuthentication();

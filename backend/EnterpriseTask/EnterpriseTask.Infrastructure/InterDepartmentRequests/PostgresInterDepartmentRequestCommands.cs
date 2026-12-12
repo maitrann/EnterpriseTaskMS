@@ -40,7 +40,8 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
             RETURNING id;
             """;
 
-        var id = await ExecuteScalarAsync<Guid>(sql,
+        // A transaction lets the audit context (actor, correlation id, IP) reach the audit trigger.
+        var id = await ExecuteInTransactionAsync(() => ExecuteScalarAsync<Guid>(sql,
             [
                 ("@code", code),
                 ("@type", request.Type.Trim().ToLowerInvariant()),
@@ -55,7 +56,7 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
                 ("@latestMessage", request.Note ?? request.Description),
                 ("@note", request.Note)
             ],
-            cancellationToken);
+            cancellationToken), cancellationToken);
 
         return new InterDepartmentRequestCreateResult(InterDepartmentRequestCommandResult.Success, id);
     }
@@ -78,7 +79,7 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
             return InterDepartmentRequestCommandResult.InvalidState;
         }
 
-        var affected = await ExecuteAsync(
+        var affected = await ExecuteInTransactionAsync(() => ExecuteAsync(
             """
             UPDATE inter_department_requests
             SET status = 'received', received_at = COALESCE(received_at, now()), updated_at = now(),
@@ -86,14 +87,14 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
             WHERE id = @id AND status = 'new';
             """,
             [("@id", requestId)],
-            cancellationToken);
+            cancellationToken), cancellationToken);
 
         return affected > 0 ? InterDepartmentRequestCommandResult.Success : InterDepartmentRequestCommandResult.NotFound;
     }
 
     public async Task<InterDepartmentRequestCommandResult> AssignOwnerAsync(UserScope scope, Guid requestId, AssignOwnerRequest request, CancellationToken cancellationToken)
     {
-        var affected = await ExecuteAsync(
+        var affected = await ExecuteInTransactionAsync(() => ExecuteAsync(
             """
             UPDATE inter_department_requests
             SET owner_id = @ownerId, status = 'processing', updated_at = now(),
@@ -101,7 +102,7 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
             WHERE id = @id;
             """,
             [("@id", requestId), ("@ownerId", request.OwnerId)],
-            cancellationToken);
+            cancellationToken), cancellationToken);
 
         return affected > 0 ? InterDepartmentRequestCommandResult.Success : InterDepartmentRequestCommandResult.NotFound;
     }
@@ -130,7 +131,7 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
             return InterDepartmentRequestCommandResult.InvalidState;
         }
 
-        var affected = await ExecuteAsync(
+        var affected = await ExecuteInTransactionAsync(() => ExecuteAsync(
             """
             UPDATE inter_department_requests
             SET status = @status::inter_request_status,
@@ -140,7 +141,7 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
             WHERE id = @id;
             """,
             [("@id", requestId), ("@status", nextStatus)],
-            cancellationToken);
+            cancellationToken), cancellationToken);
 
         return affected > 0 ? InterDepartmentRequestCommandResult.Success : InterDepartmentRequestCommandResult.NotFound;
     }
@@ -212,7 +213,7 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
             return InterDepartmentRequestCommandResult.InvalidState;
         }
 
-        var affected = await ExecuteAsync(
+        var affected = await ExecuteInTransactionAsync(() => ExecuteAsync(
             """
             UPDATE inter_department_requests
             SET status = 'closed', closed_at = COALESCE(closed_at, now()), updated_at = now(),
@@ -220,7 +221,7 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
             WHERE id = @id;
             """,
             [("@id", requestId)],
-            cancellationToken);
+            cancellationToken), cancellationToken);
 
         return affected > 0 ? InterDepartmentRequestCommandResult.Success : InterDepartmentRequestCommandResult.NotFound;
     }
