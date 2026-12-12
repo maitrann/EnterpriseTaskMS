@@ -1,3 +1,4 @@
+﻿using EnterpriseTask.Application.Audit;
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -30,6 +31,17 @@ public sealed partial class TasksController(
         return TryGetActorId(out var actorUserId)
             ? Ok(await taskQueries.GetActivitiesAsync(actorUserId, cancellationToken, taskId))
             : Unauthorized();
+    }
+
+    /// <summary>Paged audit timeline of one task (P2-03). Same concealment as task detail: 404 when not accessible.</summary>
+    [HttpGet("{id:guid}/timeline")]
+    public async Task<ActionResult<PagedResult<TaskTimelineEntryDto>>> GetTimeline(
+        Guid id, [FromQuery] TimelineQuery query, [FromServices] IAuditQueries auditQueries, CancellationToken cancellationToken)
+    {
+        if (!TryGetActorId(out var actorUserId)) return Unauthorized();
+        if (query.Validate() is { } error) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["query"] = [error] }));
+        if (await taskQueries.GetTaskAsync(actorUserId, id, cancellationToken) is null) return NotFound();
+        return Ok(await auditQueries.GetTaskTimelineAsync(actorUserId, id, query, cancellationToken));
     }
 
     [HttpGet("{id:guid}")]

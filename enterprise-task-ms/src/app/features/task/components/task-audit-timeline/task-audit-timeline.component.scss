@@ -1,0 +1,13 @@
+.audit-timeline { display: grid; gap: 0.6rem; }
+.audit-timeline h4 { margin: 0; font-size: 0.95rem; }
+.audit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.audit-group { border-left: 2px solid #cbd5e1; padding-left: 0.75rem; }
+.audit-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; font-size: 0.85rem; }
+.audit-head time { color: #64748b; font-size: 0.8rem; }
+.audit-entries { list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.2rem; font-size: 0.85rem; }
+.audit-entries li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; }
+.audit-change { color: #475569; }
+.audit-empty, .audit-error { margin: 0; font-size: 0.85rem; color: #64748b; }
+.audit-error { color: #b91c1c; }
+.audit-more { justify-self: start; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 0.3rem 0.8rem; cursor: pointer; }
+.audit-more:disabled { opacity: 0.6; cursor: default; }

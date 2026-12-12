@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddHttpClient<IAttachmentStorage, SupabaseAttachmentStorage>(client => client.Timeout = TimeSpan.FromSeconds(60))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<ITaskAttachmentService, PostgresTaskAttachmentCommands>();
+        services.AddScoped<IAuditQueries, PostgresAuditQueries>();
         services.AddScoped<ITaskQueries, PostgresTaskQueries>();
         services.AddScoped<ITaskCommands, PostgresTaskCommands>();
         services.AddScoped<ITaskAccessReader, PostgresTaskAccessReader>();

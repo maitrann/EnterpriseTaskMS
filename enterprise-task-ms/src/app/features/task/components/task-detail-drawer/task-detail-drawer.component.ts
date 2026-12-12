@@ -2,7 +2,7 @@ import { TaskAttachmentsComponent } from '../task-attachments/task-attachments.c
 import { TaskCommentsComponent } from '../task-comments/task-comments.component';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
-import { Component, computed, EventEmitter, Input, Output, signal } from '@angular/core';
+import { Component, computed, EventEmitter, Input, Output, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -21,11 +21,12 @@ import {
   CustomSelectOption
 } from '../../../../shared/ui/custom-select/custom-select.component';
 import { TaskActivityTimelineComponent } from '../task-activity-timeline/task-activity-timeline.component';
+import { TaskAuditTimelineComponent } from '../task-audit-timeline/task-audit-timeline.component';
 
 @Component({
   selector: 'app-task-detail-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskCommentsComponent, TaskAttachmentsComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskAuditTimelineComponent, TaskCommentsComponent, TaskAttachmentsComponent],
   templateUrl: './task-detail-drawer.component.html',
   styleUrl: './task-detail-drawer.component.scss'
 })
@@ -78,7 +79,8 @@ export class TaskDetailDrawerComponent {
   readonly canSubmitReview = () => !!this.task.parentCompletionSuggested && canTransitionTaskStatus(this.task.statusId,TASK_STATUS_IDS.CHO_PHE_DUYET);
   submitForReview() { return this.run(this.taskService.changeStatus(this.task.id,TASK_STATUS_IDS.CHO_PHE_DUYET),'Đã gửi công việc chờ phê duyệt.'); }
 
-  async refreshCommentActivities() { await this.taskService.refreshActivities(this.task.id); }
+  @ViewChild('auditTimeline') private auditTimeline?: TaskAuditTimelineComponent;
+  async refreshCommentActivities() { await this.taskService.refreshActivities(this.task.id); await this.auditTimeline?.refresh(); }
   readonly taskActivities = () => this.taskService.getActivitiesByTaskId(this.task.id);
   readonly assigneeOptions = computed(() => this.formOptions?.users ?? []);
   readonly assigneeSelectOptions = computed<CustomSelectOption<EntityId | null>[]>(() => [
