@@ -1,5 +1,7 @@
 # 05 - Backend Dashboard, Report, Export, Audit Log and Settings Audit
 
+> P2-03 central audit update (2026-12-12, local verification): the audit event coverage matrix below is superseded for task fields, assignments, extensions, user lock/role/scope, inter-department requests, audit search API, append-only protection and sensitive value masking. Settings-table audit remains missing and 0009 is not yet deployed to hosted Supabase. See the [P2-03 coverage table and evidence](../progress/P2-03.md).
+
 > P1-06 current update (2026-10-21): checklist integrity/normalization, DB parent progress/suggestion, auto/manual mode and scoped activity refresh are implemented. See [current rules and evidence](../progress/P1-06.md); older absent-rollup statements are historical.
 
 > P1-05 current update (2026-10-21): task/project/request main lists are bounded and use scoped server filters/search/sort with URL restoration. See [P1-05 progress and verification limits](../progress/P1-05.md); earlier unbounded main-list findings are superseded.
