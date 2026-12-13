@@ -24,7 +24,7 @@ public sealed class TaskLifecycleTests(PostgresFixture postgres)
              WHERE r.code='admin' OR (r.code='employee' AND p.code IN ('task.create','task.update')) ON CONFLICT DO NOTHING;
             UPDATE tasks SET status_id=1, priority_id=2, task_type='internal', security_level='confidential', due_date='2026-12-31';
             INSERT INTO task_assignments(task_id,user_id,assignment_type) VALUES ('{{TestDatabase.TaskId}}','{{TestDatabase.Owner}}','assignee');
-            DELETE FROM audit_logs;
+            {{TestDatabase.ClearAuditLogsSql}}
             """);
     }
     internal static CreateTaskRequest NewTask(string title) => new(title, "Mô tả", "internal", null, null, 1,

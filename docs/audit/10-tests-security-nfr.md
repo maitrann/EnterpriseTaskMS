@@ -1,3 +1,5 @@
+> P2-03 central audit update (2026-12-12, deployed 2026-12-13): migration 0009 adds audit scope/retention columns, a normalising/redacting audit trigger, append-only protection, scoped audit RLS, and the task timeline and audit-log APIs; every disposable-PostgreSQL test now runs on 0009. Deployed to hosted Supabase on 2026-12-13 (hosted E2E 4/4). See [P2-03 evidence](../progress/P2-03.md).
+
 > Secure task attachments update (2026-11-07): private Supabase Storage, authorized task upload/download/delete, durable cleanup, safe-column RLS and Vietnamese progress/error UI are implemented and verified. See [P2-02 evidence and remaining limits](../progress/P2-02.md). Older attachment/storage absence statements below describe the earlier baseline.
 
 # 10 - Tests, Security and NFR Audit

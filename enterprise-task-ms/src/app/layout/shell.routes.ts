@@ -3,6 +3,7 @@ import Aura from '@primeuix/themes/aura';
 import { providePrimeNG } from 'primeng/config';
 import { MainLayoutComponent } from './main-layout/main-layout.component';
 import { adminGuard } from '../core/guards/admin.guard';
+import { auditReaderGuard } from '../core/guards/audit-reader.guard';
 
 // Theme code loads with the authenticated application, not the login bundle.
 export const shellRoutes: Routes = [{ path: '', component: MainLayoutComponent,
@@ -49,6 +50,13 @@ export const shellRoutes: Routes = [{ path: '', component: MainLayoutComponent,
         loadComponent: () =>
           import('../features/admin/departments/admin-departments.component')
             .then((m) => m.AdminDepartmentsComponent)
+      },
+      {
+        path: 'admin/audit',
+        canActivate: [auditReaderGuard],
+        loadComponent: () =>
+          import('../features/admin/audit/admin-audit.component')
+            .then((m) => m.AdminAuditComponent)
       },
       {
         path: '',

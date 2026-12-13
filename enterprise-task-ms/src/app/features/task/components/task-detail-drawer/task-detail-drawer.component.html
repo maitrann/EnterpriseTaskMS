@@ -343,6 +343,7 @@
       </div>
 
       <app-task-activity-timeline [activities]="taskActivities()"></app-task-activity-timeline>
+      <app-task-audit-timeline #auditTimeline [taskId]="task.id"></app-task-audit-timeline>
     </section>
   </div>
 </aside>

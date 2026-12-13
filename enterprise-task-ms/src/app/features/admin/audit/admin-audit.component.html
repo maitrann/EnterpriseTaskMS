@@ -1,0 +1,82 @@
+<section class="admin-audit">
+  <header class="audit-header">
+    <h2>Nhật ký hệ thống</h2>
+    <p>Mọi thay đổi quan trọng: ai làm, lúc nào, thay đổi gì. Quản trị viên xem toàn bộ, trưởng phòng xem phòng ban mình phụ trách.</p>
+  </header>
+
+  <form class="audit-filters" (ngSubmit)="search()">
+    <label>Hành động
+      <input name="action" [(ngModel)]="action" placeholder="vd: task. hoặc user.locked" maxlength="120" />
+    </label>
+    <label>Loại đối tượng
+      <select name="entityName" [(ngModel)]="entityName">
+        @for (option of entityOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label>Mã đối tượng
+      <input name="entityId" [(ngModel)]="entityId" maxlength="200" />
+    </label>
+    <label>Mã người thực hiện
+      <input name="actorId" [(ngModel)]="actorId" />
+    </label>
+    <label>Từ ngày
+      <input type="date" name="fromDate" [(ngModel)]="fromDate" />
+    </label>
+    <label>Đến ngày
+      <input type="date" name="toDate" [(ngModel)]="toDate" />
+    </label>
+    <div class="audit-actions">
+      <p-button type="submit" label="Lọc" [loading]="loading()"></p-button>
+      <p-button type="button" label="Xóa lọc" severity="secondary" [outlined]="true" (onClick)="reset()"></p-button>
+    </div>
+  </form>
+
+  @if (error()) {
+    <p class="audit-error" role="alert">{{ error() }}</p>
+  }
+
+  <p-table
+    [value]="rows()"
+    [lazy]="true"
+    [paginator]="true"
+    [rows]="pageSize()"
+    [totalRecords]="totalItems()"
+    [rowsPerPageOptions]="rowsPerPageOptions"
+    [loading]="loading()"
+    (onLazyLoad)="onLazyLoad($event)"
+    dataKey="id"
+    responsiveLayout="scroll">
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Thời gian</th>
+        <th>Người thực hiện</th>
+        <th>Hành động</th>
+        <th>Đối tượng</th>
+        <th>Chi tiết</th>
+        <th>IP / Trình duyệt</th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-row>
+      <tr>
+        <td>{{ row.createdAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+        <td>{{ row.actorName || 'Hệ thống' }}</td>
+        <td><span class="audit-action" [title]="row.action">{{ actionLabel(row.action) }}</span></td>
+        <td><span class="audit-entity">{{ row.entityName }}</span> <code>{{ row.entityId }}</code></td>
+        <td>
+          @for (line of changeLines(row); track line) {
+            <div>{{ line }}</div>
+          }
+        </td>
+        <td class="audit-client">
+          <div>{{ row.ipAddress || '—' }}</div>
+          <div class="audit-ua" [title]="row.userAgent || ''">{{ row.userAgent || '' }}</div>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr><td colspan="6">Không có bản ghi nào trong khoảng thời gian đã chọn.</td></tr>
+    </ng-template>
+  </p-table>
+</section>

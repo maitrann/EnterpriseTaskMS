@@ -1,0 +1,38 @@
+<section class="audit-timeline" aria-labelledby="audit-timeline-title">
+  <h4 id="audit-timeline-title">Lịch sử thay đổi</h4>
+
+  @if (error()) {
+    <p class="audit-error" role="alert">{{ error() }}</p>
+  }
+
+  @if (!loading() && !error() && groups().length === 0) {
+    <p class="audit-empty">Chưa có thay đổi nào được ghi nhận.</p>
+  }
+
+  <ol class="audit-list">
+    @for (group of groups(); track group.key) {
+      <li class="audit-group" [attr.data-testid]="'audit-group'">
+        <div class="audit-head">
+          <strong>{{ group.actorName || 'Hệ thống' }}</strong>
+          <time [attr.datetime]="group.createdAt">{{ group.createdAt | date: 'dd/MM/yyyy HH:mm' }}</time>
+        </div>
+        <ul class="audit-entries">
+          @for (entry of group.entries; track entry.id) {
+            <li>
+              <span class="audit-action">{{ actionLabel(entry.action) }}</span>
+              @for (line of changeLines(entry); track line) {
+                <span class="audit-change">{{ line }}</span>
+              }
+            </li>
+          }
+        </ul>
+      </li>
+    }
+  </ol>
+
+  @if (hasMore()) {
+    <button type="button" class="audit-more" (click)="loadMore()" [disabled]="loading()">
+      {{ loading() ? 'Đang tải…' : 'Xem thêm' }}
+    </button>
+  }
+</section>

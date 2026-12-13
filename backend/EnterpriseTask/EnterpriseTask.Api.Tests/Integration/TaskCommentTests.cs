@@ -201,7 +201,9 @@ public sealed class TaskCommentTests(PostgresFixture postgres)
         var migrator=new PostgresDatabaseMigrator(context,DatabaseConnectionOptions.From(db.ConnectionString));
         await migrator.ApplyAsync(default);
         Assert.Empty((await migrator.GetStatusAsync(default)).PendingMigrations);
-        Assert.Equal("0008",await db.ScalarAsync<string>("SELECT max(version) FROM schema_migrations;"));
+        Assert.Equal("0009",await db.ScalarAsync<string>("SELECT max(version) FROM schema_migrations;"));
+        // P2-03: the full seeded schema keeps working after 0009 and the append-only guard is installed.
+        Assert.Equal(1L,await db.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE tgname='trg_audit_logs_append_only';"));
         Assert.Equal(0L,await db.ScalarAsync<long>("SELECT count(*) FROM task_comments;"));
         Assert.Equal(1L,await db.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_name='task_comments' AND column_name='parent_comment_id';"));
         Assert.Equal(5L,await db.ScalarAsync<long>("SELECT count(*) FROM roles;"));

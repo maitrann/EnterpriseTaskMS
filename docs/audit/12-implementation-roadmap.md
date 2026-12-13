@@ -34,7 +34,7 @@ Dependency restoration is complete; a full disposable PostgreSQL run now passes 
 
 P0-02/P0-04/P1-01 now have focused real HTTP/DB coverage for bearer/session validation, permission/resource denial, refresh/replay/concurrency/logout and rollback. P1-03E now has persisted department audit actor/before-after assertions and lifecycle/cycle/failure checks on an isolated PostgreSQL database. Full migration lifecycle, Supabase RLS, task triggers, broader role/scope/deactivation invariants and automated browser E2E remain open. NuGet advisories and the 582.78 kB initial bundle warning remain follow-ups, so no whole phase is marked complete.
 
-Next feature increment: P2-03 central audit/timeline after implemented P2-01 comments and P2-02 secure task attachments. P1-05 bounds task/project/request lists; see the progress reports. Extend missing integration scenarios alongside their related implementation changes.
+Next feature increment: P2-04 notifications. P2-03 central audit is implemented, deployed to hosted Supabase and verified by hosted E2E on 2026-12-13 (see ../progress/P2-03.md). P1-05 bounds task/project/request lists; see the progress reports. Extend missing integration scenarios alongside their related implementation changes.
 
 ## Delivery Order and Gates
 

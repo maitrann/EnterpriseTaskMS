@@ -73,6 +73,9 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole(RoleCodes.Admin));
     options.AddPolicy(AuthorizationPolicyNames.ElevatedDataReader, policy =>
         policy.RequireRole(RoleCodes.Admin, RoleCodes.Director));
+    // P2-03: system audit log readers (directors excluded by owner decision 2026-12-12).
+    options.AddPolicy(AuthorizationPolicyNames.AuditReader, policy =>
+        policy.RequireRole(RoleCodes.Admin, RoleCodes.Manager));
     options.AddPolicy(AuthorizationPolicyNames.DepartmentDataReader, policy =>
         policy.RequireRole(RoleCodes.Admin, RoleCodes.Director, RoleCodes.Manager));
     AddPermissionPolicy(options, AuthorizationPolicyNames.TaskCreate, PermissionCodes.TaskCreate);
@@ -172,6 +175,8 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors("Frontend");
+
+app.UseMiddleware<EnterpriseTask.Api.Middleware.AuditRequestMiddleware>();
 
 app.UseRateLimiter();
 
