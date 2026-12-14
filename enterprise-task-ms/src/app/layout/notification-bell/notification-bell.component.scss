@@ -1,0 +1,104 @@
+:host { position: relative; display: inline-flex; }
+
+.bell { position: relative; }
+
+.action-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  border: 0;
+  background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.action-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #f97316;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(70vh, 480px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid var(--etms-border-strong);
+  background: var(--etms-surface, #ffffff);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--etms-border-strong);
+}
+
+.link {
+  border: 0;
+  background: none;
+  color: #1d4ed8;
+  cursor: pointer;
+  font-size: 0.8rem;
+  &:disabled { color: var(--etms-text-muted, #94a3b8); cursor: default; }
+}
+
+.list { list-style: none; margin: 0; padding: 4px; overflow-y: auto; }
+
+.item {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  &:hover { background: rgba(29, 78, 216, 0.08); }
+  &.muted { cursor: default; }
+}
+
+.dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; flex: 0 0 auto; background: transparent; }
+.item.unread .dot { background: #f97316; }
+.item.unread .title { font-weight: 700; }
+
+.copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.title { font-size: 0.88rem; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.75rem; color: var(--etms-text-muted, #64748b); }
+.code { font-weight: 600; }
+
+.state { margin: 0; padding: 14px; font-size: 0.85rem; color: var(--etms-text-muted, #64748b); }
+.state.error { color: #b91c1c; }
+
+.more {
+  margin: 4px 8px 8px;
+  padding: 8px;
+  border: 1px solid var(--etms-border-strong);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}

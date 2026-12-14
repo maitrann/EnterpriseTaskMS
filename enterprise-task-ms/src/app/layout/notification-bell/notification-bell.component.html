@@ -1,0 +1,63 @@
+<div class="bell" [class.open]="open()">
+  <button
+    class="action-btn"
+    type="button"
+    data-testid="notification-bell"
+    [attr.aria-label]="unread() ? 'Thông báo, ' + unread() + ' chưa đọc' : 'Thông báo'"
+    [attr.aria-expanded]="open()"
+    (click)="toggle()">
+    <span class="action-icon" aria-hidden="true">!</span>
+    @if (unread() > 0) {
+      <span class="action-badge" data-testid="notification-badge">{{ badge() }}</span>
+    }
+  </button>
+
+  @if (open()) {
+    <section class="panel" role="dialog" aria-label="Danh sách thông báo">
+      <header class="panel-head">
+        <strong>Thông báo</strong>
+        <button type="button" class="link" [disabled]="unread() === 0" (click)="markAll()">Đánh dấu đã đọc tất cả</button>
+      </header>
+
+      @if (error()) {
+        <p class="state error" role="alert">
+          {{ error() }}
+          <button type="button" class="link" (click)="load(1)">Thử lại</button>
+        </p>
+      }
+
+      @if (!error() && !loading() && items().length === 0) {
+        <p class="state empty">Bạn chưa có thông báo nào.</p>
+      }
+
+      <ul class="list">
+        @for (item of items(); track item.id) {
+          <li>
+            <button
+              type="button"
+              class="item"
+              [class.unread]="!item.isRead"
+              [class.muted]="!isReachable(item)"
+              (click)="openItem(item)">
+              <span class="dot" aria-hidden="true"></span>
+              <span class="copy">
+                <span class="title">{{ item.title }}</span>
+                <span class="meta">
+                  @if (item.taskCode) { <span class="code">{{ item.taskCode }}</span> }
+                  @if (item.actorName) { <span>{{ item.actorName }}</span> }
+                  <span>{{ relativeTime(item.createdAt) }}</span>
+                </span>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+
+      @if (loading()) {
+        <p class="state">Đang tải...</p>
+      } @else if (hasMore()) {
+        <button type="button" class="more" (click)="loadMore()">Xem thêm</button>
+      }
+    </section>
+  }
+</div>

@@ -9,6 +9,8 @@ using EnterpriseTask.Application.Roles;
 using EnterpriseTask.Application.Tasks;
 using EnterpriseTask.Application.Users;
 using EnterpriseTask.Infrastructure.Audit;
+using EnterpriseTask.Application.Notifications;
+using EnterpriseTask.Infrastructure.Notifications;
 using EnterpriseTask.Infrastructure.Auth;
 using EnterpriseTask.Infrastructure.Departments;
 using EnterpriseTask.Infrastructure.Development;
@@ -62,6 +64,7 @@ public static class DependencyInjection
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<ITaskAttachmentService, PostgresTaskAttachmentCommands>();
         services.AddScoped<IAuditQueries, PostgresAuditQueries>();
+        services.AddScoped<INotificationService, PostgresNotificationService>();
         services.AddScoped<ITaskQueries, PostgresTaskQueries>();
         services.AddScoped<ITaskCommands, PostgresTaskCommands>();
         services.AddScoped<ITaskAccessReader, PostgresTaskAccessReader>();
