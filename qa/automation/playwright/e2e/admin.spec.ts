@@ -1,5 +1,19 @@
 import { test, expect } from '@playwright/test';
+import { type Page } from '@playwright/test';
 import { loginAs, shot, loginViaApi, ACCOUNTS, API_BASE } from '../fixtures/auth';
+
+/** Tim dong phong ban theo ten, lat qua cac trang cua bang (PrimeNG paginator). */
+async function findDepartmentRow(page: Page, name: string) {
+  const row = page.locator('tr', { hasText: name }).first();
+  const next = page.locator('.p-paginator-next');
+  for (let i = 0; i < 20; i++) {
+    if (await row.isVisible()) return row;
+    if ((await next.count()) === 0 || (await next.isDisabled())) break;
+    await next.click();
+  }
+  await expect(row, `tim thay phong "${name}" trong bang`).toBeVisible();
+  return row;
+}
 
 /**
  * TC-UI-ADMIN — /admin/users + /admin/departments (admin-only).
@@ -240,8 +254,9 @@ test.describe('TC-UI-ADMIN-DEPARTMENTS', () => {
     await page.reload();
     await page.waitForLoadState('networkidle');
 
-    const busyRow = page.locator('tr', { hasText: busyName }).first();
-    await expect(busyRow).toBeVisible();
+    const busyTaskId = (await taskRes.json()).id as string;
+    try {
+    const busyRow = await findDepartmentRow(page, busyName);
     await busyRow.getByRole('button', { name: 'Vô hiệu hóa' }).click();
     await expect(page.locator('.notice.error')).toBeVisible();
 
@@ -253,9 +268,8 @@ test.describe('TC-UI-ADMIN-DEPARTMENTS', () => {
     await page.locator('.form-actions button', { hasText: 'Tạo phòng ban' }).click();
     await expect(page.locator('.notice.success')).toBeVisible();
 
-    // Do ten bat dau bang "AAA", phong luon nam o Trang 1 (thu tu alphabetic)
-    const newRow = page.locator('tr', { hasText: draftName }).first();
-    await expect(newRow).toBeVisible();
+    // Tim theo ten qua cac trang (khong gia dinh phong moi nam o Trang 1).
+    const newRow = await findDepartmentRow(page, draftName);
     await newRow.getByRole('button', { name: 'Vô hiệu hóa' }).click();
     await expect(page.locator('.notice.success')).toBeVisible();
     await expect(newRow.getByRole('button', { name: 'Vô hiệu hóa' })).toBeDisabled();
@@ -263,6 +277,13 @@ test.describe('TC-UI-ADMIN-DEPARTMENTS', () => {
     // Đợi bảng ổn định trước khi chụp — đảm bảo bảng + notice đều hiện
     await expect(page.locator('.admin-prime-table')).toBeVisible();
     await shot(page, 'TC-UI-ADM-12');
+    } finally {
+      // Tu don: luu tru task busy roi vo hieu phong busy, de lan chay sau khong bi du lieu ton dong.
+      const h = { Authorization: `Bearer ${admin.accessToken}` };
+      await page.request.post(`${API_BASE}/tasks/${busyTaskId}/archive`, { headers: h });
+      const cleanup = await page.request.post(`${API_BASE}/departments/${busyId}/deactivate`, { headers: h });
+      expect(cleanup.status(), 'don phong busy: task da luu tru khong con chan vo hieu hoa').toBe(204);
+    }
   });
 
   test('TC-UI-ADM-13 hien phong da vo hieu', async ({ page }) => {

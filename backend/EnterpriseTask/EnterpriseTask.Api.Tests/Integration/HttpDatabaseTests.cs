@@ -84,6 +84,34 @@ public sealed class HttpDatabaseTests(PostgresFixture postgres)
     }
 
     [PostgresFact]
+    public async Task DeactivateIgnoresArchivedTasksButStillBlocksOpenTasks()
+    {
+        await using var db = await postgres.CreateDatabaseAsync();
+        await using var factory = new ApiFactory(db);
+        using var client = factory.CreateApiClient(TestDatabase.Admin, "admin");
+        var create = await client.PostAsJsonAsync("/api/departments", new { companyId = 1, code = "ARCH", name = "Phòng lưu trữ" });
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var id = (await BodyAsync(create)).GetProperty("id").GetInt64();
+        await db.ExecuteAsync($$"""
+            INSERT INTO tasks (id, code, title, department_id, created_by, archived_at, archived_by)
+            VALUES ('cccccccc-cccc-cccc-cccc-cccccccccc01', 'ARCH-1', 'Đã lưu trữ', {{id}}, '{{TestDatabase.Admin}}', now(), '{{TestDatabase.Admin}}'),
+                   ('cccccccc-cccc-cccc-cccc-cccccccccc02', 'ARCH-2', 'Còn mở', {{id}}, '{{TestDatabase.Admin}}', NULL, NULL);
+            """);
+
+        // Negative: one open (not archived, not closed) task still blocks deactivation, and the list counts only it.
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"/api/departments/{id}/deactivate", null)).StatusCode);
+        Assert.True(await db.ScalarAsync<bool>($"SELECT is_active FROM departments WHERE id = {id};"));
+        var list = await BodyAsync(await client.GetAsync("/api/departments?includeInactive=true"));
+        var row = list.EnumerateArray().Single(d => d.GetProperty("id").GetInt64() == id);
+        Assert.Equal(1, row.GetProperty("activeTaskCount").GetInt32());
+
+        // Positive: once the remaining task is archived too, deactivation succeeds.
+        await db.ExecuteAsync($"UPDATE tasks SET archived_at = now(), archived_by = '{TestDatabase.Admin}' WHERE code = 'ARCH-2';");
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync($"/api/departments/{id}/deactivate", null)).StatusCode);
+        Assert.False(await db.ScalarAsync<bool>($"SELECT is_active FROM departments WHERE id = {id};"));
+    }
+
+    [PostgresFact]
     public async Task DepartmentHierarchyCycleReturnsConflictWithoutAdditionalAudit()
     {
         await using var db = await postgres.CreateDatabaseAsync();
