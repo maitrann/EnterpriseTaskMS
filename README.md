@@ -17,14 +17,17 @@ A portfolio implementation of enterprise task workflows with an ASP.NET Core API
 - Persistent subtasks, database integrity rules and automatic/manual parent-progress synchronization.
 - Paged comments, replies, internal-note visibility and eligible mentions that never grant task access.
 - Private task attachments: upload progress, bounded type/size validation, authorized download/delete, hash verification and durable cleanup after failures.
-- User lock/unlock, role/scope grants, department hierarchy/manager administration and department audit.
-- Inter-department requests and project overview screens.
+- Deadline extension requests with approve/reject review.
+- User lock/unlock, role/scope grants, department hierarchy/manager administration; departments whose only tasks are archived can be deactivated.
+- Inter-department requests (acknowledge, assign owner, status, messages, close) with SLA due time, and project overview screens.
+- Central audit trail: every change is written in the same transaction as the business change, append-only, with sensitive values redacted; per-task timeline and a scoped audit-log screen (admins see all, managers their departments).
+- Persistent notifications for task assigned, status changed, new comment, mention and inter-department request updates: own-only list, unread count, mark read/all read, and live delivery over SignalR (PostgreSQL LISTEN/NOTIFY to `/hubs/notifications`), with polling as a fallback.
 
 Authorization is enforced in the backend and SQL paths. Frontend guards are for usability. Attachment keys are server-generated, credentials remain server-side and confidential attachments inherit task access rules.
 
 ## Current boundaries
 
-The application is under active development. General realtime notifications, email delivery, scheduled jobs, reports/exports, AI features and complete user/role catalog editing remain roadmap items. Mention notifications are persisted, but a general notification UI/live transport is not implemented. Attachment formats are limited to PDF, PNG, JPEG and UTF-8 TXT (10 MiB maximum); antivirus and inter-request file UI are outside the implemented scope. Some legacy frontend reads retain fixtures; actual sign-in always calls the API.
+The application is under active development. Email notification fallback, scheduled deadline/overdue/SLA jobs, server-side dashboards, reports/exports, AI features and complete user/role catalog editing remain roadmap items. A request notification opens the request list; that screen does not yet focus a single request. Attachment formats are limited to PDF, PNG, JPEG and UTF-8 TXT (10 MiB maximum); antivirus and inter-request file UI are outside the implemented scope. Some legacy frontend reads retain fixtures; actual sign-in always calls the API.
 
 See the [traceability matrix](docs/audit/11-srs-traceability-matrix.md), [roadmap](docs/audit/12-implementation-roadmap.md) and [attachment contracts/evidence](docs/progress/P2-02.md) for verified scope rather than treating every schema table or screen as a completed feature.
 
@@ -34,7 +37,7 @@ Prerequisites: .NET 10 SDK, compatible Node.js/npm, and your own PostgreSQL/Supa
 
 1. Restore backend dependencies: `dotnet restore backend/EnterpriseTask/EnterpriseTask.slnx`.
 2. Use [the sanitized configuration example](backend/EnterpriseTask/EnterpriseTask.Api/appsettings.Local.example.json) to configure **user-secrets or environment variables**, not tracked appsettings files. Supply your own database connection, JWT signing secret, Supabase URL/public key and server-only Storage key. Keep profile-password bypass disabled for real Auth verification.
-3. Provision a **private** Storage bucket (`task-attachments` by default). Follow [migration and recovery guidance](docs/database/README.md) and apply forward migrations through `0008` before using the current attachment API. In Development, `POST /api/dev/migrate` invokes the migration runner; `GET /api/health/database` reports readiness. The root clean-schema script is a destructive reference for disposable databases, not an upgrade command.
+3. Provision a **private** Storage bucket (`task-attachments` by default). Follow [migration and recovery guidance](docs/database/README.md) and apply forward migrations through `0010` before running the current API (0009 = central audit, 0010 = notifications). Realtime notifications need a session-mode or direct PostgreSQL connection for `LISTEN` (the Supabase transaction pooler on port 6543 does not support it); if `ConnectionStrings:DefaultConnection` uses that pooler, set `Notifications:Realtime:ListenConnectionString` to a session-mode connection in user-secrets. In Development, `POST /api/dev/migrate` invokes the migration runner; `GET /api/health/database` reports readiness. The root clean-schema script is a destructive reference for disposable databases, not an upgrade command.
 4. Run the API:
 
    ```powershell
@@ -64,7 +67,7 @@ npm.cmd run build
 
 The integration runner creates disposable databases. Ordinary test runs explicitly skip PostgreSQL/browser tests when their opt-in settings are absent. On Windows, stop the running API before rebuilding to avoid executable/DLL locks.
 
-Verification recorded on 2026-11-07: **137 distinct backend cases** have passing evidence across the baseline and focused reruns; **38 frontend tests** pass; **4 hosted attachment E2E cases** pass against real Storage. The expanded baseline initially had a browser reload timing failure, then passed its corrected targeted rerun; these figures do not claim a single all-green 137-case batch. The production initial bundle was 392.37 kB, below the existing 500 kB warning budget. Details and limitations are recorded in [the progress report](docs/progress/P2-02.md).
+Latest full local run (2026-12-14): **72 domain tests** and **84 API/integration tests** pass (1 browser test skipped unless `-Browser` is given); **58 frontend tests** pass; the production build's initial bundle is about 393 kB, below the 500 kB warning budget. The hosted Playwright suite (`qa/automation/playwright`, 12 specs, 86 tests) was run against the real Supabase database on 2026-12-14: the failures found were test-data, timeout or flaky issues plus one product bug (archived tasks blocked department deactivation), which was fixed and re-verified. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications).
 
 [QA setup](qa/README.md) includes reusable test cases, account-role examples, scripts and API collections. Real QA credentials belong in ignored local configuration; raw screenshots, response snapshots, videos and run reports stay local. Only anonymized, deliberately selected screenshots should be added to `docs/screenshots/`.
 
