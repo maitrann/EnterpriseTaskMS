@@ -26,7 +26,9 @@ export class RealtimeNotificationService {
     this.users++;
     if (this.connection) return;
     const connection = new HubConnectionBuilder()
-      .withUrl(NOTIFICATIONS_HUB_URL, { accessTokenFactory: () => localStorage.getItem(AUTH_TOKEN_KEY) ?? '' })
+      // Bearer token only, no cookies: keeps the cross-origin call within the API's CORS policy
+      // (credentials are not allowed there, and the hub does not need them).
+      .withUrl(NOTIFICATIONS_HUB_URL, { accessTokenFactory: () => localStorage.getItem(AUTH_TOKEN_KEY) ?? '', withCredentials: false })
       .withAutomaticReconnect()
       .configureLogging(LogLevel.Warning)
       .build();
