@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotificationBellComponent } from './notification-bell.component';
 import { NotificationService, notificationLink, relativeTime } from '../../core/services/notification.service';
 import { AppNotification } from '../../core/models/notification.model';
+import { RealtimeNotificationService } from '../../core/services/realtime-notification.service';
+import { Subject } from 'rxjs';
 
 const base: AppNotification = {
   id: 'n1', type: 'task_status_changed', title: 'Trạng thái công việc đã thay đổi', referenceType: 'task', referenceId: 't1',
@@ -15,14 +17,49 @@ const base: AppNotification = {
 describe('Notification bell (P2-04)', () => {
   const api = { list: vi.fn(), unreadCount: vi.fn(), markRead: vi.fn(), markAllRead: vi.fn() };
   const router = { navigate: vi.fn() };
+  let realtime: { created$: Subject<string>; reconnected$: Subject<void>; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     vi.resetAllMocks();
     api.unreadCount.mockResolvedValue(3);
+    realtime = { created$: new Subject<string>(), reconnected$: new Subject<void>(), start: vi.fn(), stop: vi.fn() };
     TestBed.configureTestingModule({
       imports: [NotificationBellComponent],
-      providers: [{ provide: NotificationService, useValue: api }, { provide: Router, useValue: router }]
+      providers: [
+        { provide: NotificationService, useValue: api },
+        { provide: Router, useValue: router },
+        { provide: RealtimeNotificationService, useValue: realtime }
+      ]
     });
+  });
+
+  it('starts the shared realtime connection and stops it on destroy', async () => {
+    const fixture = await create();
+    expect(realtime.start).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+    expect(realtime.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('a live event bumps the badge at once, then takes the server count', async () => {
+    const fixture = await create();
+    const bell = fixture.componentInstance;
+    api.unreadCount.mockReturnValueOnce(new Promise(() => undefined)); // server answer still pending
+    realtime.created$.next('n9');
+    expect(bell.unread()).toBe(4);
+    api.unreadCount.mockResolvedValue(5);
+    realtime.reconnected$.next();
+    await fixture.whenStable();
+    expect(bell.unread()).toBe(5);
+  });
+
+  it('reloads the open list when a live event arrives', async () => {
+    api.list.mockResolvedValue({ items: [base], page: 1, pageSize: 10, totalItems: 1, totalPages: 1 });
+    const fixture = await create();
+    await fixture.componentInstance.toggle();
+    api.list.mockClear();
+    realtime.created$.next('n2');
+    await fixture.whenStable();
+    expect(api.list).toHaveBeenCalledWith(1, 10);
   });
 
   afterEach(() => TestBed.resetTestingModule());

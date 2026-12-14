@@ -12,7 +12,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace EnterpriseTask.Api.Tests.Integration;
 
-public sealed class ApiFactory(TestDatabase database, IAttachmentStorage? attachmentStorage = null) : WebApplicationFactory<Program>
+public sealed class ApiFactory(TestDatabase database, IAttachmentStorage? attachmentStorage = null, bool realtime = false) : WebApplicationFactory<Program>
 {
     private const string Secret = "integration-only-signing-key-at-least-32-bytes-long";
     private const string Issuer = "EtmsIntegration";
@@ -33,7 +33,9 @@ public sealed class ApiFactory(TestDatabase database, IAttachmentStorage? attach
             ["ConnectionStrings:DefaultConnection"] = database.ConnectionString,
             ["Jwt:Secret"] = Secret, ["Jwt:Issuer"] = Issuer, ["Jwt:Audience"] = Audience,
             ["Supabase:Url"] = "", ["Supabase:AnonKey"] = "",
-            ["Auth:AllowProfilePasswordBypass"] = "false"
+            ["Auth:AllowProfilePasswordBypass"] = "false",
+            // P2-04: the LISTEN connection is opened only by tests that exercise realtime delivery.
+            ["Notifications:Realtime:Enabled"] = realtime ? "true" : "false"
         };
         foreach (var pair in settings) builder.UseSetting(pair.Key, pair.Value);
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings));

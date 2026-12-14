@@ -17,6 +17,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHostedService<EnterpriseTask.Api.Services.AttachmentCleanupWorker>();
+builder.Services.AddSignalR();
+builder.Services.AddHostedService<EnterpriseTask.Api.Realtime.NotificationListener>();
 builder.Services.AddScoped<ICurrentUserContext, HttpCurrentUserContext>();
 builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsDevelopment());
@@ -46,6 +48,18 @@ builder.Services
         };
         options.Events = new JwtBearerEvents
         {
+            // P2-04: browsers cannot set headers on WebSockets, so the hub (and only the hub)
+            // accepts the access token from the query string.
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(accessToken)
+                    && context.HttpContext.Request.Path.StartsWithSegments(EnterpriseTask.Api.Realtime.NotificationsHub.Path))
+                {
+                    context.Token = accessToken;
+                }
+                return Task.CompletedTask;
+            },
             OnTokenValidated = async context =>
             {
                 if (!ClaimsPrincipalScopeReader.TryGetUserId(context.Principal, out var userId))
@@ -184,6 +198,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+// Connections end when the access token expires; the client reconnects with a fresh token.
+app.MapHub<EnterpriseTask.Api.Realtime.NotificationsHub>(EnterpriseTask.Api.Realtime.NotificationsHub.Path,
+    options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();
 

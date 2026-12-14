@@ -3,8 +3,9 @@ import { Router } from '@angular/router';
 
 import { AppNotification } from '../../core/models/notification.model';
 import { NotificationService, notificationLink, relativeTime } from '../../core/services/notification.service';
+import { RealtimeNotificationService } from '../../core/services/realtime-notification.service';
 
-/** Polling interval for the unread badge until realtime delivery (P2-04 commit 2) lands. */
+/** Fallback refresh of the unread badge in case realtime events are missed. */
 export const NOTIFICATION_POLL_MS = 60_000;
 const PAGE_SIZE = 10;
 
@@ -32,8 +33,24 @@ export class NotificationBellComponent {
 
   constructor() {
     void this.refreshCount();
+    // Live events first; polling stays as a safety net if the realtime channel is unavailable.
+    const realtime = inject(RealtimeNotificationService);
+    const created = realtime.created$.subscribe(() => this.onRealtimeEvent());
+    const reconnected = realtime.reconnected$.subscribe(() => void this.refreshCount());
+    realtime.start();
     const timer = setInterval(() => void this.refreshCount(), NOTIFICATION_POLL_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      created.unsubscribe();
+      reconnected.unsubscribe();
+      realtime.stop();
+    });
+  }
+
+  private onRealtimeEvent() {
+    this.unread.update((n) => n + 1);
+    if (this.open()) void this.load(1);
+    else void this.refreshCount();
   }
 
   @HostListener('document:click', ['$event'])
