@@ -86,6 +86,9 @@ export class TaskBoardComponent {
       const integer = (key: string, fallback: number, max = Number.MAX_SAFE_INTEGER) => {
         const n = Number(params.get(key)); return Number.isSafeInteger(n) && n > 0 && n <= max ? n : fallback;
       };
+      // P2-04: a notification links to /tasks?taskId=...; the detail endpoint rechecks access.
+      const linkedTask = params.get('taskId');
+      if (linkedTask && linkedTask !== this.selectedTask()?.id) void this.openTaskById(linkedTask);
       const view = params.get('view');
       this.statusView.set(view === 'active' || view === 'closing' || view === 'all' ? view : 'focus');
       this.search.set(params.get('search') ?? '');
@@ -238,12 +241,19 @@ export class TaskBoardComponent {
   }
 
   async openTask(task: Task) {
-    try { this.selectedTask.set(await this.taskService.loadTaskDetail(task.id)); }
+    await this.openTaskById(task.id);
+  }
+
+  async openTaskById(taskId: Task['id']) {
+    try { this.selectedTask.set(await this.taskService.loadTaskDetail(taskId)); }
     catch { this.transitionMessage.set('Không thể tải chi tiết công việc. Vui lòng thử lại.'); }
   }
 
   closeDrawer() {
     this.selectedTask.set(null);
+    if (this.route.snapshot.queryParamMap.has('taskId')) {
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { taskId: null }, queryParamsHandling: 'merge' });
+    }
   }
 
   async openEdit(task: Task) {

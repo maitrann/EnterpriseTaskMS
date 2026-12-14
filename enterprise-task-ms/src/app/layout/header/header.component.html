@@ -26,10 +26,8 @@
           </span>
         </button>
 
-        <button class="action-btn" type="button" aria-label="Thông báo">
-          <span class="action-icon">!</span>
-          <span class="action-badge">3</span>
-        </button>
+        <app-notification-bell />
+
 
         <div class="user-menu" [class.open]="isUserMenuOpen()">
           <button class="user-card" type="button" (click)="toggleUserMenu()">

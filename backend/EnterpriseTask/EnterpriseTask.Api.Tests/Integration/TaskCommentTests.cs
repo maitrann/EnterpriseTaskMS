@@ -33,6 +33,7 @@ public sealed class TaskCommentTests(PostgresFixture postgres)
           UPDATE profiles SET full_name='Giám đốc',department_id=1 WHERE id='{{Director}}';
           INSERT INTO user_roles(user_id,role_id) SELECT '{{Director}}',id FROM roles WHERE code='director';
           INSERT INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='director' AND p.code='comment.create';
+          DELETE FROM notifications; -- P2-04: seed assignments above emit task_assigned rows; these tests count comment notifications only
           """);
     }
 
@@ -201,7 +202,10 @@ public sealed class TaskCommentTests(PostgresFixture postgres)
         var migrator=new PostgresDatabaseMigrator(context,DatabaseConnectionOptions.From(db.ConnectionString));
         await migrator.ApplyAsync(default);
         Assert.Empty((await migrator.GetStatusAsync(default)).PendingMigrations);
-        Assert.Equal("0009",await db.ScalarAsync<string>("SELECT max(version) FROM schema_migrations;"));
+        Assert.Equal("0010",await db.ScalarAsync<string>("SELECT max(version) FROM schema_migrations;"));
+        // P2-04: notification producers are installed and clients lost the open INSERT policy.
+        Assert.Equal(4L,await db.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE tgname IN ('trg_notify_task_assignment','trg_notify_task_status','trg_notify_task_comment','trg_notify_inter_request');"));
+        Assert.Equal(0L,await db.ScalarAsync<long>("SELECT count(*) FROM pg_policies WHERE tablename='notifications' AND cmd='INSERT';"));
         // P2-03: the full seeded schema keeps working after 0009 and the append-only guard is installed.
         Assert.Equal(1L,await db.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE tgname='trg_audit_logs_append_only';"));
         Assert.Equal(0L,await db.ScalarAsync<long>("SELECT count(*) FROM task_comments;"));
