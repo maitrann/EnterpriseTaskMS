@@ -227,6 +227,8 @@ test.describe('TC-UI-TASKDETAIL', () => {
   });
 
   test('TC-UI-TD-11 thu cong khong bi child ghi de + bat auto tinh lai + reload', async ({ page }) => {
+    // Nhieu buoc (seed + 2 subtask + 3 lan doi che do + reload) tren DB hosted mat ~40s: cho 90s.
+    test.setTimeout(90_000);
     const fresh = await seedFreshSubtaskTask(page.request);
     expect(fresh.id, 'seed task P1-06 phai thanh cong').not.toBeNull();
     await loginAs(page, 'mgrIt');

@@ -379,6 +379,7 @@ public sealed class PostgresDepartmentAdministrationCommands(ApplicationDbContex
             FROM tasks t
             LEFT JOIN task_statuses ts ON ts.id = t.status_id
             WHERE t.department_id = @departmentId
+              AND t.archived_at IS NULL
               AND COALESCE(ts.is_closed, FALSE) = FALSE;
             """;
 

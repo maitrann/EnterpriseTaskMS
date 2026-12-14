@@ -24,7 +24,7 @@ public sealed class PostgresDepartmentQueries(ApplicationDbContext dbContext) : 
               END AS tone
             FROM departments d
             LEFT JOIN profiles u ON u.department_id = d.id
-            LEFT JOIN tasks t ON t.department_id = d.id
+            LEFT JOIN tasks t ON t.department_id = d.id AND t.archived_at IS NULL
             LEFT JOIN task_statuses ts ON ts.id = t.status_id
             WHERE @isElevated OR d.id = @departmentId
             GROUP BY d.id, d.name, d.description
@@ -98,7 +98,7 @@ public sealed class PostgresDepartmentQueries(ApplicationDbContext dbContext) : 
             LEFT JOIN departments parent ON parent.id = d.parent_department_id
             LEFT JOIN profiles manager ON manager.id = d.manager_id
             LEFT JOIN profiles member ON member.department_id = d.id AND member.is_active = TRUE
-            LEFT JOIN tasks task ON task.department_id = d.id
+            LEFT JOIN tasks task ON task.department_id = d.id AND task.archived_at IS NULL
             LEFT JOIN task_statuses status ON status.id = task.status_id
             WHERE @includeInactive OR d.is_active = TRUE
             GROUP BY d.id, parent.name, manager.full_name, manager.email, manager.employee_code
