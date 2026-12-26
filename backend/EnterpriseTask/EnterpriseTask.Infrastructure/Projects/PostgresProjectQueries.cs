@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.Projects;
 using EnterpriseTask.Infrastructure.Persistence;
+using EnterpriseTask.Infrastructure.Tasks;
 
 namespace EnterpriseTask.Infrastructure.Projects;
 
@@ -23,16 +24,32 @@ public sealed class PostgresProjectQueries(ApplicationDbContext dbContext) : Pos
     }
     private static (string Name,object? Value)[] Parameters(UserScope scope, ScopedListQuery query) => [("@userId",scope.UserId),("@departmentId",scope.DepartmentId),("@isElevated",scope.CanSeeAllData),
             ("@search",ListQuerySql.Search(query.Search)),("@filterDepartment",query.DepartmentId),("@owner",query.OwnerId),("@status",query.Status),
-            ("@dueFrom",query.DueFrom),("@dueTo",query.DueTo),("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)];
+            ("@dueFrom",query.DueFrom),("@dueTo",query.DueTo),("@actorUserId",scope.UserId),("@today",BusinessDate.Today()),("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)];
     private static string BuildReadSql(ScopedListQuery query)
     {
         var predicate=Predicate();
+        var order=ListQuerySql.Order(query,"p","name","end_date");
         return $"""
-            SELECT p.id, code, name, description, department_id, owner_id, start_date, end_date,
-                   status::text AS status, created_by, created_at, updated_at
-            FROM projects p
-            WHERE {predicate}
-            ORDER BY {ListQuerySql.Order(query,"p","name","end_date")} LIMIT @take OFFSET @skip;
+            WITH page AS (
+              SELECT p.* FROM projects p
+              WHERE {predicate}
+              ORDER BY {order} LIMIT @take OFFSET @skip
+            )
+            SELECT p.id, p.code, p.name, p.description, p.department_id, p.owner_id, p.start_date, p.end_date,
+                   p.status::text AS status, p.created_by, p.created_at, p.updated_at,
+                   load.task_count, load.active_tasks, load.completed_tasks, load.overdue_tasks, load.progress
+            FROM page p
+            CROSS JOIN LATERAL (
+              SELECT count(*)::int AS task_count,
+                (count(*) FILTER (WHERE {TaskMetricSql.Open}))::int AS active_tasks,
+                (count(*) FILTER (WHERE {TaskMetricSql.Completed}))::int AS completed_tasks,
+                (count(*) FILTER (WHERE {TaskMetricSql.Overdue}))::int AS overdue_tasks,
+                round(avg(CASE WHEN {TaskMetricSql.Completed} THEN 100 ELSE t.progress END) FILTER (WHERE NOT {TaskMetricSql.Cancelled}))::int AS progress
+              FROM tasks t
+              LEFT JOIN task_statuses ts ON ts.id = t.status_id
+              WHERE t.project_id = p.id AND ({PostgresTaskQueries.ScopeSql})
+            ) load
+            ORDER BY {order};
             """;
     }
 
@@ -57,7 +74,12 @@ public sealed class PostgresProjectQueries(ApplicationDbContext dbContext) : Pos
             reader.GetNullableString("status"),
             reader.GetNullableGuid("created_by"),
             reader.GetDateTimeOffsetValue("created_at"),
-            reader.GetNullableDateTimeOffset("updated_at")),
+            reader.GetNullableDateTimeOffset("updated_at"),
+            reader.GetInt32Value("task_count"),
+            reader.GetInt32Value("active_tasks"),
+            reader.GetInt32Value("completed_tasks"),
+            reader.GetInt32Value("overdue_tasks"),
+            reader["progress"] is int progress ? progress : null),
             parameters,
             cancellationToken);
         await snapshot.CommitAsync(cancellationToken);

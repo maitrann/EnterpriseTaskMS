@@ -21,11 +21,9 @@ export class LoginComponent implements OnInit {
   readonly isSubmitting = signal(false);
 
   readonly form = this.fb.group({
-    email: [this.authService.mockCredentials.email, [Validators.required, Validators.email]],
-    password: [this.authService.mockCredentials.password, [Validators.required]]
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required]]
   });
-
-  readonly demoCredentials = this.authService.mockCredentials;
 
   ngOnInit() {
     if (this.authService.isAuthenticated()) {
@@ -33,12 +31,8 @@ export class LoginComponent implements OnInit {
     }
   }
 
-  fillDemoCredentials() {
-    this.form.patchValue(this.demoCredentials);
-    this.errorMessage.set('');
-  }
-
   async onSubmit() {
+    if (this.isSubmitting()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;

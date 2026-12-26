@@ -15,8 +15,8 @@ const summary: DashboardSummary = {
   spotlight: [{ id: 'aaaa', code: 'CV-9', title: 'Đối soát công nợ', description: null, priorityId: 4, progress: 40, dueDate: '2026-12-20', isOverdue: true }]
 };
 const cards = [
-  { name: 'Kế toán', description: '', members: 4, activeTasks: 8, completedTasks: 2, overdueTasks: 2, lead: 'Trần Hà', onTimeRate: 75, tone: 'amber' },
-  { name: 'Pháp chế', description: '', members: 1, activeTasks: 0, completedTasks: 0, overdueTasks: 0, lead: 'Chưa phân công', onTimeRate: null, tone: 'blue' }
+  { id: 3, name: 'Kế toán', description: '', members: 4, activeTasks: 8, completedTasks: 2, overdueTasks: 2, lead: 'Trần Hà', onTimeRate: 75, tone: 'amber' },
+  { id: 9, name: 'Pháp chế', description: '', members: 1, activeTasks: 0, completedTasks: 0, overdueTasks: 0, lead: 'Chưa phân công', onTimeRate: null, tone: 'blue' }
 ];
 
 describe('Server-side dashboard', () => {

@@ -1,4 +1,5 @@
 export interface DepartmentCard {
+  id: number;
   name: string;
   description: string;
   members: number;

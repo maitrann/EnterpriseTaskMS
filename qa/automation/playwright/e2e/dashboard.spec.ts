@@ -119,4 +119,14 @@ test.describe('TC-UI-DASHBOARD', () => {
       await shot(page, `TC-UI-DASH-10-${role}`);
     });
   }
-});
+
+  test('TC-UI-DASH-11 tim kiem o thanh dau trang', async ({ page }) => {
+    await loginAs(page, 'admin');
+    await page.goto('/dashboard');
+    await page.getByRole('searchbox', { name: 'Tìm kiếm công việc' }).fill('chứng chỉ SSL');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/tasks\?search=.*view=all/);
+    await expect(page.locator('app-task-card')).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.locator('app-task-card')).toContainText('SSL');
+    await shot(page, 'TC-UI-DASH-11');
+  });});

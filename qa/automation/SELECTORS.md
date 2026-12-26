@@ -32,10 +32,9 @@ Tổng hợp **sự thật giao diện** (đọc từ source) để viết selec
 - Heading form: `Đăng nhập hệ thống`. Ô `#login-email`, `#login-password`. Nút `Đăng nhập vào dashboard`. Link `Quên mật khẩu?`.
 - Lỗi field: `Vui lòng nhập email hợp lệ.` / `Mật khẩu không được để trống.`
 - Lỗi submit (box đỏ `.error-box`): vd `Đăng nhập thất bại. Hãy kiểm tra lại thông tin đăng nhập.`
-- Nút `Dùng tài khoản mẫu` (prefill demo admin).
 
 ### Header / Sidebar (mọi trang sau đăng nhập)
-- Brand `Điều phối công việc văn phòng`. Thẻ user hiện tên + role; dropdown `Hồ sơ` / `Đăng xuất`.
+- Brand `Điều phối công việc văn phòng`. Thẻ user hiện tên + role; dropdown `Đăng xuất`.
 - Nút theme ☾/☀ (đổi sáng/tối, nhớ qua reload). Chuông: badge tĩnh `3` (bấm không mở list).
 - Sidebar workspace: `Khối văn phòng`.
 

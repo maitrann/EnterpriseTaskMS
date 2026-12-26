@@ -127,4 +127,40 @@ public sealed class DashboardTests(PostgresFixture postgres)
         Assert.Equal(38, own.GetProperty("activeTasks").GetInt32());
         Assert.Equal(4, own.GetProperty("overdueTasks").GetInt32());
     }
+
+    [PostgresFact]
+    public async Task ProjectFiguresCoverEveryReadableTask_NotOnePage()
+    {
+        await using var db = await postgres.CreateDatabaseAsync(); await SeedAsync(db);
+        await db.ExecuteAsync($$"""
+            INSERT INTO projects(code,name,department_id,created_by,status) VALUES
+              ('BIG','Big',1,'{{TestDatabase.Admin}}','active'), ('EMPTY','Empty',1,'{{TestDatabase.Admin}}','planning');
+            UPDATE tasks SET project_id=(SELECT id FROM projects WHERE code='BIG'), progress=50
+            WHERE code LIKE 'TRACK-%' OR code IN ('LATE-1','DONE-1','DONE-2','CANCEL-1','ARCH-1');
+            -- A completed task counts as 100% even if its stored progress was never raised.
+            UPDATE tasks SET progress=10 WHERE code='DONE-2';
+            INSERT INTO tasks(code,title,department_id,created_by,status_id,priority_id,is_confidential,progress,project_id)
+            VALUES ('SECRET','Secret',1,'{{TestDatabase.Owner}}',1,2,TRUE,0,(SELECT id FROM projects WHERE code='BIG'));
+            """);
+        await using var factory = new ApiFactory(db);
+        static int?[] Figures(JsonElement page, string code)
+        {
+            var project = page.GetProperty("items").EnumerateArray().Single(p => p.GetProperty("code").GetString() == code);
+            return new[] { "taskCount", "activeTasks", "completedTasks", "overdueTasks", "progress" }
+                .Select(name => project.GetProperty(name)).Select(v => v.ValueKind == JsonValueKind.Null ? (int?)null : v.GetInt32()).ToArray();
+        }
+
+        using var admin = factory.CreateApiClient(TestDatabase.Admin, "admin");
+        var all = await GetAsync(admin, "/api/projects?pageSize=10");
+        // 30 on track + 1 late + 2 done + 1 cancelled + 1 confidential; archived is left out. (31*50 + 2*100 + 0) / 34 = 51
+        Assert.Equal([35, 32, 2, 1, 51], Figures(all, "BIG"));
+        Assert.Equal([0, 0, 0, 0, null], Figures(all, "EMPTY"));
+
+        // The employee may open the project (same department) but not the confidential task, so it is not counted.
+        using var employee = factory.CreateApiClient(TestDatabase.Employee, "employee");
+        var own = Figures(await GetAsync(employee, "/api/projects?pageSize=10"), "BIG");
+        var listed = await GetAsync(employee, $"/api/tasks?pageSize=1&projectId={await db.ScalarAsync<Guid>("SELECT id FROM projects WHERE code='BIG'")}");
+        Assert.Equal(listed.GetProperty("total").GetInt32(), own[0]);
+        Assert.True(own[0] < 35);
+    }
 }

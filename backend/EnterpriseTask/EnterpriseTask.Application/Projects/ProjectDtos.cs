@@ -12,4 +12,11 @@ public sealed record ProjectDto(
     string? Status,
     Guid? CreatedBy,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    // Counted by the server over every task of the project the reader may open, not over one page.
+    int TaskCount,
+    int ActiveTasks,
+    int CompletedTasks,
+    int OverdueTasks,
+    // Average progress without cancelled tasks; null when the project has nothing to measure.
+    int? Progress);

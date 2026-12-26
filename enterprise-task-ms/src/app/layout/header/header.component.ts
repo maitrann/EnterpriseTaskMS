@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -15,6 +15,7 @@ import { NotificationBellComponent } from '../notification-bell/notification-bel
 })
 export class HeaderComponent {
   private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly themeService = inject(ThemeService);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
 
@@ -53,8 +54,14 @@ export class HeaderComponent {
     this.isUserMenuOpen.update((value) => !value);
   }
 
-  openProfile() {
-    this.isUserMenuOpen.set(false);
+  searchTasks(event: Event, input: HTMLInputElement) {
+    event.preventDefault();
+    const search = input.value.trim();
+    if (!search) return;
+    // A global search starts clean: old board filters must not hide matches.
+    void this.router.navigate(['/tasks'], { queryParams: { search, view: 'all' } });
+    input.value = '';
+    input.blur();
   }
 
   logout() {
