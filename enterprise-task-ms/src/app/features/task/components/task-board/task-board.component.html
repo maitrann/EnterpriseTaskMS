@@ -123,6 +123,7 @@
             <app-task-card
               [task]="task"
               [canEdit]="canEditTask(task)"
+              [assigneeLabel]="getAssigneeLabel(task)"
               (open)="openTask($event)"
               (edit)="openEdit(task)"></app-task-card>
           </div>

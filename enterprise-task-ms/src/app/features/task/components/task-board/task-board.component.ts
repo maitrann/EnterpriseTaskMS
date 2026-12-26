@@ -17,6 +17,7 @@ import {
 } from '../../../../core/constants/task-status.constants';
 import { CreateTaskInput } from '../../../../core/models/task-form.model';
 import { Task } from '../../../../core/models/task.model';
+import { getTaskDueState } from '../../../../core/utils/task-due';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ProjectService } from '../../../../core/services/project.service';
 import { TaskService } from '../../../../core/services/task.service';
@@ -334,28 +335,13 @@ export class TaskBoardComponent {
     this.transitionMessage.set('');
   }
 
-  getDueState(task: Task): 'normal' | 'warning' | 'overdue' {
-    if (task.statusId === TASK_STATUS_IDS.QUA_HAN) {
-      return 'overdue';
-    }
+  getDueState(task: Task) {
+    return getTaskDueState(task);
+  }
 
-    if (!task.dueDate) {
-      return 'normal';
-    }
-
-    const today = new Date();
-    const due = new Date(task.dueDate);
-    const diff = (due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24);
-
-    if (diff < 0) {
-      return 'overdue';
-    }
-
-    if (diff <= 2) {
-      return 'warning';
-    }
-
-    return 'normal';
+  getAssigneeLabel(task: Task) {
+    if (!task.assigneeId) return 'Chưa phân công';
+    return this.formOptions().users?.find((user) => user.id === task.assigneeId)?.label ?? 'Không xác định';
   }
 
   async drop(event: CdkDragDrop<Task[]>, newStatus: number) {

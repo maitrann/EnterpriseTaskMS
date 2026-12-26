@@ -403,6 +403,10 @@ export class InterDepartmentRequestComponent {
   }
 
   getSlaChipLabel(request: InterDepartmentRequest) {
+    if (['done', 'closed', 'rejected'].includes(request.status)) {
+      return request.sla.breached ? `Trễ ${Math.abs(request.sla.remainingHours)}h` : 'Đúng hạn';
+    }
+
     if (request.sla.breached) {
       return `Quá ${Math.abs(request.sla.remainingHours)}h`;
     }

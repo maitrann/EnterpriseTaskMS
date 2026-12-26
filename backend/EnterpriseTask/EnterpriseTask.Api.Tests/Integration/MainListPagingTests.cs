@@ -37,4 +37,23 @@ public sealed class MainListPagingTests(PostgresFixture postgres)
             Assert.Equal(HttpStatusCode.BadRequest,(await employee.GetAsync($"/api/{endpoint}?sort=unknown")).StatusCode);
         }
     }
+
+    [PostgresFact]
+    public async Task RequestSlaClockStopsWhenTheRequestIsFinished()
+    {
+        await using var db=await postgres.CreateDatabaseAsync();
+        await db.ExecuteAsync($$"""
+            INSERT INTO inter_department_requests(code,type,title,description,requester_department_id,target_department_id,requester_user_id,priority,status,due_date,sla_due_at,created_at,closed_at)
+            VALUES ('CLOSED-ON-TIME','it-support','a','a',1,1,'{{TestDatabase.Admin}}','medium','closed','2026-01-10','2026-01-10T10:00Z','2026-01-08','2026-01-09T10:00Z'),
+                   ('CLOSED-LATE','it-support','b','b',1,1,'{{TestDatabase.Admin}}','medium','closed','2026-01-10','2026-01-10T10:00Z','2026-01-08','2026-01-11T10:00Z'),
+                   ('OPEN-LATE','it-support','c','c',1,1,'{{TestDatabase.Admin}}','medium','processing','2026-01-10','2026-01-10T10:00Z','2026-01-08',NULL);
+            """);
+        await using var factory=new ApiFactory(db);using var admin=factory.CreateApiClient(TestDatabase.Admin,"admin");
+        var response=await admin.GetAsync("/api/inter-department-requests?pageSize=10");response.EnsureSuccessStatusCode();
+        using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var sla=doc.RootElement.GetProperty("items").EnumerateArray().ToDictionary(i=>i.GetProperty("code").GetString()!,i=>i.GetProperty("sla"));
+        Assert.False(sla["CLOSED-ON-TIME"].GetProperty("breached").GetBoolean());Assert.Equal(24,sla["CLOSED-ON-TIME"].GetProperty("remainingHours").GetInt32());
+        Assert.True(sla["CLOSED-LATE"].GetProperty("breached").GetBoolean());Assert.Equal(-24,sla["CLOSED-LATE"].GetProperty("remainingHours").GetInt32());
+        Assert.True(sla["OPEN-LATE"].GetProperty("breached").GetBoolean());
+    }
 }

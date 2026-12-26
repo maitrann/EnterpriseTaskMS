@@ -23,6 +23,8 @@ import {
 import { TaskActivityTimelineComponent } from '../task-activity-timeline/task-activity-timeline.component';
 import { TaskAuditTimelineComponent } from '../task-audit-timeline/task-audit-timeline.component';
 
+import { getTaskDueLabel, getTaskDueState } from '../../../../core/utils/task-due';
+
 @Component({
   selector: 'app-task-detail-drawer',
   standalone: true,
@@ -121,39 +123,12 @@ export class TaskDetailDrawerComponent {
     return getTaskStatusLabel(this.task.statusId);
   }
 
-  get dueStatus(): 'normal' | 'warning' | 'overdue' {
-    if (this.task.statusId === TASK_STATUS_IDS.QUA_HAN) {
-      return 'overdue';
-    }
-
-    if (!this.task.dueDate) {
-      return 'normal';
-    }
-
-    const today = new Date();
-    const due = new Date(this.task.dueDate);
-    const diff = (due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24);
-
-    if (diff < 0) {
-      return 'overdue';
-    }
-
-    if (diff <= 2) {
-      return 'warning';
-    }
-
-    return 'normal';
+  get dueStatus() {
+    return getTaskDueState(this.task);
   }
 
   get dueLabel() {
-    switch (this.dueStatus) {
-      case 'overdue':
-        return 'Trễ hạn';
-      case 'warning':
-        return 'Sắp đến hạn';
-      default:
-        return 'Đúng tiến độ';
-    }
+    return getTaskDueLabel(this.task);
   }
 
   async addSubtask() {

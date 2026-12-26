@@ -3,11 +3,11 @@ import { Injectable, computed, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { API_BASE_URL } from '../constants/app.constants';
-import { TASK_STATUS_IDS, TASK_TERMINAL_STATUS_IDS } from '../constants/task-status.constants';
 import { EntityId } from '../models/common-id.model';
 import { Project } from '../models/project.model';
 import { ListPage } from '../models/list-page.model';
 import { Task } from '../models/task.model';
+import { getTaskDueState, isTaskFinished } from '../utils/task-due';
 import { TaskService } from './task.service';
 
 export interface ProjectOverview {
@@ -80,19 +80,11 @@ export class ProjectService {
       taskCount: projectTasks.length,
       completionRate,
       overdueCount: projectTasks.filter((task) => this.isOverdue(task)).length,
-      activeCount: projectTasks.filter((task) => !TASK_TERMINAL_STATUS_IDS.includes(task.statusId ?? -1)).length
+      activeCount: projectTasks.filter((task) => !isTaskFinished(task)).length
     };
   }
 
   private isOverdue(task: Task) {
-    if (task.statusId === TASK_STATUS_IDS.QUA_HAN) {
-      return true;
-    }
-
-    if (!task.dueDate) {
-      return false;
-    }
-
-    return new Date(task.dueDate).getTime() < Date.now();
+    return getTaskDueState(task) === 'overdue';
   }
 }
