@@ -288,8 +288,8 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
         finally { Stop(front);Stop(api); }
     }
 
-    private static int FreePort(){var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();var port=((IPEndPoint)listener.LocalEndpoint).Port;listener.Stop();return port;}
-    private static Process Start(string file,string directory,string[] args,Dictionary<string,string> env)
+    internal static int FreePort(){var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();var port=((IPEndPoint)listener.LocalEndpoint).Port;listener.Stop();return port;}
+    internal static Process Start(string file,string directory,string[] args,Dictionary<string,string> env)
     {
         var start=new ProcessStartInfo(file){WorkingDirectory=directory,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
         foreach(var arg in args)start.ArgumentList.Add(arg);foreach(var pair in env)start.Environment[pair.Key]=pair.Value;
@@ -298,8 +298,8 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
         process.ErrorDataReceived+=(_,e)=>{if(e.Data is not null)log.Enqueue(e.Data);};
         process.Start();Logs[process.Id]=log;process.BeginOutputReadLine();process.BeginErrorReadLine();return process;
     }
-    private static void Stop(Process process){if(!process.HasExited){process.Kill(entireProcessTree:true);process.WaitForExit(10000);}}
-    private static async Task ReadyAsync(string url,Process process)
+    internal static void Stop(Process process){if(!process.HasExited){process.Kill(entireProcessTree:true);process.WaitForExit(10000);}}
+    internal static async Task ReadyAsync(string url,Process process)
     {
         using var client=new HttpClient(){Timeout=TimeSpan.FromSeconds(2)};
         for(var i=0;i<180;i++)

@@ -21,7 +21,7 @@ describe('TaskEditModal save feedback', () => {
   it('renders saving/error text with correct accents and disables duplicate save', async () => {
     const fixture = TestBed.createComponent(TaskEditModalComponent);
     fixture.componentRef.setInput('task', task);
-    fixture.componentRef.setInput('formOptions', { taskTypes: [], users: [], departments: [], sources: [], urgencyLevels: [], securityLevels: [], priorities: [] });
+    fixture.componentRef.setInput('formOptions', { taskTypes: [], users: [], departments: [], sources: [], urgencyLevels: [], securityLevels: [], priorities: [],permissions:{canCreate:true,canAssign:true,canClose:true,canReopen:true} });
     fixture.componentRef.setInput('saving', true);
     fixture.componentRef.setInput('saveError', 'Không thể lưu thay đổi.');
     fixture.detectChanges(); await fixture.whenStable();

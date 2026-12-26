@@ -43,7 +43,7 @@
 
     <div class="toolbar-meta">
       <span class="result-pill ui-pill ui-pill-info">{{ total() }} công việc</span>
-      <button class="ui-button-primary" type="button" (click)="openCreateModal()">Tạo công việc</button>
+      <button class="ui-button-primary" type="button" *ngIf="permissions().canCreate" (click)="openCreateModal()">Tạo công việc</button>
       <button class="ghost-btn ui-button-ghost" type="button" (click)="clearFilters()">Xóa bộ lọc</button>
     </div>
   </section>
@@ -119,10 +119,10 @@
             class="task-item"
             *ngFor="let task of getTasks(status.id); trackBy: getTrackByTaskId"
             cdkDrag
-            [cdkDragDisabled]="!canEditTask(task)">
+            [cdkDragDisabled]="!task.canUpdate">
             <app-task-card
               [task]="task"
-              [canEdit]="canEditTask(task)"
+              [canEdit]="!!task.canEdit"
               [assigneeLabel]="getAssigneeLabel(task)"
               (open)="openTask($event)"
               (edit)="openEdit(task)"></app-task-card>
@@ -142,8 +142,8 @@
 
 <app-task-detail-drawer
   *ngIf="selectedTask()"
-  [task]="selectedTask()!"
   [formOptions]="formOptions()"
+  [task]="selectedTask()!"
   (taskChanged)="handleTaskChanged($event)"
   (taskCreated)="handleTaskCreated($event)"
   (archived)="closeDrawer()"
@@ -155,6 +155,7 @@
   [formOptions]="formOptions()"
   [projectOptions]="projectOptions()"
   [canManageClosedTasks]="canManageClosedTasks()"
+  [canCloseTasks]="permissions().canClose"
   [saving]="savingEdit()"
   [saveError]="editError()"
   (close)="closeEditModal()"

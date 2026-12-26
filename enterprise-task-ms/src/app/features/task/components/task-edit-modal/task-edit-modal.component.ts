@@ -30,6 +30,7 @@ export class TaskEditModalComponent {
   @Input({ required: true }) formOptions!: TaskFormOptions;
   @Input() projectOptions: Array<{ value: EntityId; label: string }> = [];
   @Input() canManageClosedTasks = false;
+  @Input() canCloseTasks = true;
   @Input() saving = false;
   @Input() saveError = '';
 
@@ -101,15 +102,26 @@ export class TaskEditModalComponent {
     }))
   ]);
 
-  readonly filteredUsers = () => {
+  /** The staff list may hold only the reader, so add the people already on the task. */
+  private knownUsers(): TaskMemberOption[] {
     const users = this.formOptions?.users ?? [];
+    return [...users, ...(this.task?.people ?? []).filter((person) => !users.some((user) => user.id === person.id))];
+  }
+
+  get canAssign() {
+    return !!this.formOptions?.permissions?.canAssign;
+  }
+
+  readonly filteredUsers = () => {
+    const users = this.knownUsers();
     const departmentId = this.task?.departmentId;
 
     if (!departmentId || this.isCrossDepartmentTask()) {
       return users;
     }
 
-    return users.filter((user) => user.departmentId === departmentId);
+    const chosen = [this.task.assigneeId, ...(this.task.collaboratorIds ?? []), ...(this.task.watcherIds ?? [])];
+    return users.filter((user) => user.departmentId === departmentId || chosen.includes(user.id));
   };
 
   readonly assigneeOptions = (): CustomSelectOption[] =>
@@ -124,13 +136,13 @@ export class TaskEditModalComponent {
   readonly availableStatuses = computed(() => {
     const currentStatus = this.originalStatusId();
     const currentOption = this.statuses.find((status) => status.value === currentStatus);
-    const nextOptions = getAllowedStatusOptions(currentStatus, this.canManageClosedTasks);
+    const nextOptions = getAllowedStatusOptions(currentStatus, this.canManageClosedTasks, this.canCloseTasks);
 
     return currentOption ? [currentOption, ...nextOptions] : nextOptions;
   });
 
   readonly transitionHint = computed(() => {
-    const nextStatusIds = getAllowedNextStatusIds(this.originalStatusId(), this.canManageClosedTasks);
+    const nextStatusIds = getAllowedNextStatusIds(this.originalStatusId(), this.canManageClosedTasks, this.canCloseTasks);
     if (!nextStatusIds.length) {
       return 'Trạng thái hiện tại đã ở điểm kết thúc, không còn bước chuyển tiếp tiếp theo.';
     }
@@ -161,7 +173,7 @@ export class TaskEditModalComponent {
       this.task.statusId &&
       this.originalStatusId() &&
       this.task.statusId !== this.originalStatusId() &&
-      !canTransitionTaskStatus(this.originalStatusId(), this.task.statusId, this.canManageClosedTasks)
+      !canTransitionTaskStatus(this.originalStatusId(), this.task.statusId, this.canManageClosedTasks, this.canCloseTasks)
     ) {
       return `Không thể chuyển từ "${getTaskStatusLabel(this.originalStatusId())}" sang "${getTaskStatusLabel(this.task.statusId)}".`;
     }
@@ -225,7 +237,7 @@ export class TaskEditModalComponent {
       return;
     }
 
-    if (canTransitionTaskStatus(this.originalStatusId(), value, this.canManageClosedTasks)) {
+    if (canTransitionTaskStatus(this.originalStatusId(), value, this.canManageClosedTasks, this.canCloseTasks)) {
       this.task.statusId = value;
     }
   }
@@ -237,8 +249,9 @@ export class TaskEditModalComponent {
   updateDepartment(value: string | number | null | Array<string | number>) {
     this.task.departmentId = typeof value === 'number' ? value : undefined;
 
-    if (!this.isCrossDepartmentTask()) {
-      const validUserIds = this.filteredUsers().map((user) => user.id);
+    if (this.canAssign && !this.isCrossDepartmentTask()) {
+      const validUserIds = this.knownUsers()
+        .filter((user) => !this.task.departmentId || user.departmentId === this.task.departmentId).map((user) => user.id);
       this.task.assigneeId =
         this.task.assigneeId && validUserIds.includes(this.task.assigneeId) ? this.task.assigneeId : undefined;
       this.task.collaboratorIds = (this.task.collaboratorIds ?? []).filter((id) => validUserIds.includes(id));
@@ -256,7 +269,7 @@ export class TaskEditModalComponent {
   }
 
   private resolveUserName(userId?: EntityId) {
-    return this.formOptions?.users.find((user) => user.id === userId)?.label;
+    return this.knownUsers().find((user) => user.id === userId)?.label;
   }
 
   private mapUserToOption(user: TaskMemberOption): CustomSelectOption<EntityId> {

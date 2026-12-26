@@ -43,10 +43,10 @@ Route `/tasks`. Cột theo trạng thái với màu: Mới tạo (xám), Đã ph
   - Kết quả mong đợi: Thẻ chuyển cột; có thông báo chuyển trạng thái; **reload** vẫn giữ trạng thái mới (đã lưu qua API). Chỉ kéo được sang cột hợp lệ theo workflow.
   - Evidence: `TC-UI-TB-08.png`
 
-- [ ] **TC-UI-TB-09 — Watcher: FE cho kéo nhưng API chặn / không tạo** · P1
+- [ ] **TC-UI-TB-09 — Watcher: chỉ xem, không kéo / sửa / tạo được** · P1
   - Tài khoản: `qa.watcher` (phòng IT)
   - Thao tác: Thử kéo 1 thẻ **cùng phòng IT** sang cột khác; riêng bấm "Tạo công việc" rồi lưu.
-  - Kết quả mong đợi: **Lưu ý `canEditTask` của FE gate theo PHÒNG BAN, không theo permission** → watcher cùng phòng **vẫn kéo được trên FE**, nhưng khi thả, API `status` trả **403** → thẻ phải **revert về cột cũ + báo lỗi** (reload không đổi). "Tạo công việc" → lưu → **403** trong modal. Ghi lại hành vi thực tế; nếu FE không revert/không báo lỗi → **defect** (FE nên gate theo quyền, không chỉ phòng ban).
+  - Kết quả mong đợi: Thẻ không kéo được, nút "Cập nhật" bị khóa, không có nút "Tạo công việc"; màn chi tiết chỉ để xem và trao đổi. Quyền do máy chủ trả về (`canUpdate`, `canEdit`, `permissions`). Tự động: `RoleWalkthroughTests`.
   - Evidence: `TC-UI-TB-09.png`
 
 - [ ] **TC-UI-TB-10 — Phân vùng theo scope (cross-dept)** · P1

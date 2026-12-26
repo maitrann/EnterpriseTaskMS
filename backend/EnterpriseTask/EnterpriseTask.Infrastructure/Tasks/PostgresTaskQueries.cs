@@ -68,6 +68,18 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
               )
               )
         """;
+    private static string HasPermissionSql(string code) => $"""
+        EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id
+                JOIN permissions perm ON perm.id = rp.permission_id
+                WHERE ur.user_id = @actorUserId AND perm.code = '{code}')
+        """;
+    // Editing the whole form also needs the task's department, as in PostgresTaskPolicyQueries.CanUseDepartmentAsync.
+    private const string UsableDepartmentSql = """
+        (t.department_id IS NULL
+          OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = @actorUserId AND r.code IN ('admin', 'director'))
+          OR EXISTS (SELECT 1 FROM profiles me WHERE me.id = @actorUserId AND me.department_id = t.department_id)
+          OR EXISTS (SELECT 1 FROM user_department_scopes uds WHERE uds.user_id = @actorUserId AND uds.department_id = t.department_id))
+        """;
     private const string FilterSql = """
         (@search::text IS NULL OR translate(lower(t.title), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\' OR translate(lower(t.code), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\' OR translate(lower(t.description), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\')
         AND (@department::bigint IS NULL OR t.department_id=@department)
@@ -125,6 +137,10 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
               t.reporter_id, t.start_date, t.due_date, t.progress, t.source,
               t.subtask_progress_auto_sync, t.parent_completion_suggested, t.estimated_hours,
               t.actual_hours, t.created_at, t.updated_at, t.revision,
+              {HasPermissionSql(PermissionCodes.TaskUpdate)} AS can_update,
+              ({HasPermissionSql(PermissionCodes.TaskUpdate)} AND {UsableDepartmentSql}) AS can_edit,
+              ({HasPermissionSql(PermissionCodes.TaskUpdate)} AND (COALESCE(t.created_by = @actorUserId, FALSE) OR COALESCE(t.reporter_id = @actorUserId, FALSE)
+                OR {HasPermissionSql(PermissionCodes.TaskAssign)})) AS can_review_extension,
               (SELECT user_id FROM task_assignments WHERE task_id = t.id AND assignment_type = 'assignee' ORDER BY assigned_at LIMIT 1) AS assignee_id,
               COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'co_assignee'), ARRAY[]::uuid[]) AS collaborator_ids,
               COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'watcher'), ARRAY[]::uuid[]) AS watcher_ids,
@@ -172,7 +188,8 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
             reader.GetNullableDecimal("estimated_hours"),
             reader.GetNullableDecimal("actual_hours"),
             reader.GetDateTimeOffsetValue("created_at"),
-            reader.GetNullableDateTimeOffset("updated_at"), reader.GetInt64Value("revision")),
+            reader.GetNullableDateTimeOffset("updated_at"), reader.GetInt64Value("revision"),
+            reader.GetBooleanValue("can_update"), reader.GetBooleanValue("can_edit"), reader.GetBooleanValue("can_review_extension")),
             Parameters(actorUserId, taskId, query),
             cancellationToken)).ToList();
 
@@ -184,9 +201,14 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
             ? []
             : await GetExtensionRequestsAsync(visibleTaskIds, cancellationToken);
 
+        var people = visibleTaskIds.Length == 0
+            ? []
+            : await GetPeopleAsync(visibleTaskIds, cancellationToken);
+
         return tasks
             .Select(task => task with
             {
+                People = people.Where(item => item.TaskId == task.Id).Select(item => item.Person).ToArray(),
                 Subtasks = subtasks.Where(item => item.TaskId == task.Id).ToArray(),
                 ExtensionRequests = extensions.Where(item => item.TaskId == task.Id).Select(item => item.Request).ToArray()
             })
@@ -321,6 +343,16 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
             reader => new OptionDto<long>(reader.GetInt64Value("id"), reader.GetStringValue("name"), reader.GetStringValue("code")),
             cancellationToken);
 
+        var permissions = (await QueryAsync(
+            $"""
+            SELECT {HasPermissionSql(PermissionCodes.TaskCreate)} AS can_create, {HasPermissionSql(PermissionCodes.TaskAssign)} AS can_assign,
+                   {HasPermissionSql(PermissionCodes.TaskClose)} AS can_close, {HasPermissionSql(PermissionCodes.TaskReopen)} AS can_reopen;
+            """,
+            reader => new TaskPermissionsDto(reader.GetBooleanValue("can_create"), reader.GetBooleanValue("can_assign"),
+                reader.GetBooleanValue("can_close"), reader.GetBooleanValue("can_reopen")),
+            [("@actorUserId", actorUserId)],
+            cancellationToken)).Single();
+
         return new TaskFormOptionsDto(
             [
                 new("operations", "Vận hành"),
@@ -346,8 +378,24 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
                 new("manual", "Tạo thủ công"),
                 new("project", "Từ dự án"),
                 new("inter-request", "Từ yêu cầu liên phòng ban")
-            ]);
+            ],
+            permissions);
     }
+
+    private Task<IReadOnlyList<(Guid TaskId, TaskMemberOptionDto Person)>> GetPeopleAsync(Guid[] taskIds, CancellationToken cancellationToken)
+        => QueryAsync(
+            """
+            SELECT x.task_id, p.id, COALESCE(p.full_name, p.email, p.employee_code, p.id::text) AS label,
+                   COALESCE(p.job_title, '') AS role, p.department_id
+            FROM (SELECT task_id, user_id FROM task_assignments WHERE task_id = ANY(@taskIds)
+                  UNION SELECT task_id, assignee_id FROM subtasks WHERE task_id = ANY(@taskIds)) x
+            JOIN profiles p ON p.id = x.user_id
+            ORDER BY label;
+            """,
+            reader => (reader.GetGuidValue("task_id"), new TaskMemberOptionDto(reader.GetGuidValue("id"),
+                reader.GetStringValue("label"), reader.GetStringValue("role"), reader.GetNullableInt64("department_id"))),
+            [("@taskIds", taskIds)],
+            cancellationToken);
 
     private Task<IReadOnlyList<SubTaskDto>> GetSubtasksAsync(Guid[] taskIds, CancellationToken cancellationToken)
     {

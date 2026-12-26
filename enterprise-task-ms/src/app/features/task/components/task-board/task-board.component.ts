@@ -15,10 +15,9 @@ import {
   TASK_STATUS_IDS,
   TASK_STATUS_DEFINITIONS
 } from '../../../../core/constants/task-status.constants';
-import { CreateTaskInput } from '../../../../core/models/task-form.model';
+import { CreateTaskInput, NO_TASK_PERMISSIONS } from '../../../../core/models/task-form.model';
 import { Task } from '../../../../core/models/task.model';
 import { getTaskDueState } from '../../../../core/utils/task-due';
-import { AuthService } from '../../../../core/services/auth.service';
 import { ProjectService } from '../../../../core/services/project.service';
 import { TaskService } from '../../../../core/services/task.service';
 import {
@@ -46,7 +45,6 @@ import { TaskEditModalComponent } from '../task-edit-modal/task-edit-modal.compo
   styleUrl: './task-board.component.scss'
 })
 export class TaskBoardComponent {
-  private readonly authService = inject(AuthService);
   private readonly projectService = inject(ProjectService);
   private readonly taskService = inject(TaskService);
   private readonly statusPresets = {
@@ -132,6 +130,7 @@ export class TaskBoardComponent {
   changePage(delta: number) { this.applyQuery({ page: this.query().page + delta }); }
 
   readonly formOptions = this.taskService.formOptions;
+  readonly permissions = computed(() => this.formOptions().permissions ?? NO_TASK_PERMISSIONS);
   readonly optionsError = this.taskService.loadError;
   reloadOptions() { return this.taskService.loadFromApi(); }
 
@@ -160,7 +159,7 @@ export class TaskBoardComponent {
   readonly nextTaskCode = computed(() => 'Tự động khi lưu');
 
   readonly statuses = TASK_STATUS_DEFINITIONS;
-  readonly canManageClosedTasks = computed(() => this.authService.hasSpecialTaskPermission());
+  readonly canManageClosedTasks = computed(() => this.permissions().canReopen);
   readonly statusViewOptions = [
     { value: 'focus' as const, label: 'Trọng tâm', helper: 'Giữ các trạng thái cần theo dõi nhiều nhất' },
     { value: 'active' as const, label: 'Đang xử lý', helper: 'Nhóm các trạng thái vận hành trong ngày' },
@@ -228,7 +227,7 @@ export class TaskBoardComponent {
   }
 
   getConnectedDropLists(currentStatusId: number) {
-    const allowedStatusIds = getAllowedNextStatusIds(currentStatusId, this.canManageClosedTasks());
+    const allowedStatusIds = getAllowedNextStatusIds(currentStatusId, this.canManageClosedTasks(), this.permissions().canClose);
 
     return this.visibleStatuses()
       .filter((status) => allowedStatusIds.includes(status.id))
@@ -261,8 +260,8 @@ export class TaskBoardComponent {
 
   async openEdit(task: Task) {
     if (this.loadingEdit() || this.savingEdit()) return;
-    if (!this.authService.canEditTask(task)) {
-      this.transitionMessage.set('Bạn không có quyền sửa công việc của bộ phận khác.');
+    if (!task.canEdit) {
+      this.transitionMessage.set('Bạn không có quyền sửa công việc này.');
       return;
     }
 
@@ -341,7 +340,8 @@ export class TaskBoardComponent {
 
   getAssigneeLabel(task: Task) {
     if (!task.assigneeId) return 'Chưa phân công';
-    return this.formOptions().users?.find((user) => user.id === task.assigneeId)?.label ?? 'Không xác định';
+    return task.people?.find((person) => person.id === task.assigneeId)?.label
+      ?? this.formOptions().users?.find((user) => user.id === task.assigneeId)?.label ?? 'Không xác định';
   }
 
   async drop(event: CdkDragDrop<Task[]>, newStatus: number) {
@@ -351,12 +351,12 @@ export class TaskBoardComponent {
     }
 
     const movedTask = event.previousContainer.data[event.previousIndex];
-    if (!this.authService.canEditTask(movedTask)) {
-      this.transitionMessage.set('Bạn không có quyền cập nhật công việc của bộ phận khác.');
+    if (!movedTask.canUpdate) {
+      this.transitionMessage.set('Bạn không có quyền chuyển trạng thái công việc này.');
       return;
     }
 
-    if (!canTransitionTaskStatus(movedTask?.statusId, newStatus, this.canManageClosedTasks())) {
+    if (!canTransitionTaskStatus(movedTask?.statusId, newStatus, this.canManageClosedTasks(), this.permissions().canClose)) {
       this.transitionMessage.set(
         `Không thể chuyển từ "${this.getStatusLabel(movedTask?.statusId)}" sang "${this.getStatusLabel(newStatus)}".`
       );
@@ -370,9 +370,5 @@ export class TaskBoardComponent {
 
   getStatusLabel(statusId?: number) {
     return this.statuses.find((status) => status.id === statusId)?.label ?? 'Chưa xác định';
-  }
-
-  canEditTask(task: Task) {
-    return this.authService.canEditTask(task);
   }
 }

@@ -207,11 +207,14 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
         }
 
 
-        if (await InvalidReferencesAsync(actorUserId, request.ProjectId, request.DepartmentId, request.PriorityId,
+        // A project or parent the task already has may stay, even when the editor cannot browse it.
+        var current = (await QueryAsync("SELECT project_id, parent_task_id FROM tasks WHERE id=@id;",
+            reader => (Project: reader.GetNullableGuid("project_id"), Parent: reader.GetNullableGuid("parent_task_id")), [("@id", taskId)], cancellationToken)).Single();
+        if (await InvalidReferencesAsync(actorUserId, request.ProjectId == current.Project ? null : request.ProjectId, request.DepartmentId, request.PriorityId,
             request.AssigneeId, request.CollaboratorIds, request.WatcherIds, cancellationToken)) return TaskCommandResult.Conflict;
         var revision = await ExecuteScalarAsync<long>("SELECT revision FROM tasks WHERE id = @id FOR UPDATE;", [("@id", taskId)], cancellationToken);
         if (request.ExpectedRevision != revision) return TaskCommandResult.Conflict;
-        if (await InvalidParentAsync(actorUserId, request.ParentTaskId, taskId, cancellationToken)) return TaskCommandResult.Conflict;
+        if (request.ParentTaskId != current.Parent && await InvalidParentAsync(actorUserId, request.ParentTaskId, taskId, cancellationToken)) return TaskCommandResult.Conflict;
         if (await GetTaskStatusIdAsync(taskId, cancellationToken) == TaskStatusIds.Closed) return TaskCommandResult.Conflict;
         if (await HasAssignmentChangesAsync(taskId, request, cancellationToken)
             && !await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskAssign, cancellationToken))
@@ -508,10 +511,12 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
 
     private async Task<TaskCreateResult> RequestExtensionCoreAsync(Guid actorUserId, Guid taskId, CreateTaskExtensionRequest request, CancellationToken cancellationToken)
     {
-        if (!await taskAccessReader.CanAccessTaskAsync(actorUserId, taskId, cancellationToken))
+        var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
+        if (!access.Exists || !access.CanAccess)
         {
             return new TaskCreateResult(TaskCommandResult.NotFound);
         }
+        if (!access.HasPermission) return new TaskCreateResult(TaskCommandResult.Forbidden);
 
         if (await ExecuteScalarAsync<bool>("SELECT EXISTS(SELECT 1 FROM task_extension_requests WHERE task_id=@id AND status='pending');", [("@id", taskId)], cancellationToken))
             return new TaskCreateResult(TaskCommandResult.Conflict);
@@ -545,6 +550,14 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
         }
 
         if (!access.CanAccess || !access.HasPermission)
+        {
+            return TaskCommandResult.Forbidden;
+        }
+
+        // The person who only works on the task asks for more time; whoever gave the work, or may assign it, decides.
+        if (!await ExecuteScalarAsync<bool>("SELECT COALESCE(created_by=@actor,FALSE) OR COALESCE(reporter_id=@actor,FALSE) FROM tasks WHERE id=@id;",
+                [("@actor", actorUserId), ("@id", taskId)], cancellationToken)
+            && !await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskAssign, cancellationToken))
         {
             return TaskCommandResult.Forbidden;
         }
@@ -710,6 +723,7 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
         return affected > 0 ? TaskCommandResult.Success : TaskCommandResult.NotFound;
     }
 
+    // Both replace helpers leave unchanged people alone, so the audit log and notifications only report real changes.
     private async Task ReplaceSingleAssignmentAsync(
         Guid taskId,
         Guid? userId,
@@ -718,8 +732,8 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
     {
         await ExecuteAsync(
-            "DELETE FROM task_assignments WHERE task_id = @taskId AND assignment_type = CAST(@assignmentType AS public.task_assignment_type);",
-            [("@taskId", taskId), ("@assignmentType", assignmentType)],
+            "DELETE FROM task_assignments WHERE task_id = @taskId AND assignment_type = CAST(@assignmentType AS public.task_assignment_type) AND user_id <> ALL(@keep);",
+            [("@taskId", taskId), ("@assignmentType", assignmentType), ("@keep", userId is null ? Array.Empty<Guid>() : new[] { userId.Value })],
             cancellationToken);
 
         if (userId is null)
@@ -806,8 +820,8 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
     {
         await ExecuteAsync(
-            "DELETE FROM task_assignments WHERE task_id = @taskId AND assignment_type = CAST(@assignmentType AS public.task_assignment_type);",
-            [("@taskId", taskId), ("@assignmentType", assignmentType)],
+            "DELETE FROM task_assignments WHERE task_id = @taskId AND assignment_type = CAST(@assignmentType AS public.task_assignment_type) AND user_id <> ALL(@keep);",
+            [("@taskId", taskId), ("@assignmentType", assignmentType), ("@keep", NormalizeUserIds(userIds?.ToArray()))],
             cancellationToken);
 
         foreach (var userId in (userIds ?? []).Distinct())

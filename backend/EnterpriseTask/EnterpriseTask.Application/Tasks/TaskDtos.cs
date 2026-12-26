@@ -34,7 +34,13 @@ public sealed record TaskDto(
     decimal? ActualHours,
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
-    long Revision = 0);
+    long Revision = 0,
+    // What the reader may do with this task; same rules as the command endpoints.
+    bool CanUpdate = false,
+    bool CanEdit = false,
+    bool CanReviewExtension = false,
+    // Names of the people on this task, also for readers who may not browse the staff list.
+    IReadOnlyList<TaskMemberOptionDto>? People = null);
 
 public sealed record SubTaskDto(
     Guid Id,
@@ -82,4 +88,7 @@ public sealed record TaskFormOptionsDto(
     IReadOnlyList<OptionDto<long>> Priorities,
     IReadOnlyList<OptionDto<string>> UrgencyLevels,
     IReadOnlyList<OptionDto<string>> SecurityLevels,
-    IReadOnlyList<OptionDto<string>> Sources);
+    IReadOnlyList<OptionDto<string>> Sources,
+    TaskPermissionsDto Permissions);
+
+public sealed record TaskPermissionsDto(bool CanCreate, bool CanAssign, bool CanClose, bool CanReopen);

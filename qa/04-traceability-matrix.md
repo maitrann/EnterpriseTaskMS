@@ -66,7 +66,7 @@ Tự động qua `automation/playwright/` (8 spec, assertion thật sau khi fix 
 | Inter-Dept Requests (`idr.spec.ts`) | TC-UI-IDR-* | ✅ PASS |
 | Admin Users/Departments (`admin.spec.ts`) | TC-UI-ADM-* (deactivate ràng buộc + thành công ADM-12) | ✅ PASS |
 
-Phát hiện UI đáng lưu: `canEditTask` (FE) gate theo **phòng ban** → watcher cùng phòng khởi động kéo được nhưng API trả 403, FE báo "Bạn không có quyền", task **không chuyển cột** (đã verify) → **không phải defect**. Chi tiết từng lần chạy được lưu trong báo cáo local; source test tương ứng vẫn được công bố.
+Phát hiện UI đáng lưu: `canEditTask` (FE) gate theo **phòng ban** → watcher cùng phòng khởi động kéo được nhưng API trả 403, FE báo "Bạn không có quyền", task **không chuyển cột** (đã verify) → **không phải defect**; đã sửa ngày 2026-12-26: máy chủ trả `canUpdate` / `canEdit` cho từng công việc, watcher không còn kéo hoặc sửa được trên FE. Chi tiết từng lần chạy được lưu trong báo cáo local; source test tương ứng vẫn được công bố.
 
 ---
 

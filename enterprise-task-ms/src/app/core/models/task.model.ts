@@ -1,5 +1,6 @@
 import { BigIntId, EntityId, Uuid } from './common-id.model';
 import { SubTask } from './subtask.model';
+import { TaskMemberOption } from './task-form.model';
 
 export type TaskExtensionRequestStatus = 'pending' | 'approved' | 'rejected';
 export type TaskAssignmentType = 'assignee' | 'co_assignee' | 'watcher';
@@ -58,6 +59,12 @@ export interface Task {
   parentCompletionSuggested?: boolean;
   estimatedHours?: number;
   actualHours?: number;
+  /** Decided by the server: change status and checklist / edit the whole form / answer an extension request. */
+  canUpdate?: boolean;
+  canEdit?: boolean;
+  canReviewExtension?: boolean;
+  /** People on this task, named even when the reader may not browse the staff list. */
+  people?: TaskMemberOption[];
   createdAt: Date;
   updatedAt?: Date;
 }

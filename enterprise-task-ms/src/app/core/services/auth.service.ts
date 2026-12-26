@@ -4,7 +4,6 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { API_BASE_URL, AUTH_REFRESH_TOKEN_KEY, AUTH_STORAGE_KEY, AUTH_TOKEN_KEY } from '../constants/app.constants';
-import { Task } from '../models/task.model';
 import { User } from '../models/user.model';
 
 type LoginResponse = {
@@ -65,11 +64,6 @@ export class AuthService {
     return this.isLoggedIn();
   }
 
-  hasSpecialTaskPermission() {
-    const role = this.user()?.role?.toLowerCase() ?? '';
-    return role.includes('admin') || role.includes('director') || role.includes('lanh dao');
-  }
-
   isAdmin() {
     return this.hasRoleCode('admin') || (this.user()?.role?.toLowerCase() ?? '').includes('admin');
   }
@@ -81,24 +75,6 @@ export class AuthService {
       .filter(Boolean) ?? [];
 
     return roles.includes(roleCode.toLowerCase());
-  }
-
-  canEditTask(task: Task) {
-    const user = this.user();
-
-    if (!user) {
-      return false;
-    }
-
-    if (this.hasSpecialTaskPermission()) {
-      return true;
-    }
-
-    if (!task.departmentId || !user.departmentId) {
-      return false;
-    }
-
-    return task.departmentId === user.departmentId;
   }
 
   private restoreUser(): User | null {
