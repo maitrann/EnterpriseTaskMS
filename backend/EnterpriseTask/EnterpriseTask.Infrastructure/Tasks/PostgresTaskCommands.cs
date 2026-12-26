@@ -93,11 +93,12 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
 
     // Task commands run one at a time (advisory lock in ExecuteTaskAsync), so two tasks cannot get the same number.
     // Archived tasks keep theirs. Longer codes from before 2026-12-26 are left alone and not counted.
-    private Task<string> NextTaskCodeAsync(CancellationToken cancellationToken)
-        => ExecuteScalarAsync<string>("""
+    private async Task<string> NextTaskCodeAsync(CancellationToken cancellationToken)
+        => await ExecuteScalarAsync<string>("""
             SELECT 'CV-' || CASE WHEN n < 1000000 THEN lpad(n::text, 6, '0') ELSE n::text END
             FROM (SELECT COALESCE(max(substring(code FROM '^CV-([0-9]{1,9})$')::bigint), 0) + 1 AS n FROM tasks) next;
-            """, [], cancellationToken);
+            """, [], cancellationToken)
+           ?? throw new InvalidOperationException("No task code was generated.");
 
     private async Task<bool> HasAssignmentChangesAsync(Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken)
     {

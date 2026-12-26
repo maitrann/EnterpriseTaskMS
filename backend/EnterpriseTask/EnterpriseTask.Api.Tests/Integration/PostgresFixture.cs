@@ -230,7 +230,7 @@ public sealed class TestDatabase(string connectionString, string adminConnection
         await ExecuteAsync(ReadMigration("0009_central_audit.sql"));
         // P2-04: notification producers need the 0007 comment-visibility helpers; the full
         // schema (default) gets them, so the whole suite also runs with the notification triggers.
-        if (includeSubtaskIntegrity && includeComments) await ExecuteAsync(ReadMigration("0010_notifications.sql"));
+        if (includeSubtaskIntegrity && includeComments) await ExecuteAsync(ReadMigration("0010_notifications.sql") + ReadMigration("0011_deadline_reminders.sql"));
     }
 
     /// <summary>Test-setup only: audit_logs is append-only, so seed cleanup bypasses the guard as table owner.</summary>

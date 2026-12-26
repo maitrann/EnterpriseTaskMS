@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<ITaskAttachmentService, PostgresTaskAttachmentCommands>();
         services.AddScoped<IAuditQueries, PostgresAuditQueries>();
         services.AddScoped<INotificationService, PostgresNotificationService>();
+        services.AddScoped<IDeadlineReminderService, PostgresDeadlineReminderService>();
         services.AddScoped<ITaskQueries, PostgresTaskQueries>();
         services.AddScoped<ITaskCommands, PostgresTaskCommands>();
         services.AddScoped<ITaskAccessReader, PostgresTaskAccessReader>();

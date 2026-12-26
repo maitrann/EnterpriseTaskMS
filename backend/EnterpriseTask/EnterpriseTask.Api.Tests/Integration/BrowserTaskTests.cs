@@ -34,7 +34,7 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             [typeof(EnterpriseTask.Api.Controllers.TasksController).Assembly.Location,"--urls",apiOrigin],
             new(){["ASPNETCORE_ENVIRONMENT"]="Testing",["ConnectionStrings__DefaultConnection"]=db.ConnectionString,
                 ["Jwt__Secret"]="integration-only-signing-key-at-least-32-bytes-long",["Jwt__Issuer"]="EtmsIntegration",["Jwt__Audience"]="EtmsIntegrationClients",
-                ["Supabase__Url"]="",["Supabase__AnonKey"]="",["Auth__AllowProfilePasswordBypass"]="false"});
+                ["Supabase__Url"]="",["Supabase__AnonKey"]="",["Auth__AllowProfilePasswordBypass"]="false",["Notifications__Reminders__Enabled"]="false"});
         using var front=Start("node",Path.Combine(root.FullName,"enterprise-task-ms"),
             ["node_modules/@angular/cli/bin/ng.js","serve","--host","127.0.0.1","--port",new Uri(frontOrigin).Port.ToString()],[]);
         IPage? page=null;

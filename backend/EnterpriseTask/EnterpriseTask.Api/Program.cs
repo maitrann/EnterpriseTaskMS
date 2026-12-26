@@ -17,6 +17,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHostedService<EnterpriseTask.Api.Services.AttachmentCleanupWorker>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHostedService<EnterpriseTask.Api.Services.DeadlineReminderWorker>();
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<EnterpriseTask.Api.Realtime.NotificationListener>();
 builder.Services.AddScoped<ICurrentUserContext, HttpCurrentUserContext>();

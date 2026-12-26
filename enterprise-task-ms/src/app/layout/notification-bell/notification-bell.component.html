@@ -43,6 +43,8 @@
               <span class="copy">
                 <span class="title">{{ item.title }}</span>
                 <span class="meta">
+                  @if (item.type === 'task_due_soon') { <span class="tag due">Nhắc hạn</span> }
+                  @if (item.type === 'task_overdue') { <span class="tag overdue">Quá hạn</span> }
                   @if (item.taskCode) { <span class="code">{{ item.taskCode }}</span> }
                   @if (item.actorName) { <span>{{ item.actorName }}</span> }
                   <span>{{ relativeTime(item.createdAt) }}</span>
