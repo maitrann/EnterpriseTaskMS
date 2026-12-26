@@ -49,4 +49,6 @@ public sealed record InterDepartmentRequestDto(
     IReadOnlyDictionary<string, string> FormValues,
     string? LatestMessage,
     string? Note,
-    IReadOnlyList<RequestMessageDto> Messages);
+    IReadOnlyList<RequestMessageDto> Messages,
+    // The reader may acknowledge, assign, change status and close; same rule as the command endpoints.
+    bool CanCoordinate);

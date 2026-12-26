@@ -33,7 +33,7 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
             AND (@dueFrom::date IS NULL OR r.due_date>=@dueFrom) AND (@dueTo::date IS NULL OR r.due_date<=@dueTo)
             """;
     }
-    private static (string Name,object? Value)[] Parameters(UserScope scope, ScopedListQuery query) => [("@userId",scope.UserId),("@departmentId",scope.DepartmentId),("@isElevated",scope.CanSeeAllData),
+    private static (string Name,object? Value)[] Parameters(UserScope scope, ScopedListQuery query) => [("@userId",scope.UserId),("@departmentId",scope.DepartmentId),("@isElevated",scope.CanSeeAllData),("@isManager",scope.IsManager),
             ("@search",ListQuerySql.Search(query.Search)),("@filterDepartment",query.DepartmentId),("@owner",query.OwnerId),("@status",query.Status),
             ("@type",query.Type),("@priority",query.Priority),("@dueFrom",query.DueFrom),("@dueTo",query.DueTo),
             ("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)];
@@ -63,7 +63,9 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
               r.sla_breached,
               r.form_values::text AS form_values,
               r.latest_message,
-              r.note
+              r.note,
+              COALESCE(@isElevated OR r.owner_id = @userId OR (@isManager AND (r.target_department_id = @departmentId
+                OR EXISTS (SELECT 1 FROM user_department_scopes uds WHERE uds.user_id = @userId AND uds.department_id = r.target_department_id))), FALSE) AS can_coordinate
             FROM inter_department_requests r
             LEFT JOIN departments rd ON rd.id = r.requester_department_id
             LEFT JOIN departments td ON td.id = r.target_department_id
@@ -126,7 +128,8 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
                 ParseFormValues(reader.GetStringValue("form_values")),
                 reader.GetNullableString("latest_message"),
                 reader.GetNullableString("note"),
-                []);
+                [],
+                reader.GetBooleanValue("can_coordinate"));
         },
         parameters,
         cancellationToken)).ToList();
@@ -224,7 +227,8 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
 
     private static string FormatDateTime(DateTimeOffset value)
     {
-        return value.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+        // Shown as is, so it must not depend on the time zone of the server.
+        return BusinessDate.ToLocal(value).ToString("dd/MM/yyyy HH:mm");
     }
 
     private static string? FormatNullableDateTime(DateTimeOffset? value)

@@ -63,7 +63,7 @@
         <td>{{ row.createdAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
         <td>{{ row.actorName || 'Hệ thống' }}</td>
         <td><span class="audit-action" [title]="row.action">{{ actionLabel(row.action) }}</span></td>
-        <td><span class="audit-entity">{{ row.entityName }}</span> <code>{{ row.entityId }}</code></td>
+        <td><span class="audit-entity">{{ entityLabel(row.entityName) }}</span> <code [title]="row.entityId">{{ row.entityId.slice(0, 8) }}</code></td>
         <td>
           @for (line of changeLines(row); track line) {
             <div>{{ line }}</div>

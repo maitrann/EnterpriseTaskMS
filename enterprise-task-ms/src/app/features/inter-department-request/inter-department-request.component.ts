@@ -1,19 +1,20 @@
 import { ServerListState } from '../../shared/ui/server-list-controls/server-list-state';
 import { ServerListControlsComponent } from '../../shared/ui/server-list-controls/server-list-controls.component';
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal, DestroyRef } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
   CreateInterDepartmentRequest,
   InterDepartmentRequest,
-  RequestActor,
+  REQUEST_NEXT_STATUSES,
+  REQUEST_PRIORITY_LABELS,
   RequestPriority,
   RequestStatus,
   RequestType
 } from '../../core/models/inter-department-request.model';
 import { AuthService } from '../../core/services/auth.service';
-import { InterDepartmentRequestService } from '../../core/services/inter-department-request.service';
+import { InterDepartmentRequestService, RequestActionResult } from '../../core/services/inter-department-request.service';
 import {
   CustomSelectComponent,
   CustomSelectOption
@@ -80,15 +81,16 @@ export class InterDepartmentRequestComponent {
   private readonly requestService = inject(InterDepartmentRequestService);
   private readonly authService = inject(AuthService);
 
-  readonly list = new ServerListState<InterDepartmentRequest>('inter-department-requests', items => items, items => this.requestService.requests.set(items));
-  constructor() {
-    this.requestService.reloadPage = () => this.list.reload();
-    inject(DestroyRef).onDestroy(() => this.requestService.reloadPage = undefined);
-  }
-  readonly currentUser = computed(() => this.authService.user() as RequestActor | null);
+  readonly list = new ServerListState<InterDepartmentRequest>('inter-department-requests');
+  readonly currentUser = this.authService.user;
+  readonly saving = this.requestService.saving;
+  /** The session only carries the department id; the name comes from the same list as the form. */
+  readonly currentDepartmentName = computed(() => {
+    const id = this.currentUser()?.departmentId;
+    return this.departments().find((department) => String(department.id) === String(id))?.name ?? 'Chưa gán phòng ban';
+  });
   readonly departments = this.requestService.departmentOptions;
   readonly optionsError = this.requestService.optionsError;
-  readonly mutationError = this.requestService.mutationError;
   reloadOptions() { return this.requestService.loadOptions(); }
   readonly statusOptions = this.requestService.statusOptions;
   readonly requestTypeOptions = this.requestService.requestTypeOptions;
@@ -111,22 +113,20 @@ export class InterDepartmentRequestComponent {
     ...this.statusOptions
   ]);
 
-  readonly workflowStatusOptions = computed<CustomSelectOption[]>(() =>
-    this.statusOptions
-      .filter((status) => status.value !== 'closed')
-      .map((status) => ({ ...status, groupLabel: 'Trạng thái' }))
-  );
+  readonly workflowStatusOptions = computed<CustomSelectOption[]>(() => {
+    const request = this.editingRequest();
+    return (request ? REQUEST_NEXT_STATUSES[request.status] : [])
+      .map((value) => ({ value, label: this.getStatusLabel(value), groupLabel: 'Trạng thái' }));
+  });
 
-  readonly priorityOptions: CustomSelectOption<RequestPriority>[] = [
-    { value: 'Low', label: 'Thấp' },
-    { value: 'Medium', label: 'Trung bình' },
-    { value: 'High', label: 'Cao' },
-    { value: 'Critical', label: 'Khẩn cấp' }
-  ];
+  readonly priorityOptions: CustomSelectOption<RequestPriority>[] =
+    (Object.keys(REQUEST_PRIORITY_LABELS) as RequestPriority[]).map((value) => ({ value, label: REQUEST_PRIORITY_LABELS[value] }));
 
   readonly filters = computed<RequestFilters>(() => ({ type: this.list.query()['type'] || '', targetDepartmentId: this.list.query()['departmentId'] || '', status: this.list.query()['status'] || '' }));
 
   readonly feedbackMessage = signal('');
+  /** Shown next to the action that failed, inside the open dialog if there is one. */
+  readonly actionError = signal('');
   readonly selectedRequest = signal<InterDepartmentRequest | null>(null);
   readonly editingRequest = signal<InterDepartmentRequest | null>(null);
   readonly assigningRequest = signal<InterDepartmentRequest | null>(null);
@@ -157,18 +157,14 @@ export class InterDepartmentRequestComponent {
   });
 
   openCreateModal() {
-    const user = this.currentUser();
-    if (!user || (!user.canCreateRequest && !this.hasCoordinatorAccess(user))) {
-      this.feedbackMessage.set('Tài khoản hiện tại không có quyền tạo yêu cầu.');
-      return;
-    }
-
     this.createForm.set(this.getInitialForm());
-    this.feedbackMessage.set('');
+    this.clearMessages();
     this.isCreateModalOpen.set(true);
   }
 
   closeCreateModal() {
+    if (this.saving()) return;
+    this.actionError.set('');
     this.isCreateModalOpen.set(false);
   }
 
@@ -192,8 +188,7 @@ export class InterDepartmentRequestComponent {
 
     this.createForm.update((form) => ({
       ...form,
-      targetDepartmentId: department ? String(department.id) : '',
-      targetDepartment: department?.name ?? ''
+      targetDepartmentId: department ? String(department.id) : ''
     }));
   }
 
@@ -215,183 +210,109 @@ export class InterDepartmentRequestComponent {
     this.list.change({ type: null, departmentId: null, status: null, search: null });
   }
 
-  createRequest() {
-    const user = this.currentUser();
+  async createRequest() {
     const form = this.createForm();
-
-    if (!user) {
-      this.feedbackMessage.set('Không xác định được người dùng đăng nhập.');
+    const missing = [
+      form.targetDepartmentId ? '' : 'bên nhận', form.dueDate ? '' : 'hạn xử lý',
+      form.title.trim() ? '' : 'tiêu đề', form.description.trim() ? '' : 'mô tả'
+    ].filter(Boolean);
+    if (missing.length) {
+      this.actionError.set(`Cần nhập ${missing.join(', ')} trước khi lưu phiếu.`);
       return;
     }
 
-    if (!form.title.trim() || !form.description.trim()) {
-      this.feedbackMessage.set('Cần nhập tiêu đề và mô tả trước khi lưu phiếu.');
-      return;
-    }
-
-    const result = this.requestService.createRequest(form);
-    this.feedbackMessage.set(
-      result.success ? 'Phiếu yêu cầu được tạo thành công.' : result.message ?? 'Không thể tạo phiếu.'
-    );
-
-    if (result.success) {
-      this.closeCreateModal();
-      this.createForm.set(this.getInitialForm());
-    }
+    if (await this.run(this.requestService.createRequest(form))) this.isCreateModalOpen.set(false);
   }
 
   openDetail(request: InterDepartmentRequest) {
+    this.clearMessages();
     this.selectedRequest.set(request);
     this.messageDraft.set('');
   }
 
   closeDetail() {
+    this.actionError.set('');
     this.selectedRequest.set(null);
     this.messageDraft.set('');
   }
 
   openStatusModal(request: InterDepartmentRequest) {
+    this.clearMessages();
     this.editingRequest.set(request);
-    this.editingStatus.set(request.status === 'new' ? 'received' : request.status);
+    this.editingStatus.set(REQUEST_NEXT_STATUSES[request.status][0]);
   }
 
   closeStatusModal() {
+    if (this.saving()) return;
+    this.actionError.set('');
     this.editingRequest.set(null);
   }
 
   openAssignModal(request: InterDepartmentRequest) {
+    this.clearMessages();
     this.assigningRequest.set(request);
     this.selectedOwnerId.set('');
   }
 
   closeAssignModal() {
+    if (this.saving()) return;
+    this.actionError.set('');
     this.assigningRequest.set(null);
     this.selectedOwnerId.set('');
   }
 
   acknowledgeRequest(request: InterDepartmentRequest) {
-    const user = this.currentUser();
-    if (!user) {
-      return;
-    }
-
-    const result = this.requestService.acknowledgeRequest(request.id, user);
-    this.handleResult(result, request.id);
+    return this.run(this.requestService.acknowledgeRequest(request.id));
   }
 
-  assignOwner() {
-    const user = this.currentUser();
+  async assignOwner() {
     const request = this.assigningRequest();
-
-    if (!user || !request) {
-      return;
-    }
-
+    if (!request) return;
     if (!this.selectedOwnerId()) {
-      this.feedbackMessage.set('Cần chọn người xử lý trước khi lưu phân công.');
+      this.actionError.set('Cần chọn người xử lý trước khi lưu phân công.');
       return;
     }
 
-    const result = this.requestService.assignOwner(request.id, this.selectedOwnerId(), user);
-    this.handleResult(result, request.id);
-
-    if (result.success) {
-      this.closeAssignModal();
-    }
+    if (await this.run(this.requestService.assignOwner(request.id, this.selectedOwnerId()))) this.assigningRequest.set(null);
   }
 
-  saveStatusUpdate() {
-    const user = this.currentUser();
+  async saveStatusUpdate() {
     const request = this.editingRequest();
-
-    if (!user || !request) {
-      return;
-    }
-
-    const result = this.requestService.updateStatus(request.id, this.editingStatus(), user);
-    this.handleResult(result, request.id);
-
-    if (result.success) {
-      this.closeStatusModal();
-    }
+    if (!request) return;
+    if (await this.run(this.requestService.updateStatus(request.id, this.editingStatus()))) this.editingRequest.set(null);
   }
 
-  addMessageToSelectedRequest() {
-    const user = this.currentUser();
+  async addMessageToSelectedRequest() {
     const request = this.selectedRequest();
     const draft = this.messageDraft().trim();
-
-    if (!user || !request || !draft) {
-      return;
-    }
-
-    const result = this.requestService.addMessage({
-      requestId: request.id,
-      actor: user,
-      body: draft
-    });
-
-    this.handleResult(result, request.id);
-
-    if (result.success) {
-      this.messageDraft.set('');
-    }
+    if (!request || !draft) return;
+    // The draft is kept when saving fails, so nothing has to be typed again.
+    if (await this.run(this.requestService.addMessage(request.id, draft))) this.messageDraft.set('');
   }
 
-  closeSelectedRequest() {
-    const user = this.currentUser();
+  async closeSelectedRequest() {
     const request = this.selectedRequest();
-
-    if (!user || !request) {
-      return;
-    }
-
-    const result = this.requestService.closeRequest(request.id, user);
-    this.handleResult(result, request.id);
+    if (request) await this.run(this.requestService.closeRequest(request.id));
   }
 
   canAcknowledge(request: InterDepartmentRequest) {
-    const user = this.currentUser();
-    return (
-      !!user &&
-      (this.hasCoordinatorAccess(user) || user.departmentCode === request.targetDepartmentId) &&
-      request.status === 'new'
-    );
+    return request.canCoordinate && request.status === 'new';
   }
 
   canAssign(request: InterDepartmentRequest) {
-    const user = this.currentUser();
-    return (
-      !!user &&
-      (this.hasCoordinatorAccess(user) || user.departmentCode === request.targetDepartmentId) &&
-      request.status === 'received'
-    );
+    return request.canCoordinate && request.status === 'received';
   }
 
   canUpdateStatus(request: InterDepartmentRequest) {
-    const user = this.currentUser();
-    return (
-      !!user &&
-      (this.hasCoordinatorAccess(user) || user.departmentCode === request.targetDepartmentId) &&
-      !!request.ownerId
-    );
+    return request.canCoordinate && !!request.ownerId && REQUEST_NEXT_STATUSES[request.status].length > 0;
   }
 
   canClose(request: InterDepartmentRequest) {
-    const user = this.currentUser();
-    return (
-      !!user &&
-      (this.hasCoordinatorAccess(user) || user.id === request.requesterUserId) &&
-      request.status === 'done'
-    );
+    return (request.canCoordinate || request.requesterUserId === this.currentUser()?.id) && request.status === 'done';
   }
 
-  getSessionRoleLabel(user: RequestActor) {
-    if (this.hasCoordinatorAccess(user)) {
-      return 'Điều phối';
-    }
-
-    return user.requestAccessRole === 'requester' ? 'Bên gửi' : 'Bên nhận';
+  getPriorityLabel(priority: RequestPriority) {
+    return REQUEST_PRIORITY_LABELS[priority] ?? priority;
   }
 
   getStatusLabel(status: RequestStatus) {
@@ -422,46 +343,39 @@ export class InterDepartmentRequestComponent {
     return `${index}-${entry[0]}`;
   }
 
-  private handleResult(result: { success: boolean; message?: string }, requestId: string) {
-    this.feedbackMessage.set(result.message ?? (result.success ? 'Cập nhật thành công.' : 'Không thể thực hiện thao tác.'));
+  private clearMessages() {
+    this.feedbackMessage.set('');
+    this.actionError.set('');
+  }
 
+  private async run(action: Promise<RequestActionResult>) {
+    this.clearMessages();
+    const result = await action;
     if (!result.success) {
-      return;
+      this.actionError.set(result.message);
+      return false;
     }
 
-    const refreshed = this.availableRequests().find((item) => item.id === requestId)
-      ?? this.requestService.requests().find((item) => item.id === requestId)
-      ?? null;
-
-    if (this.selectedRequest()?.id === requestId && refreshed) {
-      this.selectedRequest.set(refreshed);
-    }
-
-    if (this.editingRequest()?.id === requestId && refreshed) {
-      this.editingRequest.set(refreshed);
-    }
-
-    if (this.assigningRequest()?.id === requestId && refreshed) {
-      this.assigningRequest.set(refreshed);
-    }
+    await this.list.reload();
+    // Show the confirmed version in the open dialog; close it if the current filter no longer includes the request.
+    const open = this.selectedRequest();
+    if (open && !this.list.error()) this.selectedRequest.set(this.list.items().find((item) => item.id === open.id) ?? null);
+    this.feedbackMessage.set(result.message);
+    return true;
   }
 
   private getInitialForm(): CreateInterDepartmentRequest {
-    const user = this.currentUser();
     const type: RequestType = 'it-support';
+    const due = new Date();
+    due.setDate(due.getDate() + 3);
 
     return {
       type,
       title: '',
       description: '',
-      requesterDepartment: user?.departmentName ?? '',
-      requesterDepartmentId: user?.departmentCode ?? '',
-      requesterName: user?.fullName ?? '',
-      requesterUserId: user?.id ?? 0,
-      targetDepartment: '',
       targetDepartmentId: '',
-      priority: 'High',
-      dueDate: '2026-04-28',
+      priority: 'medium',
+      dueDate: `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`,
       formValues: this.buildTemplateValues(type),
       note: ''
     };
@@ -472,15 +386,5 @@ export class InterDepartmentRequestComponent {
       result[field.key] = '';
       return result;
     }, {});
-  }
-
-  private hasCoordinatorAccess(user: RequestActor) {
-    const role = user.role?.toLowerCase() ?? '';
-    return (
-      user.requestAccessRole === 'coordinator' ||
-      role.includes('admin') ||
-      role.includes('lanh dao') ||
-      role.includes('lãnh đạo')
-    );
   }
 }

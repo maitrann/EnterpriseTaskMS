@@ -95,19 +95,12 @@ export async function loginViaApi(request: APIRequestContext, email: string, pwd
 export async function loginAs(page: Page, roleKey: keyof typeof ACCOUNTS): Promise<void> {
   const acc = ACCOUNTS[roleKey];
   const body = await loginViaApi(page.request, acc.email, acc.pwd);
-  const u = body.user as { departmentId?: number; role?: string };
-  const user = {
-    ...body.user,
-    canCreateRequest: true,
-    departmentCode: String(u?.departmentId ?? ''),
-    departmentName: acc.email.includes('.hr') ? 'Nhân sự' : 'Công nghệ thông tin',
-    requestAccessRole: acc.role === 'manager' || acc.role === 'admin' ? 'coordinator' : 'requester'
-  };
+  // Exactly the session the sign-in form stores: extra fields here once hid that real users lacked them.
   await page.addInitScript(([t, r, uStr]) => {
     localStorage.setItem('etms-auth-token', t as string);
     localStorage.setItem('etms-refresh-token', r as string);
     localStorage.setItem('etms-auth-user', uStr as string);
-  }, [body.accessToken, body.refreshToken, JSON.stringify(user)]);
+  }, [body.accessToken, body.refreshToken, JSON.stringify(body.user)]);
 }
 
 /** Thu muc evidence theo ngay: qa/evidence/runs/<yyyy-MM-dd>-ui-pw/ */

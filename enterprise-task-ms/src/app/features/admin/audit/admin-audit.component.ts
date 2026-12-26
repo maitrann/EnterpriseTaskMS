@@ -6,7 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 
 import { AuditLogEntry } from '../../../core/models/audit.model';
-import { AuditService, actionLabel, changeLines } from '../../../core/services/audit.service';
+import { AuditService, actionLabel, changeLines, entityLabel } from '../../../core/services/audit.service';
 
 /** P2-03: system audit log. Admin sees everything, managers see their own and scoped departments. */
 @Component({
@@ -48,6 +48,7 @@ export class AdminAuditComponent {
 
   readonly actionLabel = actionLabel;
   readonly changeLines = changeLines;
+  readonly entityLabel = entityLabel;
 
   async search(): Promise<void> {
     this.page.set(1);

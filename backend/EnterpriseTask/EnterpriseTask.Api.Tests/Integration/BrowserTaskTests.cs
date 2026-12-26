@@ -51,14 +51,15 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await page.AddInitScriptAsync($"localStorage.setItem('etms-auth-token',{JsonSerializer.Serialize(ApiFactory.Token(TestDatabase.Admin,"admin"))});localStorage.setItem('etms-auth-user',{JsonSerializer.Serialize(user)});");
             // Transparent test proxy: forwards every business request to real Kestrel.
             // Only local transport/CORS is adapted; no API/DB responses are mocked.
-            await page.RouteAsync("https://localhost:7154/api/**",async route=>
+            async Task ProxyAsync(IRoute route)
             {
                 var headers=new Dictionary<string,string>{{"access-control-allow-origin",frontOrigin},{"access-control-allow-headers","authorization,content-type"},{"access-control-allow-methods","GET,POST,PUT,DELETE,OPTIONS"}};
                 if(route.Request.Method=="OPTIONS") {await route.FulfillAsync(new(){Status=204,Headers=headers});return;}
                 var response=await route.FetchAsync(new(){Url=route.Request.Url.Replace("https://localhost:7154",apiOrigin)});
                 var combined=response.Headers.ToDictionary(p=>p.Key,p=>p.Value);foreach(var pair in headers)combined[pair.Key]=pair.Value;
                 await route.FulfillAsync(new(){Response=response,Headers=combined});
-            });
+            }
+            await page.RouteAsync("https://localhost:7154/api/**",ProxyAsync);
             var loaded = page.WaitForResponseAsync(r => r.Url.EndsWith("/tasks/form-options") && r.Status == 200);
             await page.GotoAsync(frontOrigin+"/tasks");
             await loaded;
@@ -213,6 +214,70 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await Assertions.Expect(page.Locator("app-task-card h4")).ToHaveTextAsync("Kết quả 100% có dấu");
             var artifacts=Path.Combine(root.FullName,".test-artifacts");Directory.CreateDirectory(artifacts);
             await page.ScreenshotAsync(new(){Path=Path.Combine(artifacts,"p104-browser.png"),FullPage=true});
+
+            // A request between departments, worked by ordinary users with only the session the sign-in API returns.
+            await db.ExecuteAsync($$"""
+                INSERT INTO departments(company_id,code,name) VALUES (1,'IT','Phòng tiếp nhận');
+                UPDATE profiles SET department_id=(SELECT id FROM departments WHERE code='IT') WHERE id IN ('{{TestDatabase.Manager}}','{{TestDatabase.Owner}}');
+                UPDATE profiles SET full_name='Người xử lý' WHERE id='{{TestDatabase.Owner}}';
+                INSERT INTO inter_request_sla_policies(key,label,target_hours,warn_hours) VALUES ('it-support','Hỗ trợ CNTT',24,6);
+                """);
+            var departmentId=await db.ScalarAsync<long>("SELECT id FROM departments WHERE code='IT'");
+            async Task<IPage> OpenRequestsAsync(Guid id,string role,long department)
+            {
+                var opened=await browser.NewPageAsync(new(){ViewportSize=new(){Width=1440,Height=1080}});opened.SetDefaultTimeout(30000);
+                opened.PageError+=(_,error)=>errors.Add(error);await opened.RouteAsync("https://localhost:7154/api/**",ProxyAsync);
+                var session=JsonSerializer.Serialize(new{id,username=role,email=role+"@test.invalid",fullName=role,role,departmentId=department,isActive=true,createdAt="2026-10-21T00:00:00Z"});
+                await opened.AddInitScriptAsync($"localStorage.setItem('etms-auth-token',{JsonSerializer.Serialize(ApiFactory.Token(id,role,department))});localStorage.setItem('etms-auth-user',{JsonSerializer.Serialize(session)});");
+                await opened.GotoAsync(frontOrigin+"/inter-department-requests");return opened;
+            }
+            ILocator Button(ILocator scope,string name)=>scope.GetByRole(AriaRole.Button,new(){Name=name,Exact=true});
+            async Task PickAsync(IPage on,string dialog,string field,string option)
+            {
+                await on.Locator(dialog+" .form-field-stack").Filter(new(){HasText=field}).GetByRole(AriaRole.Combobox).ClickAsync();
+                await on.Locator("[role='option']").Filter(new(){HasText=option}).First.ClickAsync();
+            }
+
+            var requester=await OpenRequestsAsync(TestDatabase.Employee,"employee",1);
+            await Button(requester.Locator(".hero"),"Tạo phiếu yêu cầu").ClickAsync();
+            var create=requester.Locator(".create-modal");
+            await create.GetByPlaceholder("Nhập tiêu đề ngắn gọn cho yêu cầu").FillAsync("Phiếu E2E");
+            await create.GetByPlaceholder("Mô tả bối cảnh, đầu vào, kết quả mong muốn").FillAsync("Máy in không nhận lệnh");
+            await Button(create,"Lưu phiếu").ClickAsync();
+            await Assertions.Expect(create.GetByRole(AriaRole.Alert)).ToContainTextAsync("bên nhận");
+            await PickAsync(requester,".create-modal","Bên nhận","Phòng tiếp nhận");
+            await Button(create,"Lưu phiếu").ClickAsync();
+            await Assertions.Expect(create).ToHaveCountAsync(0);
+            var own=requester.Locator(".request-card").Filter(new(){HasText="Phiếu E2E"});
+            await Assertions.Expect(own).ToContainTextAsync("Trung bình");
+            await Assertions.Expect(Button(own,"Tiếp nhận")).ToHaveCountAsync(0);
+            Assert.Equal(1L,await db.ScalarAsync<long>("SELECT requester_department_id FROM inter_department_requests WHERE title='Phiếu E2E'"));
+
+            var receiver=await OpenRequestsAsync(TestDatabase.Manager,"manager",departmentId);
+            var incoming=receiver.Locator(".request-card").Filter(new(){HasText="Phiếu E2E"});
+            await Button(incoming,"Tiếp nhận").ClickAsync();
+            await Button(incoming,"Phân công").ClickAsync();
+            await PickAsync(receiver,".status-modal","Người xử lý","Người xử lý");
+            await Button(receiver.Locator(".status-modal"),"Lưu phân công").ClickAsync();
+            await Assertions.Expect(receiver.Locator(".status-modal")).ToHaveCountAsync(0);
+            // Someone else finishes the request meanwhile: the refused change must not look saved.
+            await Button(incoming,"Cập nhật trạng thái").ClickAsync();
+            await db.ExecuteAsync("UPDATE inter_department_requests SET status='done' WHERE title='Phiếu E2E'");
+            await Button(receiver.Locator(".status-modal"),"Lưu trạng thái").ClickAsync();
+            await Assertions.Expect(receiver.Locator(".status-modal").GetByRole(AriaRole.Alert)).ToContainTextAsync("Chưa lưu");
+            await Assertions.Expect(receiver.Locator(".feedback-pill")).ToHaveCountAsync(0);
+
+            await requester.ReloadAsync();
+            await Button(own,"Chi tiết").ClickAsync();
+            var detail=requester.Locator(".detail-modal");
+            await detail.Locator("textarea").FillAsync("Đã in được, cảm ơn.");
+            await Button(detail,"Thêm trao đổi").ClickAsync();
+            await Assertions.Expect(detail.Locator(".message-item")).ToContainTextAsync("Đã in được, cảm ơn.");
+            await Button(detail,"Xác nhận đóng phiếu").ClickAsync();
+            await Assertions.Expect(detail).ToContainTextAsync("Đã đóng");
+            await Assertions.Expect(Button(detail,"Xác nhận đóng phiếu")).ToHaveCountAsync(0);
+            Assert.Equal("closed",await db.ScalarAsync<string>("SELECT status::text FROM inter_department_requests WHERE title='Phiếu E2E'"));
+            Assert.Empty(errors);
         }
         catch(Exception error)
         {
