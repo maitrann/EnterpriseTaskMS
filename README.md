@@ -21,13 +21,14 @@ A portfolio implementation of enterprise task workflows with an ASP.NET Core API
 - User lock/unlock, role/scope grants, department hierarchy/manager administration; departments whose only tasks are archived can be deactivated.
 - Inter-department requests (acknowledge, assign owner, status, messages, close) with SLA due time, and project overview screens.
 - Central audit trail: every change is written in the same transaction as the business change, append-only, with sensitive values redacted; per-task timeline and a scoped audit-log screen (admins see all, managers their departments).
+- Dashboard totals, deadline warnings and department load computed by the server over every task the user may read; finished tasks never count as overdue and hidden confidential tasks are never counted.
 - Persistent notifications for task assigned, status changed, new comment, mention and inter-department request updates: own-only list, unread count, mark read/all read, and live delivery over SignalR (PostgreSQL LISTEN/NOTIFY to `/hubs/notifications`), with polling as a fallback.
 
 Authorization is enforced in the backend and SQL paths. Frontend guards are for usability. Attachment keys are server-generated, credentials remain server-side and confidential attachments inherit task access rules.
 
 ## Current boundaries
 
-The application is under active development. Email notification fallback, scheduled deadline/overdue/SLA jobs, server-side dashboards, reports/exports, AI features and complete user/role catalog editing remain roadmap items. A request notification opens the request list; that screen does not yet focus a single request. Attachment formats are limited to PDF, PNG, JPEG and UTF-8 TXT (10 MiB maximum); antivirus and inter-request file UI are outside the implemented scope. Some legacy frontend reads retain fixtures; actual sign-in always calls the API.
+The application is under active development. Email notification fallback, scheduled deadline/overdue/SLA jobs, dashboard trends and date ranges, reports/exports, AI features and complete user/role catalog editing remain roadmap items. A request notification opens the request list; that screen does not yet focus a single request. Attachment formats are limited to PDF, PNG, JPEG and UTF-8 TXT (10 MiB maximum); antivirus and inter-request file UI are outside the implemented scope. Project progress is still derived from the loaded task page. The sign-in form is pre-filled with a sample account that this repository does not provision; every business screen reads from the API and reports load failures.
 
 See the [traceability matrix](docs/audit/11-srs-traceability-matrix.md), [roadmap](docs/audit/12-implementation-roadmap.md) and [attachment contracts/evidence](docs/progress/P2-02.md) for verified scope rather than treating every schema table or screen as a completed feature.
 
@@ -67,7 +68,7 @@ npm.cmd run build
 
 The integration runner creates disposable databases. Ordinary test runs explicitly skip PostgreSQL/browser tests when their opt-in settings are absent. On Windows, stop the running API before rebuilding to avoid executable/DLL locks.
 
-Latest full local run (2026-12-14): **72 domain tests** and **84 API/integration tests** pass (1 browser test skipped unless `-Browser` is given); **58 frontend tests** pass; the production build's initial bundle is about 393 kB, below the 500 kB warning budget. The hosted Playwright suite (`qa/automation/playwright`, 12 specs, 86 tests) was run against the real Supabase database on 2026-12-14: the failures found were test-data, timeout or flaky issues plus one product bug (archived tasks blocked department deactivation), which was fixed and re-verified. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications).
+Latest full local run (2026-12-26): **72 domain tests** and **91 API/integration tests** pass, including the browser workflow (skipped unless `-Browser` is given); **61 frontend tests** pass; the production build's initial bundle is about 363 kB, below the 500 kB warning budget. The hosted Playwright suite (`qa/automation/playwright`, 12 specs, 86 tests) was run against the real Supabase database on 2026-12-14: the failures found were test-data, timeout or flaky issues plus one product bug (archived tasks blocked department deactivation), which was fixed and re-verified. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications).
 
 [QA setup](qa/README.md) includes reusable test cases, account-role examples, scripts and API collections. Real QA credentials belong in ignored local configuration; raw screenshots, response snapshots, videos and run reports stay local. Only anonymized, deliberately selected screenshots should be added to `docs/screenshots/`.
 

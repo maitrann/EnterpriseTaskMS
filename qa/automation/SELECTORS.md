@@ -60,7 +60,7 @@ Tổng hợp **sự thật giao diện** (đọc từ source) để viết selec
 - Kicker `Phân hệ dự án`. Danh sách dự án (mã/tên/`{n} công việc · {x}%`). Chi tiết: KPI `Tiến độ dự án`, `Công việc đang mở`, `Trễ hạn`; bảng `Công việc thuộc dự án`. Rỗng: `Dự án chưa có công việc`.
 
 ### Departments (`/departments`) — MÀN MẪU
-- Dùng dữ liệu mẫu; nút `Thêm phòng ban mẫu`, `Xem chi tiết` **chưa hoạt động**. Quản lý thật ở `/admin/departments`.
+- Số liệu thật từ API; nút `Thêm phòng ban mẫu`, `Xem chi tiết` **chưa hoạt động**. Quản lý thật ở `/admin/departments`.
 
 ### Inter-Department Requests (`/inter-department-requests`)
 - Tiêu đề `Yêu cầu liên phòng ban`. Nút `Tạo phiếu yêu cầu`. Thao tác dòng: `Chi tiết`, `Tiếp nhận`, `Phân công`, `Cập nhật trạng thái`. Modal tạo `Tạo yêu cầu liên phòng ban theo mẫu` → `Lưu phiếu`. Phân công → `Lưu phân công`. Trạng thái → `Lưu trạng thái`. Trao đổi `Hội đáp hai chiều` → `Thêm trao đổi`. Đóng: `Xác nhận đóng phiếu`.
@@ -74,7 +74,7 @@ Tổng hợp **sự thật giao diện** (đọc từ source) để viết selec
 ## Bẫy/giới hạn (đừng coi là FAIL)
 - Chuông thông báo: badge tĩnh `3`, chưa có list/realtime.
 - Ô search ở header: chỉ giao diện.
-- `/departments`: dữ liệu mẫu.
+- `/departments`: số liệu thật, các nút chưa nối chức năng.
 - Đính kèm/báo cáo/AI: chưa có.
 - `watcher` kéo-thả được trên FE nhưng API 403 (xem mục phân quyền) — kiểm và quyết định là defect hay chấp nhận.
 

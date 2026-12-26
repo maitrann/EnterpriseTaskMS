@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { loginAs, shot } from '../fixtures/auth';
 
 /**
- * TC-UI-DEPARTMENTS — /departments (MAN HINH MAU, du lieu mock).
+ * TC-UI-DEPARTMENTS — /departments (so lieu that tu API; cac nut chua noi chuc nang).
  * Nguon: ../../test-cases/ui/TC-UI-DEPARTMENTS.md | Selector: ../SELECTORS.md
  * Luu y: quan ly phong ban THAT o /admin/departments (xem admin.spec.ts).
  */
@@ -14,7 +14,7 @@ test.describe('TC-UI-DEPARTMENTS', () => {
     await expect(page.locator('.department-card').first()).toBeVisible();
     await expect(page.locator('.summary-strip')).toBeVisible();
     await expect(page.getByText('Thành viên').first()).toBeVisible();
-    await expect(page.getByText('Đang xử lý').first()).toBeVisible();
+    await expect(page.locator('.department-card').getByText('Đang mở').first()).toBeVisible();
     await expect(page.getByText('Đã hoàn tất').first()).toBeVisible();
     await expect(page.getByText('Đầu mối').first()).toBeVisible();
     await expect(page.getByText('Tỷ lệ hoàn tất').first()).toBeVisible();

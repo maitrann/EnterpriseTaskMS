@@ -28,5 +28,5 @@ P1 = luồng chính/bảo mật hiển thị; P2 = chức năng phụ; P3 = tr�
 ## Lưu ý phạm vi (tính năng chưa có runtime — không tính FAIL)
 - **Thông báo**: chuông ở header có **badge tĩnh "3"**, không có danh sách/realtime → chỉ kiểm hiển thị tĩnh.
 - **Tìm kiếm ở header**: ô search tổng chỉ là giao diện, chưa nối chức năng.
-- **Màn "Phòng ban" (`/departments`)**: dùng **dữ liệu mẫu**, nút "Thêm phòng ban mẫu"/"Xem chi tiết" chưa hoạt động. Quản lý phòng ban thật ở `/admin/departments`.
+- **Màn "Phòng ban" (`/departments`)**: số liệu thật từ API, nhưng nút "Thêm phòng ban mẫu"/"Xem chi tiết" chưa hoạt động. Quản lý phòng ban thật ở `/admin/departments`.
 - File đính kèm, báo cáo/xuất, AI: chưa có.

@@ -13,7 +13,8 @@ test.describe('TC-UI-DASHBOARD', () => {
     await expect(page.getByRole('heading', { name: 'Cảnh báo deadline' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Tải theo phòng ban' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Công việc cần chú ý' })).toBeVisible();
-    await expect(page.locator('.ds-muted-text').first()).toContainText('dựa trên phần dữ liệu đã tải');
+    await expect(page.locator('.ds-muted-text').first()).toContainText('máy chủ tính trên toàn bộ công việc');
+    await expect(page.locator('.kpi-grid strong')).toHaveCount(4);
     await shot(page, 'TC-UI-DASH-01');
   });
 
