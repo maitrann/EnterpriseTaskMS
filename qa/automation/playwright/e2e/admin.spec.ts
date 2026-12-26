@@ -177,9 +177,9 @@ test.describe('TC-UI-ADMIN-DEPARTMENTS', () => {
   test('TC-UI-ADM-09 trung ma/ten -> notice error', async ({ page }) => {
     await loginAs(page, 'admin');
     await page.goto('/admin/departments');
-    // Try to create department with existing code 'IT' and name 'Information Technology'
+    // Try to create department with existing code 'IT' and name 'Công nghệ thông tin'
     await page.locator('.department-form input[placeholder="VD: HR"]').fill('IT');
-    await page.locator('.department-form input[placeholder="Nhập tên phòng ban"]').fill('Information Technology');
+    await page.locator('.department-form input[placeholder="Nhập tên phòng ban"]').fill('Công nghệ thông tin');
     await page.locator('.form-actions button', { hasText: 'Tạo phòng ban' }).click();
     await expect(page.locator('.notice.error')).toBeVisible();
     await shot(page, 'TC-UI-ADM-09');

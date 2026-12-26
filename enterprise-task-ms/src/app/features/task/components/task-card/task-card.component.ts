@@ -1,8 +1,8 @@
 import { CommonModule, DatePipe } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
-import { TASK_STATUS_IDS } from '../../../../core/constants/task-status.constants';
 import { Task } from '../../../../core/models/task.model';
+import { getTaskDueLabel, getTaskDueState } from '../../../../core/utils/task-due';
 
 @Component({
   selector: 'app-task-card',
@@ -14,6 +14,7 @@ import { Task } from '../../../../core/models/task.model';
 export class TaskCardComponent {
   @Input() task!: Task;
   @Input() canEdit = true;
+  @Input() assigneeLabel = 'Chưa phân công';
 
   @Output() open = new EventEmitter<Task>();
   @Output() edit = new EventEmitter<void>();
@@ -37,43 +38,16 @@ export class TaskCardComponent {
     }
   }
 
-  get dueStatus(): 'normal' | 'warning' | 'overdue' {
-    if (!this.task.dueDate) {
-      return 'normal';
-    }
-
-    const today = new Date();
-    const due = new Date(this.task.dueDate);
-    const diff = (due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24);
-
-    if (diff < 0) {
-      return 'overdue';
-    }
-
-    if (diff <= 2) {
-      return 'warning';
-    }
-
-    return 'normal';
+  get dueStatus() {
+    return getTaskDueState(this.task);
   }
 
   get dueLabel() {
-    switch (this.dueStatus) {
-      case 'overdue':
-        return 'Trễ hạn';
-      case 'warning':
-        return 'Sắp đến hạn';
-      default:
-        return 'Đúng tiến độ';
-    }
+    return getTaskDueLabel(this.task);
   }
 
   get isOverdueHighlight() {
-    return this.task.statusId === TASK_STATUS_IDS.QUA_HAN || this.dueStatus === 'overdue';
-  }
-
-  get assigneeLabel() {
-    return `NV-${String(this.task.assigneeId ?? 0).padStart(2, '0')}`;
+    return this.dueStatus === 'overdue';
   }
 
   get estimatedLabel() {

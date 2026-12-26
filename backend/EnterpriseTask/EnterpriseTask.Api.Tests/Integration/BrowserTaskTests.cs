@@ -45,6 +45,7 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await using var browser=await playwright.Chromium.LaunchAsync(new(){Channel="msedge",Headless=true});
             page=await browser.NewPageAsync(new(){ViewportSize=new(){Width=1440,Height=1080}});
             page.SetDefaultTimeout(30000);
+            Assertions.SetDefaultExpectTimeout(15000); // a cold dev server or a slow CI runner can need more than 5 s
             var errors=new List<string>();page.PageError+=(_,error)=>errors.Add(error);
             var user=JsonSerializer.Serialize(new{id=TestDatabase.Admin,username="integration-admin",email="admin@test.invalid",role="admin",departmentId=1,createdAt="2026-10-21T00:00:00Z"});
             await page.AddInitScriptAsync($"localStorage.setItem('etms-auth-token',{JsonSerializer.Serialize(ApiFactory.Token(TestDatabase.Admin,"admin"))});localStorage.setItem('etms-auth-user',{JsonSerializer.Serialize(user)});");
@@ -139,13 +140,29 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             // Exercise the actual CDK pointer path to an allowed terminal state.
             await page.GetByRole(AriaRole.Button,new(){Name="Tất cả",Exact=false}).Last.ClickAsync();
             var copy=page.Locator(".task-item").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"});
+            await Assertions.Expect(copy).ToHaveCountAsync(1);
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await copy.ScrollIntoViewIfNeededAsync();
-            var from=await copy.BoundingBoxAsync();var target=await page.Locator("#task-column-2").BoundingBoxAsync();
+            // Measure only once the board stands still: a late refresh or scroll moves the card away from the pointer.
+            var from=await copy.BoundingBoxAsync();
+            for(var attempt=0;attempt<20;attempt++)
+            {
+                await page.WaitForTimeoutAsync(250);var again=await copy.BoundingBoxAsync();
+                var still=from is not null && again is not null && from.X==again.X && from.Y==again.Y && from.Height==again.Height;
+                from=again;if(still)break;
+            }
+            var target=await page.Locator("#task-column-2").BoundingBoxAsync();
             Assert.NotNull(from);Assert.NotNull(target);
+            var dropX=target!.X+target.Width/2;var dropY=target.Y+Math.Min(target.Height/2,150);
             await page.Mouse.MoveAsync(from!.X+25,from.Y+25);await page.Mouse.DownAsync();
             await page.Mouse.MoveAsync(from.X+35,from.Y+35,new(){Steps=5});
-            await page.Mouse.MoveAsync(target!.X+target.Width/2,target.Y+Math.Min(target.Height/2,150),new(){Steps=25});
-            await page.WaitForTimeoutAsync(300);await page.Mouse.UpAsync();
+            await page.Mouse.MoveAsync(dropX,dropY,new(){Steps=25});
+            await page.WaitForTimeoutAsync(300);
+            // While dragging, the CDK keeps a placeholder copy of the card in the target column, so the card being
+            // there does not prove it was saved. Wait for the server's answer before reloading the page.
+            var saved=await page.RunAndWaitForResponseAsync(()=>page.Mouse.UpAsync(),
+                r=>r.Request.Method=="POST" && new Uri(r.Url).AbsolutePath.EndsWith("/status"));
+            Assert.True(saved.Ok,$"Status change returned {saved.Status}");
             var diagnostics=Path.Combine(root.FullName,".test-artifacts");Directory.CreateDirectory(diagnostics);
             await page.ScreenshotAsync(new(){Path=Path.Combine(diagnostics,"p104-drag.png"),FullPage=true});
             await Assertions.Expect(page.Locator("#task-column-2 app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"})).ToHaveCountAsync(1);
@@ -169,8 +186,11 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await page.GotoAsync(frontOrigin+"/tasks?view=all&pageSize=10&sort=createdAt&direction=asc");
             await Assertions.Expect(page.Locator("app-task-card")).ToHaveCountAsync(10);
             var firstPage=await page.Locator("app-task-card h4").AllTextContentsAsync();
-            await page.GetByRole(AriaRole.Button,new(){Name="Trang sau",Exact=true}).ClickAsync();
+            // The first page stays on screen until the second one arrives, so wait for the data, not only for the URL.
+            await page.RunAndWaitForResponseAsync(()=>page.GetByRole(AriaRole.Button,new(){Name="Trang sau",Exact=true}).ClickAsync(),
+                r=>r.Url.Contains("/api/tasks?") && r.Url.Contains("page=2") && r.Status==200);
             await page.WaitForURLAsync("**page=2**");
+            await Assertions.Expect(page.Locator("app-task-card").GetByText(firstPage[0],new(){Exact=true})).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator("app-task-card")).ToHaveCountAsync(10);
             var secondPage=await page.Locator("app-task-card h4").AllTextContentsAsync();
             Assert.Empty(firstPage.Intersect(secondPage));

@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feat/**', 'fix/**', 'chore/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# No secrets are used: the tests start their own disposable PostgreSQL and never reach Supabase.
+jobs:
+  frontend:
+    name: Angular tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: enterprise-task-ms
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: enterprise-task-ms/package-lock.json
+      - run: npm ci
+      - run: npm test -- --watch=false
+      - run: npm run build
+      - name: Fail on known vulnerabilities in shipped packages
+        run: npm audit --omit=dev
+
+  backend:
+    name: .NET, PostgreSQL and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: enterprise-task-ms/package-lock.json
+      - name: Install the frontend used by the browser test
+        run: npm ci
+        working-directory: enterprise-task-ms
+      - name: Domain, API, database and browser tests
+        shell: pwsh
+        run: |
+          $bin = Get-ChildItem /usr/lib/postgresql/*/bin/postgres | Sort-Object FullName | Select-Object -Last 1
+          if (-not $bin) { throw 'PostgreSQL is not installed on this runner.' }
+          try { ./scripts/Test-Integration.ps1 -PostgresBin $bin.DirectoryName -Browser *>&1 | Tee-Object -FilePath test-output.log }
+          finally {
+            # Show the outcome on the run page, so a failure can be read without opening the log.
+            $log = @(Get-Content test-output.log -ErrorAction SilentlyContinue)
+            $log | Select-String 'Passed!|Failed!' | ForEach-Object { "::notice::$($_.Line.Trim())" }
+            for ($i = 0; $i -lt $log.Count; $i++) {
+              if ($log[$i] -match '\[FAIL\]|error (CS|NU|MSB)\d+|Error Message:') {
+                $end = [Math]::Min($i + 6, $log.Count - 1)
+                "::error::$(($log[$i..$end] | ForEach-Object { $_.Trim() }) -join ' | ')"
+              }
+            }
+          }

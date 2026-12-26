@@ -87,7 +87,11 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
         var requests = (await QueryAsync(sql, reader =>
         {
             var dueAt = reader.GetDateTimeOffsetValue("sla_due_at");
-            var remainingHours = (int)Math.Round((dueAt - DateTimeOffset.UtcNow).TotalHours);
+            // The clock stops when the request is finished. There is no resolved-at column, so a request that is
+            // done but not closed yet uses its last update.
+            var stoppedAt = reader.GetNullableDateTimeOffset("closed_at")
+                ?? (reader.GetStringValue("status") is "done" or "rejected" ? reader.GetNullableDateTimeOffset("updated_at") : null);
+            var remainingHours = (int)Math.Round((dueAt - (stoppedAt ?? DateTimeOffset.UtcNow)).TotalHours);
 
             return new InterDepartmentRequestDto(
                 reader.GetStringValue("id"),
