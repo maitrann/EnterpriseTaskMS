@@ -91,7 +91,10 @@ public sealed class SubtaskIntegrityTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.BadRequest,(await admin.PutAsJsonAsync(Url()+$"/subtasks/{id}",new{title="  "})).StatusCode);
         await admin.PutAsJsonAsync(Url()+$"/subtasks/{id}",new{dueDate="2026-12-30"});
         var task=await Read(employee);
-        Assert.Equal(HttpStatusCode.Conflict,(await employee.PutAsJsonAsync(Url(),Edit(Revision(task),0,new(2026,12,1)) with{AssigneeId=TestDatabase.Owner,CollaboratorIds=[TestDatabase.Employee]})).StatusCode);
+        // A participant may not move the deadline at all; the creator may, but not before a checklist deadline.
+        Assert.Equal(HttpStatusCode.Forbidden,(await employee.PutAsJsonAsync(Url(),Edit(Revision(task),0,new(2026,12,1)) with{AssigneeId=TestDatabase.Owner,CollaboratorIds=[TestDatabase.Employee]})).StatusCode);
+        using var creator=factory.CreateApiClient(TestDatabase.Owner,"employee");
+        Assert.Equal(HttpStatusCode.Conflict,(await creator.PutAsJsonAsync(Url(),Edit(Revision(task),0,new(2026,12,1)) with{AssigneeId=TestDatabase.Owner,CollaboratorIds=[TestDatabase.Employee]})).StatusCode);
         await db.ExecuteAsync("INSERT INTO permissions(code,name,module) VALUES ('task.override_subtask_due_date','Override','Task'); INSERT INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='employee' AND p.code='task.override_subtask_due_date';");
         Assert.Equal(HttpStatusCode.OK,(await employee.PostAsJsonAsync(Url()+"/subtasks",new{title="Có quyền ngoại lệ",dueDate="2027-01-01"})).StatusCode);
     }

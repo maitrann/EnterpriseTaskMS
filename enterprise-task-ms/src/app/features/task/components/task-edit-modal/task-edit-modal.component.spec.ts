@@ -34,4 +34,14 @@ describe('TaskEditModal save feedback', () => {
     expect(root.querySelector('#task-attachment')).toBeNull();
     expect(root.querySelector('#task-note')).toBeNull();
   });
+
+  it.each([[true, false], [false, true]])('deadline right %s: field locked %s', async (canChangeDeadline, locked) => {
+    const fixture = TestBed.createComponent(TaskEditModalComponent);
+    fixture.componentRef.setInput('task', { ...task, canChangeDeadline });
+    fixture.componentRef.setInput('formOptions', { taskTypes: [], users: [], departments: [], sources: [], urgencyLevels: [], securityLevels: [], priorities: [], permissions: { canCreate: true, canAssign: false, canClose: false, canReopen: false } });
+    fixture.detectChanges(); await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect((root.querySelector('#task-due-date') as HTMLInputElement).disabled).toBe(locked);
+    expect(root.textContent!.includes('gửi yêu cầu gia hạn')).toBe(locked);
+  });
 });

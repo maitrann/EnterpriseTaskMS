@@ -85,6 +85,20 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
             """, [("@parent",parent),("@task",task)],token);
     }
 
+    // Whoever gave the work, or may assign it, decides its deadline; the person who only works on it asks for more time.
+    private async Task<bool> CanChangeDeadlineAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken)
+        => await ExecuteScalarAsync<bool>("SELECT COALESCE(created_by=@actor,FALSE) OR COALESCE(reporter_id=@actor,FALSE) FROM tasks WHERE id=@id;",
+               [("@actor", actorUserId), ("@id", taskId)], cancellationToken)
+           || await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskAssign, cancellationToken);
+
+    // Task commands run one at a time (advisory lock in ExecuteTaskAsync), so two tasks cannot get the same number.
+    // Archived tasks keep theirs. Longer codes from before 2026-12-26 are left alone and not counted.
+    private Task<string> NextTaskCodeAsync(CancellationToken cancellationToken)
+        => ExecuteScalarAsync<string>("""
+            SELECT 'CV-' || CASE WHEN n < 1000000 THEN lpad(n::text, 6, '0') ELSE n::text END
+            FROM (SELECT COALESCE(max(substring(code FROM '^CV-([0-9]{1,9})$')::bigint), 0) + 1 AS n FROM tasks) next;
+            """, [], cancellationToken);
+
     private async Task<bool> HasAssignmentChangesAsync(Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken)
     {
         var assignments = await QueryAsync("SELECT user_id, assignment_type::text FROM task_assignments WHERE task_id=@taskId;",
@@ -126,7 +140,7 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
             return new TaskCreateResult(TaskCommandResult.Forbidden);
         var collaborators = NormalizeUserIds(request.CollaboratorIds);
         var watchers = NormalizeUserIds(request.WatcherIds);
-        var code = $"CV-{Guid.NewGuid():N}";
+        var code = await NextTaskCodeAsync(cancellationToken);
         const string sql = """
             INSERT INTO tasks (code, project_id, parent_task_id, title, description, task_type, department_id,
                                status_id, priority_id, reporter_id, created_by, start_date, due_date, progress,
@@ -208,14 +222,16 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
 
 
         // A project or parent the task already has may stay, even when the editor cannot browse it.
-        var current = (await QueryAsync("SELECT project_id, parent_task_id FROM tasks WHERE id=@id;",
-            reader => (Project: reader.GetNullableGuid("project_id"), Parent: reader.GetNullableGuid("parent_task_id")), [("@id", taskId)], cancellationToken)).Single();
+        var current = (await QueryAsync("SELECT project_id, parent_task_id, due_date FROM tasks WHERE id=@id;",
+            reader => (Project: reader.GetNullableGuid("project_id"), Parent: reader.GetNullableGuid("parent_task_id"), DueDate: reader.GetNullableDateOnly("due_date")), [("@id", taskId)], cancellationToken)).Single();
         if (await InvalidReferencesAsync(actorUserId, request.ProjectId == current.Project ? null : request.ProjectId, request.DepartmentId, request.PriorityId,
             request.AssigneeId, request.CollaboratorIds, request.WatcherIds, cancellationToken)) return TaskCommandResult.Conflict;
         var revision = await ExecuteScalarAsync<long>("SELECT revision FROM tasks WHERE id = @id FOR UPDATE;", [("@id", taskId)], cancellationToken);
         if (request.ExpectedRevision != revision) return TaskCommandResult.Conflict;
         if (request.ParentTaskId != current.Parent && await InvalidParentAsync(actorUserId, request.ParentTaskId, taskId, cancellationToken)) return TaskCommandResult.Conflict;
         if (await GetTaskStatusIdAsync(taskId, cancellationToken) == TaskStatusIds.Closed) return TaskCommandResult.Conflict;
+        // Otherwise the extension request could be skipped by editing the form.
+        if (request.DueDate != current.DueDate && !await CanChangeDeadlineAsync(actorUserId, taskId, cancellationToken)) return TaskCommandResult.Forbidden;
         if (await HasAssignmentChangesAsync(taskId, request, cancellationToken)
             && !await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskAssign, cancellationToken))
             return TaskCommandResult.Forbidden;
@@ -434,7 +450,7 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
         if (!request.ResetAttachments) return new TaskCreateResult(TaskCommandResult.Conflict);
         if (!request.ResetPeople && !await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskAssign, cancellationToken))
             return new TaskCreateResult(TaskCommandResult.Forbidden);
-        var code = $"CV-{Guid.NewGuid():N}";
+        var code = await NextTaskCodeAsync(cancellationToken);
         const string sql = """
             INSERT INTO tasks (code, project_id, parent_task_id, title, description, task_type, source,
                                department_id, status_id, priority_id, urgency_level, security_level,
@@ -554,10 +570,7 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
             return TaskCommandResult.Forbidden;
         }
 
-        // The person who only works on the task asks for more time; whoever gave the work, or may assign it, decides.
-        if (!await ExecuteScalarAsync<bool>("SELECT COALESCE(created_by=@actor,FALSE) OR COALESCE(reporter_id=@actor,FALSE) FROM tasks WHERE id=@id;",
-                [("@actor", actorUserId), ("@id", taskId)], cancellationToken)
-            && !await taskAccessReader.HasPermissionAsync(actorUserId, PermissionCodes.TaskAssign, cancellationToken))
+        if (!await CanChangeDeadlineAsync(actorUserId, taskId, cancellationToken))
         {
             return TaskCommandResult.Forbidden;
         }

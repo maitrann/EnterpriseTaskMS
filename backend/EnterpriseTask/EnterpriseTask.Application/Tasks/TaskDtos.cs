@@ -38,7 +38,7 @@ public sealed record TaskDto(
     // What the reader may do with this task; same rules as the command endpoints.
     bool CanUpdate = false,
     bool CanEdit = false,
-    bool CanReviewExtension = false,
+    bool CanChangeDeadline = false,
     // Names of the people on this task, also for readers who may not browse the staff list.
     IReadOnlyList<TaskMemberOptionDto>? People = null);
 

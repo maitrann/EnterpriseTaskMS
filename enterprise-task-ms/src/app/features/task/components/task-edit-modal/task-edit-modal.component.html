@@ -204,7 +204,8 @@
 
           <div class="field-stack">
             <label class="field-label" for="task-due-date">Deadline</label>
-            <input id="task-due-date" class="text-field" type="date" [(ngModel)]="dueDateValue" />
+            <input id="task-due-date" class="text-field" type="date" [(ngModel)]="dueDateValue" [disabled]="!task.canChangeDeadline" />
+            <small class="field-helper" *ngIf="!task.canChangeDeadline">Người giao việc quyết định hạn. Muốn đổi, hãy mở chi tiết công việc và gửi yêu cầu gia hạn.</small>
           </div>
 
           <div class="field-stack">

@@ -8,7 +8,7 @@ import { TaskService, TaskActionResult } from '../../../../core/services/task.se
 import { AuthService } from '../../../../core/services/auth.service';
 import { Task } from '../../../../core/models/task.model';
 
-const task:Task={id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',code:'CV',title:'Kiểm tra tiến độ',statusId:3,progress:37,canUpdate:true,canEdit:true,canReviewExtension:true,createdAt:new Date(),subtaskProgressAutoSync:false,parentCompletionSuggested:false};
+const task:Task={id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',code:'CV',title:'Kiểm tra tiến độ',statusId:3,progress:37,canUpdate:true,canEdit:true,canChangeDeadline:true,createdAt:new Date(),subtaskProgressAutoSync:false,parentCompletionSuggested:false};
 describe('TaskDetailDrawer authoritative subtask state',()=>{
   const setProgressMode=vi.fn();
   beforeEach(()=>{
@@ -47,14 +47,14 @@ describe('TaskDetailDrawer authoritative subtask state',()=>{
   const boxes=(root:HTMLElement)=>[...root.querySelectorAll('.action-box strong')].map(item=>item.textContent);
   const request={id:'r',requestedDueDate:new Date(),reason:'Chờ thiết bị',status:'pending' as const,requestedAt:new Date()};
   it('offers a reader without update permission no action the server would refuse, but still names the people',()=>{
-    const root=setup({canUpdate:false,canEdit:false,canReviewExtension:false,assigneeId:'u1',people:[{id:'u1',label:'Phạm Hoàng Mai',role:'',departmentId:1}]},
+    const root=setup({canUpdate:false,canEdit:false,canChangeDeadline:false,assigneeId:'u1',people:[{id:'u1',label:'Phạm Hoàng Mai',role:'',departmentId:1}]},
       {canCreate:false,canAssign:false,canClose:false,canReopen:false}).nativeElement as HTMLElement;
     expect(boxes(root)).toEqual([]);
     expect(root.querySelector('.add-subtask')).toBeNull();expect(root.querySelector('.subtask-delete')).toBeNull();
     expect(root.querySelector('.overview-grid')!.textContent).toContain('Phạm Hoàng Mai');
   });
   it('lets an employee ask for more time, but not approve it, hand the task over or confirm completion',()=>{
-    const fixture=setup({statusId:5,canReviewExtension:false,assigneeId:'other',extensionRequests:[request]},{canCreate:true,canAssign:false,canClose:false,canReopen:false});
+    const fixture=setup({statusId:5,canChangeDeadline:false,assigneeId:'other',extensionRequests:[request]},{canCreate:true,canAssign:false,canClose:false,canReopen:false});
     const root=fixture.nativeElement as HTMLElement;
     expect(boxes(root)).toEqual(['Tiếp nhận','Gia hạn','Kết thúc','Tái sử dụng']);
     expect(root.querySelector('.extension-review')!.textContent).toContain('Chờ thiết bị');

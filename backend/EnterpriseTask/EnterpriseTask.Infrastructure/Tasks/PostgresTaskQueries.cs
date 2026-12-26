@@ -140,7 +140,7 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
               {HasPermissionSql(PermissionCodes.TaskUpdate)} AS can_update,
               ({HasPermissionSql(PermissionCodes.TaskUpdate)} AND {UsableDepartmentSql}) AS can_edit,
               ({HasPermissionSql(PermissionCodes.TaskUpdate)} AND (COALESCE(t.created_by = @actorUserId, FALSE) OR COALESCE(t.reporter_id = @actorUserId, FALSE)
-                OR {HasPermissionSql(PermissionCodes.TaskAssign)})) AS can_review_extension,
+                OR {HasPermissionSql(PermissionCodes.TaskAssign)})) AS can_change_deadline,
               (SELECT user_id FROM task_assignments WHERE task_id = t.id AND assignment_type = 'assignee' ORDER BY assigned_at LIMIT 1) AS assignee_id,
               COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'co_assignee'), ARRAY[]::uuid[]) AS collaborator_ids,
               COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'watcher'), ARRAY[]::uuid[]) AS watcher_ids,
@@ -189,7 +189,7 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
             reader.GetNullableDecimal("actual_hours"),
             reader.GetDateTimeOffsetValue("created_at"),
             reader.GetNullableDateTimeOffset("updated_at"), reader.GetInt64Value("revision"),
-            reader.GetBooleanValue("can_update"), reader.GetBooleanValue("can_edit"), reader.GetBooleanValue("can_review_extension")),
+            reader.GetBooleanValue("can_update"), reader.GetBooleanValue("can_edit"), reader.GetBooleanValue("can_change_deadline")),
             Parameters(actorUserId, taskId, query),
             cancellationToken)).ToList();
 
