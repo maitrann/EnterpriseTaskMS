@@ -138,21 +138,39 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await Assertions.Expect(page.Locator(".drawer h2")).ToHaveTextAsync("E2E đã sửa và lưu (bản sao)");
             await page.Locator(".drawer .close-btn").ClickAsync();
             // Exercise the actual CDK pointer path to an allowed terminal state.
-            // The view change reloads the rows; dragging before that finishes grabs a card that is about to be replaced.
-            var allLoaded=page.WaitForResponseAsync(r=>r.Request.Method=="GET" && r.Url.Contains("/api/tasks?") && r.Status==200);
             await page.GetByRole(AriaRole.Button,new(){Name="Tất cả",Exact=false}).Last.ClickAsync();
             var copy=page.Locator(".task-item").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"});
-            await allLoaded;await page.WaitForLoadStateAsync(LoadState.NetworkIdle);await Assertions.Expect(copy).ToHaveCountAsync(1);
+            await Assertions.Expect(copy).ToHaveCountAsync(1);
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await copy.ScrollIntoViewIfNeededAsync();
-            var from=await copy.BoundingBoxAsync();var target=await page.Locator("#task-column-2").BoundingBoxAsync();
+            // Measure only once the board stands still: a late refresh or scroll moves the card away from the pointer.
+            var from=await copy.BoundingBoxAsync();
+            for(var attempt=0;attempt<20;attempt++)
+            {
+                await page.WaitForTimeoutAsync(250);var again=await copy.BoundingBoxAsync();
+                var still=from is not null && again is not null && from.X==again.X && from.Y==again.Y && from.Height==again.Height;
+                from=again;if(still)break;
+            }
+            var target=await page.Locator("#task-column-2").BoundingBoxAsync();
             Assert.NotNull(from);Assert.NotNull(target);
-            await page.Mouse.MoveAsync(from!.X+25,from.Y+25);await page.Mouse.DownAsync();
+            var dropX=target!.X+target.Width/2;var dropY=target.Y+Math.Min(target.Height/2,150);
+            var statusCalls=new List<string>();page.Response+=(_,r)=>{if(r.Request.Method!="GET")statusCalls.Add($"{r.Request.Method} {r.Status} {new Uri(r.Url).AbsolutePath}");};
+            await page.Mouse.MoveAsync(from!.X+25,from.Y+25);
+            var grabbed=await page.EvaluateAsync<string>("({x,y})=>{const e=document.elementFromPoint(x,y);return e?e.tagName+'.'+e.className:'none'}",new{x=(double)from.X+25,y=(double)from.Y+25});
+            await page.Mouse.DownAsync();
             await page.Mouse.MoveAsync(from.X+35,from.Y+35,new(){Steps=5});
-            await page.Mouse.MoveAsync(target!.X+target.Width/2,target.Y+Math.Min(target.Height/2,150),new(){Steps=25});
-            await page.WaitForTimeoutAsync(300);await page.Mouse.UpAsync();
+            await page.Mouse.MoveAsync(dropX,dropY,new(){Steps=25});
+            await page.WaitForTimeoutAsync(300);
+            var preview=await page.Locator(".cdk-drag-preview").CountAsync();
+            var over=await page.EvaluateAsync<string>("({x,y})=>document.elementsFromPoint(x,y).slice(0,6).map(e=>e.tagName+'#'+e.id+'.'+e.className).join(' < ')",new{x=(double)dropX,y=(double)dropY});
+            await page.Mouse.UpAsync();
             var diagnostics=Path.Combine(root.FullName,".test-artifacts");Directory.CreateDirectory(diagnostics);
             await page.ScreenshotAsync(new(){Path=Path.Combine(diagnostics,"p104-drag.png"),FullPage=true});
-            await Assertions.Expect(page.Locator("#task-column-2 app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"})).ToHaveCountAsync(1);
+            try { await Assertions.Expect(page.Locator("#task-column-2 app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"})).ToHaveCountAsync(1); }
+            catch(PlaywrightException error)
+            {
+                throw new InvalidOperationException($"Drag failed: card {from.X},{from.Y} {from.Width}x{from.Height}; target {target.X},{target.Y} {target.Width}x{target.Height}; drop {dropX},{dropY}; grabbed {grabbed}; preview {preview}; over {over}; calls [{string.Join("; ",statusCalls)}]",error);
+            }
             await page.ReloadAsync();await page.GetByRole(AriaRole.Button,new(){Name="Tất cả",Exact=false}).Last.ClickAsync();
             await Assertions.Expect(page.Locator("#task-column-2 app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"})).ToHaveCountAsync(1);
             await page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"}).Locator("article").ClickAsync();
