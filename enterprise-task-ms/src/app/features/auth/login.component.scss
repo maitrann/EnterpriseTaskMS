@@ -40,7 +40,6 @@
   line-height: 1.7;
 }
 
-.credential-card,
 .auth-form-panel {
   border: 1px solid var(--etms-border);
   border-radius: 30px;
@@ -48,30 +47,19 @@
   box-shadow: var(--etms-shadow-soft);
 }
 
-.credential-card {
-  max-width: 360px;
-  display: flex;
-  flex-direction: column;
+.feature-list {
+  list-style: disc;
+  display: grid;
   gap: 10px;
-  padding: 22px;
-}
-
-.card-label {
+  margin: 0;
+  padding-left: 20px;
   color: var(--etms-text-secondary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  line-height: 1.5;
 }
 
-.credential-card strong {
-  color: var(--etms-text-primary);
-  font-size: 1.02rem;
-}
-
-.credential-card span:last-of-type {
-  color: var(--etms-text-muted);
-  font-size: 0.88rem;
+.primary-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .auth-form-panel {
@@ -151,8 +139,7 @@ form {
   line-height: 1.5;
 }
 
-.primary-btn,
-.secondary-btn {
+.primary-btn {
   min-height: 46px;
   padding: 0 18px;
   border-radius: 999px;
@@ -163,12 +150,6 @@ form {
 .primary-btn {
   background: #0f172a;
   color: #ffffff;
-}
-
-.secondary-btn {
-  width: fit-content;
-  background: #eff6ff;
-  color: #1d4ed8;
 }
 
 @media (max-width: 960px) {

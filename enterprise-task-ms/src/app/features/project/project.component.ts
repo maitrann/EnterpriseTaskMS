@@ -2,12 +2,11 @@ import { ServerListState } from '../../shared/ui/server-list-controls/server-lis
 import { ServerListControlsComponent } from '../../shared/ui/server-list-controls/server-list-controls.component';
 import { Project } from '../../core/models/project.model';
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
 
 import { getTaskStatusLabel } from '../../core/constants/task-status.constants';
 import { EntityId } from '../../core/models/common-id.model';
-import { ProjectOverview, ProjectService } from '../../core/services/project.service';
 import { Task } from '../../core/models/task.model';
 import { getTaskDueState } from '../../core/utils/task-due';
 import { TaskService } from '../../core/services/task.service';
@@ -21,42 +20,85 @@ import { TaskDetailDrawerComponent } from '../task/components/task-detail-drawer
   styleUrl: './project.component.scss'
 })
 export class ProjectComponent {
-  private readonly projectService = inject(ProjectService);
   private readonly taskService = inject(TaskService);
 
   readonly list = new ServerListState<Project>('projects', items => items.map(p => ({ ...p,
     startDate: p.startDate ? new Date(p.startDate) : undefined, endDate: p.endDate ? new Date(p.endDate) : undefined,
     createdAt: new Date(p.createdAt), updatedAt: p.updatedAt ? new Date(p.updatedAt) : undefined })));
-  readonly overviews = computed(() => this.list.items().map(p => this.projectService.createOverview(p, this.taskService.tasks())));
   readonly formOptions = this.taskService.formOptions;
-  readonly selectedProjectId = signal<EntityId>(1);
+  readonly selectedProjectId = signal<EntityId | null>(null);
   readonly selectedTask = signal<Task | null>(null);
 
-  readonly selectedOverview = computed<ProjectOverview | null>(
-    () => this.overviews().find((overview) => overview.project.id === this.selectedProjectId()) ?? this.overviews()[0] ?? null
+  readonly selectedProject = computed<Project | null>(
+    () => this.list.items().find((project) => project.id === this.selectedProjectId()) ?? this.list.items()[0] ?? null
   );
 
+  /** Tasks of the selected project, asked from the server instead of filtered from whatever is loaded. */
+  readonly projectTasks = signal<Task[]>([]);
+  readonly tasksTotal = signal(0);
+  readonly tasksLoading = signal(false);
+  readonly tasksError = signal('');
+  readonly openError = signal('');
+  private taskTicket = 0;
+  private seenRevision = this.taskService.listRevision();
+
   readonly summaryCards = computed(() => {
-    const overviews = this.overviews();
-    const taskCount = overviews.reduce((sum, overview) => sum + overview.taskCount, 0);
-    const completionRate = overviews.length
-      ? Math.round(overviews.reduce((sum, overview) => sum + overview.completionRate, 0) / overviews.length)
-      : 0;
+    const projects = this.list.items();
+    const measured = projects.filter((project) => project.progress !== null);
+    const average = Math.round(measured.reduce((sum, project) => sum + (project.progress ?? 0), 0) / measured.length);
 
     return [
-      { label: 'Dự án', value: overviews.length, helper: 'Đang quản lý riêng theo projectId' },
-      { label: 'Công việc', value: taskCount, helper: 'Trong dữ liệu công việc đã tải' },
-      { label: 'Tiến độ TB', value: `${completionRate}%`, helper: 'Trong dữ liệu công việc đã tải' }
+      { label: 'Dự án', value: this.list.total(), helper: 'Theo bộ lọc hiện tại' },
+      { label: 'Công việc', value: projects.reduce((sum, project) => sum + project.taskCount, 0), helper: 'Trong các dự án ở trang này' },
+      { label: 'Tiến độ TB', value: measured.length ? `${average}%` : 'Chưa có', helper: 'Trung bình các dự án có công việc' }
     ];
   });
 
-  selectProject(projectId: EntityId) {
-    this.selectedProjectId.set(projectId);
-    this.selectedTask.set(null);
+  constructor() {
+    effect(() => {
+      const project = this.selectedProject();
+      if (project) void this.loadTasks(project.id);
+    });
+    // A change saved in the drawer also moves the project figures.
+    effect(() => {
+      const revision = this.taskService.listRevision();
+      if (revision === this.seenRevision) return;
+      this.seenRevision = revision;
+      void this.list.reload();
+    });
   }
 
-  openTask(task: Task) {
-    this.selectedTask.set(task);
+  async loadTasks(projectId: EntityId) {
+    const ticket = ++this.taskTicket;
+    this.tasksLoading.set(true);
+    this.tasksError.set('');
+    this.projectTasks.set([]);
+    try {
+      const page = await this.taskService.getPage({ page: 1, pageSize: 100, projectId: String(projectId), sort: 'dueDate', direction: 'asc' });
+      if (ticket !== this.taskTicket) return;
+      this.projectTasks.set(page.items);
+      this.tasksTotal.set(page.total);
+    } catch {
+      if (ticket === this.taskTicket) this.tasksError.set('Không thể tải công việc của dự án. Vui lòng thử lại.');
+    } finally {
+      if (ticket === this.taskTicket) this.tasksLoading.set(false);
+    }
+  }
+
+  selectProject(projectId: EntityId) {
+    // Keep the same page row: picking a project must not refetch the list.
+    this.selectedProjectId.set(projectId);
+    this.selectedTask.set(null);
+    this.openError.set('');
+  }
+
+  async openTask(task: Task) {
+    this.openError.set('');
+    try {
+      this.selectedTask.set(await this.taskService.loadTaskDetail(task.id));
+    } catch {
+      this.openError.set('Không thể tải chi tiết công việc. Vui lòng thử lại.');
+    }
   }
 
   closeTask() {

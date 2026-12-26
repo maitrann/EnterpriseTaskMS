@@ -1,6 +1,7 @@
 namespace EnterpriseTask.Application.Departments;
 
 public sealed record DepartmentCardDto(
+    long Id,
     string Name,
     string? Description,
     int Members,

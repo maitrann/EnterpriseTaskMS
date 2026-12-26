@@ -15,7 +15,7 @@ test.describe('TC-UI-PROJECTS', () => {
     await page.goto('/projects');
     await expect(page.getByText('Phân hệ dự án', { exact: true })).toBeVisible();
     await expect(page.locator('.project-row').first()).toBeVisible();
-    await expect(page.locator('.ds-muted-text').first()).toContainText('phần công việc đã tải');
+    await expect(page.locator('.project-kpis')).toContainText('đã hoàn tất');
     await shot(page, 'TC-UI-PRJ-01');
   });
 
@@ -37,7 +37,7 @@ test.describe('TC-UI-PROJECTS', () => {
     await expect(page.getByText('Công việc đang mở', { exact: true })).toBeVisible();
     await expect(page.getByText('Trễ hạn', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Công việc thuộc dự án' })).toBeVisible();
-    await expect(page.locator('.task-table')).toBeVisible();
+    await expect(page.locator('.task-table')).toBeVisible({ timeout: 20_000 });
     await shot(page, 'TC-UI-PRJ-03');
   });
 

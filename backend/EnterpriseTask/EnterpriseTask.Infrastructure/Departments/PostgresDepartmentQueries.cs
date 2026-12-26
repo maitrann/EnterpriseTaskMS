@@ -12,6 +12,7 @@ public sealed class PostgresDepartmentQueries(ApplicationDbContext dbContext) : 
         // Confidential tasks the reader may not open are left out, so counts cannot reveal them.
         const string sql = $"""
             SELECT
+              d.id,
               d.name,
               d.description,
               (SELECT count(*) FROM profiles u WHERE u.department_id = d.id)::int AS members,
@@ -46,6 +47,7 @@ public sealed class PostgresDepartmentQueries(ApplicationDbContext dbContext) : 
             """;
 
         return QueryAsync(sql, reader => new DepartmentCardDto(
+            reader.GetInt64Value("id"),
             reader.GetStringValue("name"),
             reader.GetNullableString("description"),
             reader.GetInt32Value("members"),

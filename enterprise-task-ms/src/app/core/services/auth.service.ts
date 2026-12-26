@@ -1,10 +1,9 @@
 import { HttpClient } from '@angular/common/http';
-import { Inject, Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { API_BASE_URL, AUTH_REFRESH_TOKEN_KEY, AUTH_STORAGE_KEY, AUTH_TOKEN_KEY } from '../constants/app.constants';
-import { AUTH_DATA_SOURCE, AuthDataSource } from '../data-sources/auth.datasource';
 import { Task } from '../models/task.model';
 import { User } from '../models/user.model';
 
@@ -17,25 +16,13 @@ type LoginResponse = {
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly mockAdminUser: ReturnType<AuthDataSource['getMockAdminUser']>;
-
   readonly user = signal<User | null>(this.restoreUser());
   readonly isLoggedIn = computed(() => !!this.user() && !!localStorage.getItem(AUTH_TOKEN_KEY));
 
   constructor(
     private readonly router: Router,
-    private readonly http: HttpClient,
-    @Inject(AUTH_DATA_SOURCE) private readonly authDataSource: AuthDataSource
-  ) {
-    this.mockAdminUser = this.authDataSource.getMockAdminUser();
-  }
-
-  get mockCredentials() {
-    return {
-      email: this.mockAdminUser.email ?? 'admin@etms.local',
-      password: this.mockAdminUser.password
-    };
-  }
+    private readonly http: HttpClient
+  ) {}
 
   async login(email: string, password: string) {
     try {
@@ -72,15 +59,6 @@ export class AuthService {
     localStorage.removeItem(AUTH_STORAGE_KEY);
     this.user.set(null);
     this.router.navigate(['/login']);
-  }
-
-  forgotPassword(email: string) {
-    return {
-      success: true,
-      message: email
-        ? 'Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu sẽ được gửi tới hộp thư của bạn.'
-        : 'Vui lòng nhập email cần khôi phục.'
-    };
   }
 
   isAuthenticated() {

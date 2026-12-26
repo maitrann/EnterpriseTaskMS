@@ -1,11 +1,11 @@
 # TC-UI-LOGIN — Đăng nhập / Đăng xuất
 
-Route `/login`. Form prefill sẵn tài khoản mẫu (`admin@etms.local` / `Admin@123`) — xoá và nhập tài khoản QA thật khi test. Nút submit: **"Đăng nhập vào dashboard"**.
+Route `/login`. Form để trống, không hiện tài khoản mẫu. Nút submit: **"Đăng nhập vào dashboard"**.
 
 - [ ] **TC-UI-LOGIN-01 — Hiển thị trang đăng nhập** · P2
   - Tài khoản: — (chưa đăng nhập)
   - Thao tác: Mở `http://localhost:4200/login`.
-  - Kết quả mong đợi: Thấy 2 cột — bên trái tiêu đề "Đăng nhập để kiểm thử workflow…" + thẻ "Tài khoản demo"; bên phải form "Đăng nhập hệ thống" với ô **Email**, **Mật khẩu**, link "Quên mật khẩu?", nút "Đăng nhập vào dashboard".
+  - Kết quả mong đợi: Thấy 2 cột — bên trái tiêu đề "Điều phối công việc giữa các phòng ban" và phần giới thiệu; bên phải form "Đăng nhập hệ thống" với ô **Email**, **Mật khẩu**, link "Quên mật khẩu?", nút "Đăng nhập vào dashboard".
   - Evidence: `TC-UI-LOGIN-01.png`
 
 - [ ] **TC-UI-LOGIN-02 — Đăng nhập thành công (admin)** · P1

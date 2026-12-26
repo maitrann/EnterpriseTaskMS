@@ -9,8 +9,8 @@
       </p>
     </div>
 
-    <div class="ds-action-row">
-      <button class="ds-action primary" type="button">Thêm phòng ban mẫu</button>
+    <div class="ds-action-row" *ngIf="isAdmin">
+      <a class="ds-action primary" routerLink="/admin/departments">Quản lý phòng ban</a>
     </div>
   </section>
 
@@ -71,7 +71,8 @@
           <strong>{{ department.completedTasks }}/{{ department.completedTasks + department.activeTasks }}</strong>
         </div>
 
-        <button class="ds-action" type="button">Xem chi tiết</button>
+        <a class="ds-action" routerLink="/tasks" [queryParams]="{ departmentId: department.id, view: 'all' }"
+          [attr.aria-label]="'Xem công việc của ' + department.name">Xem công việc</a>
       </div>
     </article>
   </section>

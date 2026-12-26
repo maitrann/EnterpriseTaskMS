@@ -58,3 +58,8 @@ Route `/dashboard`. KPI/cảnh báo do máy chủ tính (`GET /api/dashboard/sum
   - Tài khoản: `qa.admin`, `qa.director`, `qa.manager.it`, `qa.employee.it`
   - Kết quả mong đợi: "Tổng công việc", "Đã hoàn tất" bằng tổng của `GET /api/tasks` với bộ lọc tương ứng; "Đang mở" = tổng − hoàn tất − đã hủy; ba nhóm deadline cộng lại bằng "Đang mở".
   - Evidence: `TC-UI-DASH-10-<role>.png`
+
+- [ ] **TC-UI-DASH-11 — Tìm kiếm ở thanh đầu trang** · P2
+  - Thao tác: Gõ từ khóa rồi nhấn Enter từ bất kỳ màn nào.
+  - Kết quả mong đợi: Mở `/tasks?search=<từ khóa>&view=all`, tìm trên mọi trạng thái; ô trống thì không làm gì.
+  - Evidence: `TC-UI-DASH-11.png`
