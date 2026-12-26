@@ -186,8 +186,11 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await page.GotoAsync(frontOrigin+"/tasks?view=all&pageSize=10&sort=createdAt&direction=asc");
             await Assertions.Expect(page.Locator("app-task-card")).ToHaveCountAsync(10);
             var firstPage=await page.Locator("app-task-card h4").AllTextContentsAsync();
-            await page.GetByRole(AriaRole.Button,new(){Name="Trang sau",Exact=true}).ClickAsync();
+            // The first page stays on screen until the second one arrives, so wait for the data, not only for the URL.
+            await page.RunAndWaitForResponseAsync(()=>page.GetByRole(AriaRole.Button,new(){Name="Trang sau",Exact=true}).ClickAsync(),
+                r=>r.Url.Contains("/api/tasks?") && r.Url.Contains("page=2") && r.Status==200);
             await page.WaitForURLAsync("**page=2**");
+            await Assertions.Expect(page.Locator("app-task-card").GetByText(firstPage[0],new(){Exact=true})).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator("app-task-card")).ToHaveCountAsync(10);
             var secondPage=await page.Locator("app-task-card h4").AllTextContentsAsync();
             Assert.Empty(firstPage.Intersect(secondPage));
