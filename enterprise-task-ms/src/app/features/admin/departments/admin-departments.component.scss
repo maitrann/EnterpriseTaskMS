@@ -24,12 +24,12 @@
 
 .notice.success {
   background: var(--etms-success-soft);
-  color: #047857;
+  color: var(--etms-tone-green-fg);
 }
 
 .notice.error {
   background: var(--etms-danger-soft);
-  color: #b91c1c;
+  color: var(--etms-tone-red-fg);
 }
 
 .department-form {

@@ -43,8 +43,8 @@
 
 :host ::ng-deep .prime-custom-select:not(.p-disabled):hover,
 :host ::ng-deep .prime-custom-select.p-focus {
-  border-color: rgba(37, 99, 235, 0.42);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+  border-color: var(--etms-ring);
+  box-shadow: 0 0 0 3px var(--etms-ring);
 }
 
 :host ::ng-deep .prime-custom-select .p-select-label,
@@ -68,7 +68,7 @@
 :host ::ng-deep .prime-custom-select .p-multiselect-chip {
   border-radius: 999px;
   background: var(--etms-primary-soft);
-  color: #1d4ed8;
+  color: var(--etms-tone-blue-fg);
   font-size: 0.78rem;
   font-weight: 700;
 }

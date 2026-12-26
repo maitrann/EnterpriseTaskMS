@@ -55,12 +55,12 @@
 
 .notice.success {
   background: var(--etms-success-soft);
-  color: #047857;
+  color: var(--etms-tone-green-fg);
 }
 
 .notice.error {
   background: var(--etms-danger-soft);
-  color: #b91c1c;
+  color: var(--etms-tone-red-fg);
 }
 
 .user-table-card {
@@ -107,7 +107,7 @@
   border-radius: 999px;
   padding: 5px 10px;
   background: var(--etms-success-soft);
-  color: #166534;
+  color: var(--etms-tone-green-fg);
   font-size: 0.7rem;
   font-weight: 800;
 }
@@ -131,7 +131,7 @@
 
 .state-pill.inactive {
   background: var(--etms-danger-soft);
-  color: #991b1b;
+  color: var(--etms-tone-red-fg);
 }
 
 .management-cell {
@@ -205,7 +205,7 @@
 
 .ds-action.danger {
   background: var(--etms-danger-soft);
-  color: #b91c1c;
+  color: var(--etms-tone-red-fg);
 }
 
 .empty-table {

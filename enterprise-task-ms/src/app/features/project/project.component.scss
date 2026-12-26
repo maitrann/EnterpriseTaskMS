@@ -1,24 +1,23 @@
 .project-hero {
   background:
-    radial-gradient(circle at top right, rgba(20, 184, 166, 0.14), transparent 24%),
-    linear-gradient(145deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 247, 252, 0.98) 100%);
+    radial-gradient(circle at top right, var(--etms-glow), transparent 26%), var(--etms-surface);
 }
 
 .detail-title h3,
 .project-list h3 {
   margin: 0;
-  color: #0f172a;
+  color: var(--etms-text-primary);
 }
 
 .detail-title p {
   margin: 8px 0 0;
-  color: #64748b;
+  color: var(--etms-text-secondary);
   font-size: 0.86rem;
   line-height: 1.55;
 }
 
 .detail-meta span {
-  color: #64748b;
+  color: var(--etms-text-secondary);
   font-size: 0.76rem;
 }
 
@@ -42,32 +41,32 @@
   gap: 6px;
   margin-top: 10px;
   padding: 14px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid var(--etms-border-strong);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--etms-surface);
   text-align: left;
   cursor: pointer;
 }
 
 .project-row.active {
-  border-color: rgba(13, 148, 136, 0.34);
-  background: #f0fdfa;
+  border-color: var(--etms-tone-green-line);
+  background: var(--etms-tone-green-bg);
 }
 
 .project-code,
 .task-code {
-  color: #0f766e;
+  color: var(--etms-tone-green-fg);
   font-size: 0.75rem;
   font-weight: 800;
 }
 
 .project-row strong {
-  color: #0f172a;
+  color: var(--etms-text-primary);
   font-size: 0.92rem;
 }
 
 .project-row small {
-  color: #64748b;
+  color: var(--etms-text-secondary);
   font-size: 0.78rem;
 }
 
@@ -103,11 +102,11 @@
   gap: 5px;
   padding: 12px;
   border-radius: 8px;
-  background: #f8fafc;
+  background: var(--etms-surface-inset);
 }
 
 .detail-meta strong {
-  color: #0f172a;
+  color: var(--etms-text-primary);
   font-size: 0.9rem;
 }
 
@@ -124,15 +123,15 @@
   align-items: center;
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  border: 1px solid var(--etms-border-strong);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--etms-surface);
   text-align: left;
   cursor: pointer;
 }
 
 .task-title {
-  color: #0f172a;
+  color: var(--etms-text-primary);
   font-weight: 700;
 }
 
@@ -140,18 +139,18 @@
 .task-status,
 .task-due,
 .task-progress {
-  color: #475569;
+  color: var(--etms-text-muted);
   font-size: 0.8rem;
 }
 
 .task-due.overdue {
-  color: #b91c1c;
+  color: var(--etms-tone-red-fg);
   font-weight: 700;
 }
 
 .task-progress {
   justify-self: end;
-  color: #0f766e;
+  color: var(--etms-tone-green-fg);
   font-weight: 800;
 }
 
