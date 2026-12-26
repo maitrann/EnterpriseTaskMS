@@ -100,7 +100,7 @@ export async function loginAs(page: Page, roleKey: keyof typeof ACCOUNTS): Promi
     ...body.user,
     canCreateRequest: true,
     departmentCode: String(u?.departmentId ?? ''),
-    departmentName: acc.email.includes('.hr') ? 'Human Resources' : 'Information Technology',
+    departmentName: acc.email.includes('.hr') ? 'Nhân sự' : 'Công nghệ thông tin',
     requestAccessRole: acc.role === 'manager' || acc.role === 'admin' ? 'coordinator' : 'requester'
   };
   await page.addInitScript(([t, r, uStr]) => {

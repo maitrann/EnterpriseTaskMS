@@ -24,7 +24,7 @@ test.describe('TC-UI-PROJECTS', () => {
     await page.goto('/projects');
     const statusSelect = page.locator('label').filter({ hasText: 'Trạng thái' }).locator('select');
     await statusSelect.selectOption('planning');
-    await expect(page.locator('.project-row')).toContainText(['PW-PRJ-EMPTY']);
+    await expect(page.locator('.project-row')).toContainText(['DA-TRANG']);
     await shot(page, 'TC-UI-PRJ-02');
   });
 
@@ -32,7 +32,7 @@ test.describe('TC-UI-PROJECTS', () => {
     await loginAs(page, 'mgrIt');
     await page.goto('/tasks?view=all');
     await page.goto('/projects');
-    await page.locator('.project-row').filter({ hasText: 'PW-PRJ-01' }).click();
+    await page.locator('.project-row').filter({ hasText: 'DA-CRM' }).click();
     await expect(page.getByText('Tiến độ dự án', { exact: true })).toBeVisible();
     await expect(page.getByText('Công việc đang mở', { exact: true })).toBeVisible();
     await expect(page.getByText('Trễ hạn', { exact: true })).toBeVisible();
@@ -45,7 +45,7 @@ test.describe('TC-UI-PROJECTS', () => {
     await loginAs(page, 'mgrIt');
     await page.goto('/tasks?view=all');
     await page.goto('/projects');
-    await page.locator('.project-row').filter({ hasText: 'PW-PRJ-01' }).click();
+    await page.locator('.project-row').filter({ hasText: 'DA-CRM' }).click();
     await page.locator('.task-row').first().click();
     await expect(page.getByRole('heading', { name: 'Thao tác công việc' })).toBeVisible();
     await shot(page, 'TC-UI-PRJ-04');
@@ -54,7 +54,7 @@ test.describe('TC-UI-PROJECTS', () => {
   test('TC-UI-PRJ-05 du an rong', async ({ page }) => {
     await loginAs(page, 'mgrIt');
     await page.goto('/projects');
-    await page.locator('.project-row').filter({ hasText: 'PW-PRJ-EMPTY' }).click();
+    await page.locator('.project-row').filter({ hasText: 'DA-TRANG' }).click();
     await expect(page.getByText('Dự án chưa có công việc')).toBeVisible();
     await expect(page.getByText('Tạo công việc mới và chọn dự án này trong form công việc.')).toBeVisible();
     await shot(page, 'TC-UI-PRJ-05');
@@ -64,7 +64,7 @@ test.describe('TC-UI-PROJECTS', () => {
     await loginAs(page, 'mgrIt');
     await page.goto('/tasks?view=all');
     await page.goto('/projects');
-    await page.locator('.project-row').filter({ hasText: 'PW-PRJ-01' }).click();
+    await page.locator('.project-row').filter({ hasText: 'DA-CRM' }).click();
     const taskDue = page.locator('.task-due').first();
     await expect(taskDue).toBeVisible();
     const classList = await taskDue.getAttribute('class');
