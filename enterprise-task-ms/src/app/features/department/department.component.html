@@ -4,8 +4,8 @@
       <p class="ds-hero-kicker">Phòng ban và cơ cấu</p>
       <h2 class="ds-hero-title">Theo dõi tải vận hành và đầu mối phụ trách của từng bộ phận</h2>
       <p class="ds-muted-text">
-        Màn này hiện đang dùng dữ liệu mẫu để chốt bố cục quản lý cơ cấu tổ chức, mức tải công việc
-        và thông tin điều phối nội bộ trước khi nối backend.
+        Số thành viên, mức tải công việc và trưởng phòng được lấy trực tiếp từ hệ thống, theo phạm vi
+        bạn được xem.
       </p>
     </div>
 
@@ -14,7 +14,15 @@
     </div>
   </section>
 
-  <section class="summary-strip">
+  <div aria-live="polite">
+    <p class="ds-muted-text" *ngIf="loading()">Đang tải phòng ban...</p>
+    <div class="ds-load-error" role="alert" *ngIf="error()">
+      <span>{{ error() }}</span>
+      <button class="ds-action" type="button" (click)="load()">Thử lại</button>
+    </div>
+  </div>
+
+  <section class="summary-strip" *ngIf="!error()">
     <article class="ds-metric-card surface-card-muted" *ngFor="let item of summaryCards()">
       <span>{{ item.label }}</span>
       <strong>{{ item.value }}</strong>
@@ -30,7 +38,7 @@
           <h3>{{ department.name }}</h3>
         </div>
 
-        <span class="sla-pill">{{ department.sla }}</span>
+        <span class="sla-pill">{{ department.onTimeRate === null ? 'Chưa có hạn' : department.onTimeRate + '% đúng hạn' }}</span>
       </div>
 
       <p class="card-desc">{{ department.description }}</p>
@@ -42,7 +50,7 @@
         </div>
 
         <div class="meta-item">
-          <span>Đang xử lý</span>
+          <span>Đang mở</span>
           <strong>{{ department.activeTasks }}</strong>
         </div>
 

@@ -235,6 +235,20 @@
   line-height: 1.5;
 }
 
+.ds-load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid #fecaca;
+  border-radius: var(--etms-radius-sm);
+  background: #fef2f2;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
 .ds-action-row {
   display: flex;
   align-items: center;

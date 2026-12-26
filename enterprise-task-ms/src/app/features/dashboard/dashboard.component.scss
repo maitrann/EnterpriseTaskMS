@@ -123,14 +123,20 @@
   line-height: 1.5;
 }
 
-.department-sla {
-  min-width: 58px;
-  padding: 8px 10px;
+.department-rate {
+  flex-shrink: 0;
+  padding: 8px 12px;
   border-radius: 999px;
   background: #eff6ff;
   color: #1d4ed8;
   text-align: center;
+  font-size: 0.82rem;
   font-weight: 700;
+}
+
+.department-rate.is-empty {
+  background: #f1f5f9;
+  color: #475569;
 }
 
 .spotlight-card {
@@ -167,6 +173,11 @@
 .task-id {
   background: #f1f5f9;
   color: #475569;
+  text-decoration: none;
+}
+
+.spotlight-meta .is-overdue {
+  color: #dc2626;
 }
 
 .spotlight-meta {

@@ -1,6 +1,7 @@
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.Departments;
 using EnterpriseTask.Infrastructure.Persistence;
+using EnterpriseTask.Infrastructure.Tasks;
 
 namespace EnterpriseTask.Infrastructure.Departments;
 
@@ -8,26 +9,39 @@ public sealed class PostgresDepartmentQueries(ApplicationDbContext dbContext) : 
 {
     public Task<IReadOnlyList<DepartmentCardDto>> GetCardsAsync(UserScope scope, CancellationToken cancellationToken)
     {
-        const string sql = """
+        // Confidential tasks the reader may not open are left out, so counts cannot reveal them.
+        const string sql = $"""
             SELECT
               d.name,
               d.description,
-              COUNT(DISTINCT u.id)::int AS members,
-              COUNT(DISTINCT t.id) FILTER (WHERE COALESCE(ts.is_closed, FALSE) = FALSE)::int AS active_tasks,
-              COUNT(DISTINCT t.id) FILTER (WHERE COALESCE(ts.is_closed, FALSE) = TRUE)::int AS completed_tasks,
-              COALESCE(MAX(u.full_name), MAX(u.email), MAX(u.employee_code), 'Chưa phân công') AS lead,
-              '95%' AS sla,
+              (SELECT count(*) FROM profiles u WHERE u.department_id = d.id)::int AS members,
+              load.active_tasks,
+              load.completed_tasks,
+              load.overdue_tasks,
+              COALESCE(manager.full_name, manager.email, 'Chưa phân công') AS lead,
+              CASE WHEN load.with_deadline > 0
+                THEN round(100.0 * (load.with_deadline - load.overdue_tasks) / load.with_deadline)::int
+              END AS on_time_rate,
               CASE
-                WHEN COUNT(DISTINCT t.id) FILTER (WHERE COALESCE(ts.is_closed, FALSE) = FALSE) > 5 THEN 'amber'
-                WHEN COUNT(DISTINCT t.id) FILTER (WHERE COALESCE(ts.is_closed, FALSE) = TRUE) > 0 THEN 'emerald'
+                WHEN load.overdue_tasks > 0 THEN 'amber'
+                WHEN load.completed_tasks > 0 THEN 'emerald'
                 ELSE 'blue'
               END AS tone
             FROM departments d
-            LEFT JOIN profiles u ON u.department_id = d.id
-            LEFT JOIN tasks t ON t.department_id = d.id AND t.archived_at IS NULL
-            LEFT JOIN task_statuses ts ON ts.id = t.status_id
+            LEFT JOIN profiles manager ON manager.id = d.manager_id
+            CROSS JOIN LATERAL (
+              SELECT
+                (count(*) FILTER (WHERE {TaskMetricSql.Open}))::int AS active_tasks,
+                (count(*) FILTER (WHERE {TaskMetricSql.Completed}))::int AS completed_tasks,
+                (count(*) FILTER (WHERE {TaskMetricSql.Overdue}))::int AS overdue_tasks,
+                (count(*) FILTER (WHERE {TaskMetricSql.OpenWithDeadline}))::int AS with_deadline
+              FROM tasks t
+              LEFT JOIN task_statuses ts ON ts.id = t.status_id
+              WHERE t.department_id = d.id
+                AND t.archived_at IS NULL
+                AND (t.is_confidential = FALSE OR ({PostgresTaskQueries.ScopeSql}))
+            ) load
             WHERE @isElevated OR d.id = @departmentId
-            GROUP BY d.id, d.name, d.description
             ORDER BY d.name;
             """;
 
@@ -38,9 +52,11 @@ public sealed class PostgresDepartmentQueries(ApplicationDbContext dbContext) : 
             reader.GetInt32Value("active_tasks"),
             reader.GetInt32Value("completed_tasks"),
             reader.GetStringValue("lead"),
-            reader.GetStringValue("sla"),
+            reader.GetInt32Value("overdue_tasks"),
+            reader["on_time_rate"] is int rate ? rate : null,
             reader.GetStringValue("tone")),
-            [("@departmentId", scope.DepartmentId), ("@isElevated", scope.CanSeeAllData)],
+            [("@departmentId", scope.DepartmentId), ("@isElevated", scope.CanSeeAllData),
+             ("@actorUserId", scope.UserId), ("@today", BusinessDate.Today())],
             cancellationToken);
     }
 

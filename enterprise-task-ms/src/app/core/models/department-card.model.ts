@@ -4,8 +4,10 @@ export interface DepartmentCard {
   members: number;
   activeTasks: number;
   completedTasks: number;
+  overdueTasks: number;
   lead: string;
-  sla: string;
+  /** Open tasks with a deadline that are not overdue, in percent; null when nothing can be measured. */
+  onTimeRate: number | null;
   tone: 'blue' | 'amber' | 'emerald' | 'slate';
 }
 

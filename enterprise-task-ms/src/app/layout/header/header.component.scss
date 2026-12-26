@@ -98,34 +98,6 @@
   color: #7c8aa5;
 }
 
-.stats-strip {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.stat-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--etms-primary-soft);
-  border: 1px solid var(--etms-border-strong);
-}
-
-.stat-value {
-  color: var(--etms-primary);
-  font-size: 0.94rem;
-  font-weight: 800;
-}
-
-.stat-label {
-  color: var(--etms-text-secondary);
-  font-size: 0.77rem;
-}
-
 .header-actions {
   display: flex;
   align-items: center;
@@ -302,10 +274,6 @@
 @media (max-width: 768px) {
   .header {
     padding: 14px 18px;
-  }
-
-  .stats-strip {
-    display: none;
   }
 
   .header-actions {

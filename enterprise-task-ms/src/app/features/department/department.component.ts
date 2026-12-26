@@ -15,4 +15,14 @@ export class DepartmentComponent {
 
   readonly departments = this.departmentService.departmentCards;
   readonly summaryCards = this.departmentService.summaryCards;
+  readonly loading = this.departmentService.cardsLoading;
+  readonly error = this.departmentService.cardsError;
+
+  constructor() {
+    void this.load();
+  }
+
+  load() {
+    return this.departmentService.loadCards();
+  }
 }

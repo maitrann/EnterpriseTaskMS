@@ -1,6 +1,7 @@
 using EnterpriseTask.Application.Audit;
 using EnterpriseTask.Application.Auth;
 using EnterpriseTask.Application.Common;
+using EnterpriseTask.Application.Dashboard;
 using EnterpriseTask.Application.Departments;
 using EnterpriseTask.Application.Development;
 using EnterpriseTask.Application.InterDepartmentRequests;
@@ -12,6 +13,7 @@ using EnterpriseTask.Infrastructure.Audit;
 using EnterpriseTask.Application.Notifications;
 using EnterpriseTask.Infrastructure.Notifications;
 using EnterpriseTask.Infrastructure.Auth;
+using EnterpriseTask.Infrastructure.Dashboard;
 using EnterpriseTask.Infrastructure.Departments;
 using EnterpriseTask.Infrastructure.Development;
 using EnterpriseTask.Infrastructure.InterDepartmentRequests;
@@ -72,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<IPermissionChecker, PostgresPermissionChecker>();
         services.AddScoped<CreateTaskHandler>();
         services.AddScoped<UpdateTaskStatusHandler>();
+        services.AddScoped<IDashboardQueries, PostgresDashboardQueries>();
         services.AddScoped<IDepartmentQueries, PostgresDepartmentQueries>();
         services.AddScoped<IDepartmentAdministrationCommands, PostgresDepartmentAdministrationCommands>();
         services.AddScoped<IProjectQueries, PostgresProjectQueries>();

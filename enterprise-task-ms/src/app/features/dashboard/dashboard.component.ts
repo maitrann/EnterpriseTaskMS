@@ -1,13 +1,10 @@
 import { CommonModule, DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
 
-import {
-  TASK_COMPLETED_STATUS_IDS,
-  TASK_TERMINAL_STATUS_IDS
-} from '../../core/constants/task-status.constants';
+import { DashboardSummary } from '../../core/models/dashboard.model';
+import { DashboardService } from '../../core/services/dashboard.service';
 import { DepartmentService } from '../../core/services/department.service';
-import { TaskService } from '../../core/services/task.service';
 
 @Component({
   standalone: true,
@@ -17,89 +14,65 @@ import { TaskService } from '../../core/services/task.service';
   styleUrl: './dashboard.component.scss'
 })
 export class DashboardComponent {
-  private readonly taskService = inject(TaskService);
+  private readonly dashboardService = inject(DashboardService);
   private readonly departmentService = inject(DepartmentService);
 
-  private readonly tasks = this.taskService.tasks;
-
-  readonly kpis = computed(() => {
-    const tasks = this.tasks();
-    const total = tasks.length;
-    const done = tasks.filter((task) => TASK_COMPLETED_STATUS_IDS.includes(task.statusId ?? -1)).length;
-    const inProgress = tasks.filter((task) => !TASK_TERMINAL_STATUS_IDS.includes(task.statusId ?? -1)).length;
-    const overdue = tasks.filter((task) => this.getDueState(task.dueDate) === 'overdue').length;
-
-    return [
-      {
-        label: 'Tổng công việc',
-        value: total,
-        helper: 'Toàn bộ đầu việc đang được quản lý',
-        tone: 'blue'
-      },
-      {
-        label: 'Đang xử lý',
-        value: inProgress,
-        helper: 'Cần theo dõi sát trong ngày',
-        tone: 'amber'
-      },
-      {
-        label: 'Đã hoàn tất',
-        value: done,
-        helper: 'Đã chốt và sẵn sàng đối chiếu',
-        tone: 'emerald'
-      },
-      {
-        label: 'Trễ hạn',
-        value: overdue,
-        helper: 'Cần ưu tiên can thiệp',
-        tone: 'red'
-      }
-    ];
-  });
+  readonly summary = signal<DashboardSummary | null>(null);
+  readonly loading = signal(false);
+  readonly error = signal('');
 
   readonly departmentLoad = this.departmentService.departmentCards;
+  readonly departmentsLoading = this.departmentService.cardsLoading;
+  readonly departmentsError = this.departmentService.cardsError;
 
-  readonly spotlightTasks = computed(() =>
-    [...this.tasks()]
-      .filter((task) => !TASK_TERMINAL_STATUS_IDS.includes(task.statusId ?? -1))
-      .sort((first, second) => (second.priorityId ?? 0) - (first.priorityId ?? 0))
-      .slice(0, 5)
-  );
-
-  readonly deadlineBuckets = computed(() => {
-    const tasks = this.tasks();
-    const overdue = tasks.filter((task) => this.getDueState(task.dueDate) === 'overdue').length;
-    const warning = tasks.filter((task) => this.getDueState(task.dueDate) === 'warning').length;
-    const normal = tasks.filter((task) => this.getDueState(task.dueDate) === 'normal').length;
+  readonly kpis = computed(() => {
+    const tasks = this.summary()?.tasks;
+    if (!tasks) return [];
 
     return [
-      { label: 'Trễ hạn', value: overdue, tone: 'overdue' },
-      { label: 'Sắp đến hạn', value: warning, tone: 'warning' },
-      { label: 'Đúng tiến độ', value: normal, tone: 'normal' }
+      { label: 'Tổng công việc', value: tasks.total, helper: 'Tất cả công việc bạn được xem', tone: 'blue' },
+      { label: 'Đang mở', value: tasks.open, helper: 'Chưa hoàn thành, đóng hoặc hủy', tone: 'amber' },
+      { label: 'Đã hoàn tất', value: tasks.completed, helper: 'Đã hoàn thành hoặc đã đóng', tone: 'emerald' },
+      { label: 'Trễ hạn', value: tasks.overdue, helper: 'Đang mở và đã quá hạn', tone: 'red' }
     ];
   });
 
-  getDueState(dueDate?: Date) {
-    if (!dueDate) {
-      return 'normal';
-    }
+  readonly deadlineBuckets = computed(() => {
+    const tasks = this.summary()?.tasks;
+    if (!tasks) return [];
 
-    const today = new Date();
-    const due = new Date(dueDate);
-    const diff = (due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24);
+    return [
+      { label: 'Trễ hạn', value: tasks.overdue, tone: 'overdue' },
+      { label: 'Đến hạn trong 2 ngày tới', value: tasks.dueSoon, tone: 'warning' },
+      { label: 'Còn thời gian hoặc chưa đặt hạn', value: tasks.onTrack, tone: 'normal' }
+    ];
+  });
 
-    if (diff < 0) {
-      return 'overdue';
-    }
+  readonly spotlightTasks = computed(() => this.summary()?.spotlight ?? []);
 
-    if (diff <= 2) {
-      return 'warning';
-    }
-
-    return 'normal';
+  constructor() {
+    void this.load();
+    void this.loadDepartments();
   }
 
-  getPriorityLabel(priorityId?: number) {
+  async load() {
+    this.loading.set(true);
+    this.error.set('');
+    try {
+      this.summary.set(await this.dashboardService.getSummary());
+    } catch {
+      this.summary.set(null);
+      this.error.set('Không thể tải số liệu công việc. Vui lòng thử lại.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  loadDepartments() {
+    return this.departmentService.loadCards();
+  }
+
+  getPriorityLabel(priorityId: number | null) {
     switch (priorityId) {
       case 1:
         return 'Thấp';

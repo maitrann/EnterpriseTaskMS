@@ -1,3 +1,4 @@
+import { User } from './user.model';
 import { BigIntId, EntityId, Uuid } from './common-id.model';
 
 export type RequestType =
@@ -23,6 +24,14 @@ export type RequestPriority = 'low' | 'medium' | 'high' | 'critical' | 'Low' | '
 
 export interface RequestDepartmentRef { id: BigIntId | string; name: string; }
 export interface RequestOwnerRef { id: Uuid | string; name: string; departmentId: BigIntId | string; departmentName: string; }
+/** Signed-in user as seen by the request workflow. */
+export type RequestActor = User & {
+  departmentCode?: string;
+  departmentName?: string;
+  requestAccessRole?: 'requester' | 'receiver' | 'coordinator';
+  canCreateRequest?: boolean;
+};
+
 export interface RequestSlaPolicy { key: RequestType; label: string; targetHours: number; warnHours: number; }
 export interface RequestSlaSnapshot { policyKey: RequestType; policyLabel: string; targetHours: number; warnHours: number; startedAt: string; dueAt: string; remainingHours: number; breached: boolean; }
 export interface RequestMessage { id: Uuid | string; authorName: string; authorRole: 'requester' | 'processor' | 'coordinator'; authorDepartment: string; createdAt: string; body: string; }

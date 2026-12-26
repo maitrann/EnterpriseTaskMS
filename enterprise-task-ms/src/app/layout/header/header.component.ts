@@ -21,12 +21,6 @@ export class HeaderComponent {
   readonly isUserMenuOpen = signal(false);
   readonly themeMode = this.themeService.mode;
 
-  readonly quickStats = [
-    { label: 'Đang xử lý', value: '24' },
-    { label: 'Sắp đến hạn', value: '08' },
-    { label: 'Cần xác nhận', value: '05' }
-  ];
-
   readonly userProfile = computed(() => {
     const user = this.authService.user();
     const displayName = user?.fullName || user?.username || 'Người dùng';

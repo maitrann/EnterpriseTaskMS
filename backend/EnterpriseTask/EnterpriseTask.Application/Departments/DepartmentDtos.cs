@@ -7,7 +7,9 @@ public sealed record DepartmentCardDto(
     int ActiveTasks,
     int CompletedTasks,
     string Lead,
-    string Sla,
+    int OverdueTasks,
+    // Share of open tasks with a deadline that are not overdue; null when there is nothing to measure.
+    int? OnTimeRate,
     string Tone);
 
 public sealed record DepartmentOptionDto(long Id, string Name);

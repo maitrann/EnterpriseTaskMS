@@ -8,8 +8,8 @@ namespace EnterpriseTask.Infrastructure.Tasks;
 
 public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) : PostgresQueryBase(dbContext), ITaskQueries
 {
-    // Shared verbatim by page/count/detail: scope is never applied after LIMIT.
-    private const string ScopeSql = """
+    // Shared verbatim by page/count/detail and dashboard aggregates: scope is never applied after LIMIT.
+    internal const string ScopeSql = """
         t.archived_at IS NULL
               AND (
               EXISTS (

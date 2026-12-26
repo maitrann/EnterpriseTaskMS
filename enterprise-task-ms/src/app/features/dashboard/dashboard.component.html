@@ -1,12 +1,10 @@
-<p class="ds-muted-text">Các chỉ số công việc dựa trên phần dữ liệu đã tải, chưa phải thống kê toàn bộ trên máy chủ.</p>
 <div class="dashboard-shell ds-page">
   <section class="hero ds-hero surface-card">
     <div class="hero-copy">
       <p class="ds-hero-kicker">Dashboard điều hành</p>
-      <h2 class="ds-hero-title">Góc nhìn tổng quan để bắt đầu workflow sau khi đăng nhập</h2>
+      <h2 class="ds-hero-title">Tổng quan công việc trong phạm vi của bạn</h2>
       <p class="ds-muted-text">
-        Màn này dùng dữ liệu mẫu để kiểm thử luồng vào hệ thống, xem KPI nhanh và điều hướng sang
-        board task hoặc các phân hệ tiếp theo.
+        Số liệu được máy chủ tính trên toàn bộ công việc bạn được phép xem, không gồm công việc đã lưu trữ.
       </p>
     </div>
 
@@ -16,7 +14,15 @@
     </div>
   </section>
 
-  <section class="kpi-grid">
+  <div aria-live="polite">
+    <p class="ds-muted-text" *ngIf="loading()">Đang tải số liệu công việc...</p>
+    <div class="ds-load-error" role="alert" *ngIf="error()">
+      <span>{{ error() }}</span>
+      <button class="ds-action" type="button" (click)="load()">Thử lại</button>
+    </div>
+  </div>
+
+  <section class="kpi-grid" *ngIf="summary()">
     <article class="ds-metric-card surface-card-muted" *ngFor="let item of kpis()" [ngClass]="'tone-' + item.tone">
       <span>{{ item.label }}</span>
       <strong>{{ item.value }}</strong>
@@ -29,11 +35,11 @@
       <div class="ds-panel-head">
         <div>
           <h3>Cảnh báo deadline</h3>
-          <p>Phân bổ công việc theo mức độ sát deadline để ưu tiên xử lý.</p>
+          <p>Công việc đang mở, chia theo thời hạn.</p>
         </div>
       </div>
 
-      <div class="bucket-list">
+      <div class="bucket-list" *ngIf="summary()">
         <div class="bucket-item" *ngFor="let bucket of deadlineBuckets()" [ngClass]="bucket.tone">
           <span>{{ bucket.label }}</span>
           <strong>{{ bucket.value }}</strong>
@@ -45,18 +51,32 @@
       <div class="ds-panel-head">
         <div>
           <h3>Tải theo phòng ban</h3>
-          <p>So sánh khối lượng đang xử lý và đã hoàn tất để nhìn nhanh điểm nghẽn.</p>
+          <p>Tỷ lệ đúng hạn là phần công việc đang mở, có hạn và chưa trễ.</p>
         </div>
+      </div>
+
+      <div aria-live="polite">
+        <p class="ds-muted-text" *ngIf="departmentsLoading()">Đang tải phòng ban...</p>
+        <div class="ds-load-error" role="alert" *ngIf="departmentsError()">
+          <span>{{ departmentsError() }}</span>
+          <button class="ds-action" type="button" (click)="loadDepartments()">Thử lại</button>
+        </div>
+      </div>
+      <div class="ds-empty-state" *ngIf="!departmentsLoading() && !departmentsError() && !departmentLoad().length">
+        <strong>Chưa có phòng ban để hiển thị</strong>
+        <span>Tài khoản của bạn chưa được gán vào phòng ban nào.</span>
       </div>
 
       <div class="department-list">
         <div class="department-row" *ngFor="let department of departmentLoad()">
           <div class="department-copy">
             <strong>{{ department.name }}</strong>
-            <span>{{ department.activeTasks }} đang xử lý · {{ department.completedTasks }} đã hoàn tất</span>
+            <span>{{ department.activeTasks }} đang mở · {{ department.overdueTasks }} trễ hạn · {{ department.completedTasks }} đã hoàn tất</span>
           </div>
 
-          <div class="department-sla">{{ department.sla }}</div>
+          <div class="department-rate" [class.is-empty]="department.onTimeRate === null">
+            {{ department.onTimeRate === null ? 'Chưa có hạn' : department.onTimeRate + '% đúng hạn' }}
+          </div>
         </div>
       </div>
     </article>
@@ -66,9 +86,14 @@
     <div class="ds-panel-head">
       <div>
         <h3>Công việc cần chú ý</h3>
-        <p>Lấy từ dữ liệu mẫu để mô phỏng dashboard điều hành sau đăng nhập.</p>
+        <p>Việc trễ hạn trước, sau đó theo mức ưu tiên.</p>
       </div>
       <a class="text-link" routerLink="/tasks">Xem tất cả</a>
+    </div>
+
+    <div class="ds-empty-state" *ngIf="summary() && !spotlightTasks().length">
+      <strong>Không có công việc đang mở</strong>
+      <span>Công việc mới được giao cho bạn sẽ xuất hiện ở đây.</span>
     </div>
 
     <div class="spotlight-list">
@@ -78,7 +103,7 @@
             <span class="task-badge" [ngClass]="'priority-' + task.priorityId">
               {{ getPriorityLabel(task.priorityId) }}
             </span>
-            <span class="task-id">#{{ task.id }}</span>
+            <a class="task-id" routerLink="/tasks" [queryParams]="{ taskId: task.id }">{{ task.code }}</a>
           </div>
 
           <h4>{{ task.title }}</h4>
@@ -93,7 +118,8 @@
 
           <div>
             <span>Deadline</span>
-            <strong>{{ task.dueDate ? (task.dueDate | date:'dd/MM/yyyy') : 'Chưa có' }}</strong>
+            <strong [class.is-overdue]="task.isOverdue">{{ task.dueDate ? (task.dueDate | date:'dd/MM/yyyy') : 'Chưa có' }}</strong>
+            <span class="is-overdue" *ngIf="task.isOverdue">Trễ hạn</span>
           </div>
         </div>
       </article>
