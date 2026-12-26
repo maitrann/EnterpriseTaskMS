@@ -165,7 +165,7 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
         {
             ["ASPNETCORE_ENVIRONMENT"] = "Testing", ["ConnectionStrings__DefaultConnection"] = db.ConnectionString,
             ["Jwt__Secret"] = "integration-only-signing-key-at-least-32-bytes-long", ["Jwt__Issuer"] = "EtmsIntegration", ["Jwt__Audience"] = "EtmsIntegrationClients",
-            ["Supabase__Url"] = authOrigin, ["Supabase__AnonKey"] = "test-only", ["Auth__AllowProfilePasswordBypass"] = "false"
+            ["Supabase__Url"] = authOrigin, ["Supabase__AnonKey"] = "test-only", ["Auth__AllowProfilePasswordBypass"] = "false", ["Notifications__Reminders__Enabled"] = "false"
         });
         using var front = BrowserTaskTests.Start("node", Path.Combine(root.FullName, "enterprise-task-ms"),
             ["node_modules/@angular/cli/bin/ng.js", "serve", "--host", "127.0.0.1", "--port", new Uri(frontOrigin).Port.ToString()], []);

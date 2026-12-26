@@ -52,6 +52,16 @@ describe('Notification bell (P2-04)', () => {
     expect(bell.unread()).toBe(5);
   });
 
+  it('marks deadline reminders, which have no sender', async () => {
+    const reminder = { ...base, actorId: null, actorName: null };
+    api.list.mockResolvedValue({ items: [{ ...reminder, id: 'a', type: 'task_due_soon', title: 'Công việc còn 3 ngày là đến hạn' },
+      { ...reminder, id: 'b', type: 'task_overdue', title: 'Công việc đã quá hạn' }, base], page: 1, pageSize: 10, totalItems: 3, totalPages: 1 });
+    const fixture = await create();
+    await fixture.componentInstance.toggle(); fixture.detectChanges();
+    const tags = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.tag')].map((tag) => tag.textContent);
+    expect(tags).toEqual(['Nhắc hạn', 'Quá hạn']);
+  });
+
   it('reloads the open list when a live event arrives', async () => {
     api.list.mockResolvedValue({ items: [base], page: 1, pageSize: 10, totalItems: 1, totalPages: 1 });
     const fixture = await create();
