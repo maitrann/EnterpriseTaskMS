@@ -154,23 +154,18 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             var target=await page.Locator("#task-column-2").BoundingBoxAsync();
             Assert.NotNull(from);Assert.NotNull(target);
             var dropX=target!.X+target.Width/2;var dropY=target.Y+Math.Min(target.Height/2,150);
-            var statusCalls=new List<string>();page.Response+=(_,r)=>{if(r.Request.Method!="GET")statusCalls.Add($"{r.Request.Method} {r.Status} {new Uri(r.Url).AbsolutePath}");};
-            await page.Mouse.MoveAsync(from!.X+25,from.Y+25);
-            var grabbed=await page.EvaluateAsync<string>("({x,y})=>{const e=document.elementFromPoint(x,y);return e?e.tagName+'.'+e.className:'none'}",new{x=(double)from.X+25,y=(double)from.Y+25});
-            await page.Mouse.DownAsync();
+            await page.Mouse.MoveAsync(from!.X+25,from.Y+25);await page.Mouse.DownAsync();
             await page.Mouse.MoveAsync(from.X+35,from.Y+35,new(){Steps=5});
             await page.Mouse.MoveAsync(dropX,dropY,new(){Steps=25});
             await page.WaitForTimeoutAsync(300);
-            var preview=await page.Locator(".cdk-drag-preview").CountAsync();
-            var over=await page.EvaluateAsync<string>("({x,y})=>document.elementsFromPoint(x,y).slice(0,6).map(e=>e.tagName+'#'+e.id+'.'+e.className).join(' < ')",new{x=(double)dropX,y=(double)dropY});
-            await page.Mouse.UpAsync();
+            // While dragging, the CDK keeps a placeholder copy of the card in the target column, so the card being
+            // there does not prove it was saved. Wait for the server's answer before reloading the page.
+            var saved=await page.RunAndWaitForResponseAsync(()=>page.Mouse.UpAsync(),
+                r=>r.Request.Method=="POST" && new Uri(r.Url).AbsolutePath.EndsWith("/status"));
+            Assert.True(saved.Ok,$"Status change returned {saved.Status}");
             var diagnostics=Path.Combine(root.FullName,".test-artifacts");Directory.CreateDirectory(diagnostics);
             await page.ScreenshotAsync(new(){Path=Path.Combine(diagnostics,"p104-drag.png"),FullPage=true});
-            try { await Assertions.Expect(page.Locator("#task-column-2 app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"})).ToHaveCountAsync(1); }
-            catch(PlaywrightException error)
-            {
-                throw new InvalidOperationException($"Drag failed: card {from.X},{from.Y} {from.Width}x{from.Height}; target {target.X},{target.Y} {target.Width}x{target.Height}; drop {dropX},{dropY}; grabbed {grabbed}; preview {preview}; over {over}; calls [{string.Join("; ",statusCalls)}]",error);
-            }
+            await Assertions.Expect(page.Locator("#task-column-2 app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"})).ToHaveCountAsync(1);
             await page.ReloadAsync();await page.GetByRole(AriaRole.Button,new(){Name="Tất cả",Exact=false}).Last.ClickAsync();
             await Assertions.Expect(page.Locator("#task-column-2 app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"})).ToHaveCountAsync(1);
             await page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"}).Locator("article").ClickAsync();
