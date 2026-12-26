@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginAs, shot } from '../fixtures/auth';
+import { ACCOUNTS, API_BASE, loginAs, loginViaApi, shot } from '../fixtures/auth';
 
 /**
  * TC-UI-DASHBOARD — Dashboard + Header + Sidebar.
@@ -14,7 +14,7 @@ test.describe('TC-UI-DASHBOARD', () => {
     await expect(page.getByRole('heading', { name: 'Tải theo phòng ban' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Công việc cần chú ý' })).toBeVisible();
     await expect(page.locator('.ds-muted-text').first()).toContainText('máy chủ tính trên toàn bộ công việc');
-    await expect(page.locator('.kpi-grid strong')).toHaveCount(4);
+    await expect(page.locator('.kpi-grid strong')).toHaveCount(4, { timeout: 20_000 });
     await shot(page, 'TC-UI-DASH-01');
   });
 
@@ -36,7 +36,7 @@ test.describe('TC-UI-DASHBOARD', () => {
     await loginAs(page, 'mgrIt');
     await page.goto('/dashboard');
     const firstCard = page.locator('.spotlight-card').first();
-    await expect(firstCard).toBeVisible();
+    await expect(firstCard).toBeVisible({ timeout: 20_000 }); // the hosted database can take over 7 s to connect
     await expect(firstCard.locator('.task-badge')).toBeVisible();
     await expect(firstCard.locator('.task-id')).toBeVisible();
     await expect(firstCard.getByText('Tiến độ')).toBeVisible();
@@ -64,12 +64,15 @@ test.describe('TC-UI-DASHBOARD', () => {
     await shot(page, 'TC-UI-DASH-05');
   });
 
-  test('TC-UI-DASH-06 chuong thong bao badge tinh (gioi han)', async ({ page }) => {
+  test('TC-UI-DASH-06 chuong thong bao khop so chua doc tren may chu', async ({ page }) => {
     await loginAs(page, 'mgrIt');
+    const { accessToken } = await loginViaApi(page.request, ACCOUNTS['mgrIt'].email, ACCOUNTS['mgrIt'].pwd);
+    const response = await page.request.get(`${API_BASE}/notifications/unread-count`, { headers: { Authorization: `Bearer ${accessToken}` } });
+    const { count } = await response.json();
     await page.goto('/dashboard');
-    const badge = page.locator('.action-badge');
-    await expect(badge).toBeVisible();
-    await expect(badge).toHaveText('3');
+    const badge = page.locator('app-notification-bell .action-badge');
+    if (count > 0) await expect(badge).toHaveText(count > 99 ? '99+' : String(count));
+    else await expect(badge).toHaveCount(0);
     await shot(page, 'TC-UI-DASH-06');
   });
 
@@ -96,4 +99,24 @@ test.describe('TC-UI-DASHBOARD', () => {
     await expect(page).toHaveURL(/\/dashboard/);
     await shot(page, 'TC-UI-DASH-09');
   });
+
+  for (const role of ['admin', 'director', 'mgrIt', 'empIt'] as const) {
+    test(`TC-UI-DASH-10 so lieu khop danh sach cong viec (${role})`, async ({ page }) => {
+      await loginAs(page, role);
+      const { accessToken } = await loginViaApi(page.request, ACCOUNTS[role].email, ACCOUNTS[role].pwd);
+      const headers = { Authorization: `Bearer ${accessToken}` };
+      const total = async (query: string) =>
+        (await (await page.request.get(`${API_BASE}/tasks?pageSize=1&${query}`, { headers })).json()).total as number;
+      const summary = page.waitForResponse((r) => r.url().endsWith('/dashboard/summary') && r.request().method() === 'GET');
+      await page.goto('/dashboard');
+      const { tasks } = await (await summary).json();
+      expect(tasks.total).toBe(await total(''));
+      expect(tasks.completed).toBe(await total('statusIds=5&statusIds=6'));
+      expect(tasks.cancelled).toBe(await total('statusIds=8'));
+      expect(tasks.open).toBe(tasks.total - tasks.completed - tasks.cancelled);
+      expect(tasks.overdue + tasks.dueSoon + tasks.onTrack).toBe(tasks.open);
+      await expect(page.locator('.kpi-grid strong')).toHaveText([tasks.total, tasks.open, tasks.completed, tasks.overdue].map(String));
+      await shot(page, `TC-UI-DASH-10-${role}`);
+    });
+  }
 });
