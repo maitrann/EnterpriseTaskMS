@@ -21,7 +21,7 @@ Tổng hợp **sự thật giao diện** (đọc từ source) để viết selec
 ## Phân quyền hiển thị (để assert đúng)
 - **Sidebar**: nhóm admin ẩn khi `!isAdmin()`. Mục đang mở có pill **"Live"**, mục chưa làm có pill **"Soon"**.
 - **adminGuard**: non-admin vào `/admin/*` → **redirect `/dashboard`**, không vào được.
-- **⚠️ `canEditTask` (FE) gate theo PHÒNG BAN, không theo permission**: trả true nếu role là admin/director/"lanh dao" **hoặc** `task.departmentId === user.departmentId`. Hệ quả:
+- **Quyền trên công việc do máy chủ quyết định** (từ 2026-12-26, thay cho canEditTask theo phòng ban): thẻ kéo được khi canUpdate, sửa được khi canEdit; nút tạo / giao / đóng / mở lại theo permissions của /tasks/form-options. Hành vi cũ, nay không còn:
   - **watcher** cùng phòng vẫn **kéo-thả được trên FE** và thấy nút sửa — nhưng khi thả, API `status` trả **403** → cần revert/thông báo lỗi. (Đây là **điểm cần kiểm/nghi defect**: FE nên gate theo permission, không chỉ phòng ban.)
   - employee cùng phòng sửa được nội dung (API cho phép), nhưng **chuyển người** vẫn 403 (thiếu `task.assign`).
 - Scope dữ liệu: manager.HR chỉ thấy task/phiếu phạm vi HR; manager.IT chỉ thấy IT.

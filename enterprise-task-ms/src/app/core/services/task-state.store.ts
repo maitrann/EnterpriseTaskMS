@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-import { TaskFormOptions } from '../models/task-form.model';
+import { NO_TASK_PERMISSIONS, TaskFormOptions } from '../models/task-form.model';
 import { TaskActivity } from '../models/task-activity.model';
 import { Task } from '../models/task.model';
 
@@ -16,6 +16,7 @@ export class TaskStateStore {
     priorities: [],
     urgencyLevels: [],
     securityLevels: [],
-    sources: []
+    sources: [],
+    permissions: NO_TASK_PERMISSIONS
   });
 }

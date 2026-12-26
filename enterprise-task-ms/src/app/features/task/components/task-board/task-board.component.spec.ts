@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthService } from '../../../../core/services/auth.service';
 import { TaskService } from '../../../../core/services/task.service';
 import { ProjectService } from '../../../../core/services/project.service';
 import { Task } from '../../../../core/models/task.model';
@@ -25,7 +24,6 @@ describe('TaskBoard edit lifecycle', () => {
       { provide: TaskService, useValue: { tasks: signal([task]), formOptions: signal({}), updateTask, listRevision: signal(0), getPage, cachePage: vi.fn() } },
       { provide: ActivatedRoute, useValue: { queryParamMap: params } },
       { provide: Router, useValue: { navigate } },
-      { provide: AuthService, useValue: { hasSpecialTaskPermission: () => false } },
       { provide: ProjectService, useValue: { getProjectOptions: () => [] } }
     ] }).overrideComponent(TaskBoardComponent, { set: { template: '', imports: [] } });
     board = TestBed.createComponent(TaskBoardComponent).componentInstance;

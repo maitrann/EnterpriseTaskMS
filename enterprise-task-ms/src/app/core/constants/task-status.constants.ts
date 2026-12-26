@@ -138,7 +138,8 @@ export function getTaskStatusDefinition(statusId?: number) {
   return TASK_STATUS_DEFINITIONS.find((status) => status.id === statusId) ?? null;
 }
 
-export function getAllowedNextStatusIds(statusId?: number, allowSpecialReopen = false) {
+/** allowSpecialReopen: task.reopen; allowClose: task.close. Same rules as the server. */
+export function getAllowedNextStatusIds(statusId?: number, allowSpecialReopen = false, allowClose = true) {
   if (!statusId) {
     return [];
   }
@@ -147,22 +148,23 @@ export function getAllowedNextStatusIds(statusId?: number, allowSpecialReopen = 
     return [TASK_STATUS_IDS.DANG_XU_LY];
   }
 
-  return TASK_STATUS_TRANSITIONS[statusId] ?? [];
+  return (TASK_STATUS_TRANSITIONS[statusId] ?? []).filter((id) => allowClose || id !== TASK_STATUS_IDS.DONG);
 }
 
 export function canTransitionTaskStatus(
   fromStatusId: number | undefined,
   toStatusId: number,
-  allowSpecialReopen = false
+  allowSpecialReopen = false,
+  allowClose = true
 ) {
   if (!fromStatusId || fromStatusId === toStatusId) {
     return false;
   }
 
-  return getAllowedNextStatusIds(fromStatusId, allowSpecialReopen).includes(toStatusId);
+  return getAllowedNextStatusIds(fromStatusId, allowSpecialReopen, allowClose).includes(toStatusId);
 }
 
-export function getAllowedStatusOptions(statusId?: number, allowSpecialReopen = false) {
-  const allowedIds = getAllowedNextStatusIds(statusId, allowSpecialReopen);
+export function getAllowedStatusOptions(statusId?: number, allowSpecialReopen = false, allowClose = true) {
+  const allowedIds = getAllowedNextStatusIds(statusId, allowSpecialReopen, allowClose);
   return TASK_STATUS_OPTIONS.filter((status) => allowedIds.includes(status.value));
 }

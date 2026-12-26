@@ -13,7 +13,7 @@ async function pickSelect(page: any, labelText: string, optionName?: string) {
 /**
  * TC-UI-TASKBOARD — /tasks (Kanban).
  * Nguon: ../../test-cases/ui/TC-UI-TASKBOARD.md | Selector/bay: ../SELECTORS.md
- * Luu y: canEditTask gate theo PHONG BAN, khong theo permission (xem TB-09).
+ * Luu y: quyen keo / sua / tao do may chu tra ve (canUpdate, canEdit, permissions), xem TB-09.
  */
 test.describe('TC-UI-TASKBOARD', () => {
   test.beforeAll(async ({ request }) => {
@@ -131,53 +131,14 @@ test.describe('TC-UI-TASKBOARD', () => {
     await shot(page, 'TC-UI-TB-08');
   });
 
-  test('TC-UI-TB-09 watcher: FE cho keo nhung API chan / khong tao', async ({ page }) => {
+  test('TC-UI-TB-09 watcher: chi xem, khong keo / sua / tao duoc', async ({ page }) => {
     await loginAs(page, 'watcher');
     await page.goto('/tasks?view=all');
     const taskCard = page.locator('.task-item', { hasText: 'PW-TASK-001' }).first();
     await expect(taskCard).toBeVisible();
-    await taskCard.scrollIntoViewIfNeeded();
-
-    const targetColumn = page.locator('#task-column-3');
-    await expect(targetColumn).toBeVisible();
-
-    const b1 = await taskCard.boundingBox();
-    const b2 = await targetColumn.boundingBox();
-    expect(b1).not.toBeNull();
-    expect(b2).not.toBeNull();
-
-    const startX = b1!.x + b1!.width / 2;
-    const startY = b1!.y + 30;
-    const targetX = b2!.x + b2!.width / 2;
-    const targetY = b1!.y + 30;
-
-    await page.mouse.move(startX, startY);
-    await page.mouse.down();
-    await page.mouse.move(startX + 10, startY + 5, { steps: 5 });
-    await page.waitForTimeout(100);
-    await page.mouse.move(targetX, targetY, { steps: 25 });
-    await page.waitForTimeout(200);
-    await page.mouse.up();
-
-    // Assert API rejection / error message on transition
-    await expect(page.locator('.transition-note')).toBeVisible();
-    await expect(page.locator('.transition-note')).toContainText('Bạn không có quyền');
-
-    // Reload and assert task did NOT move
-    await page.reload();
-    await expect(page.locator('#task-column-3').locator('.task-item', { hasText: 'PW-TASK-001' })).toHaveCount(0);
-
-    // Watcher tries to create task -> 403
-    await page.getByRole('button', { name: 'Tạo công việc' }).first().click();
-    await page.locator('#task-title').fill('Watcher test task');
-    await pickSelect(page, 'Loại công việc');
-    await pickSelect(page, 'Phòng ban phụ trách');
-    await pickSelect(page, 'Người xử lý chính');
-
-    const createBtn = page.locator('.modal-footer').getByRole('button', { name: 'Tạo công việc' });
-    await createBtn.click();
-    await expect(page.locator('.modal-footer [role="alert"]')).toBeVisible();
-    await expect(page.locator('.modal-footer [role="alert"]')).toContainText('Bạn không có quyền');
+    await expect(taskCard).toHaveClass(/cdk-drag-disabled/);
+    await expect(taskCard.getByRole('button', { name: 'Cập nhật' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Tạo công việc' })).toHaveCount(0);
     await shot(page, 'TC-UI-TB-09');
   });
 

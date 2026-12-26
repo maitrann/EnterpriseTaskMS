@@ -13,7 +13,7 @@ import {
 import { EntityId } from '../../../../core/models/common-id.model';
 import { SubTask } from '../../../../core/models/subtask.model';
 import { TaskComment } from '../../../../core/models/task-comment.model';
-import { TaskFormOptions } from '../../../../core/models/task-form.model';
+import { NO_TASK_PERMISSIONS, TaskFormOptions } from '../../../../core/models/task-form.model';
 import { Task, TaskExtensionRequest } from '../../../../core/models/task.model';
 import { TaskActionResult, TaskService } from '../../../../core/services/task.service';
 import {
@@ -35,18 +35,20 @@ import { getTaskDueLabel, getTaskDueState } from '../../../../core/utils/task-du
 export class TaskDetailDrawerComponent {
   constructor(private readonly taskService: TaskService, private readonly auth: AuthService) {}
 
-  private _task!: Task;
+  private readonly current = signal<Task>(undefined!);
+  private readonly options = signal<TaskFormOptions | null>(null);
 
   @Input() set task(value: Task) {
-    this._task = value;
+    this.current.set(value);
     this.seedMockDetails(value);
   }
 
   get task() {
-    return this._task;
+    return this.current();
   }
 
-  @Input({ required: true }) formOptions!: TaskFormOptions;
+  @Input({ required: true }) set formOptions(value: TaskFormOptions) { this.options.set(value); }
+  get formOptions(): TaskFormOptions { return this.options()!; }
 
   @Output() close = new EventEmitter<void>();
   @Output() taskChanged = new EventEmitter<Task>();
@@ -55,6 +57,8 @@ export class TaskDetailDrawerComponent {
   @Output() archived = new EventEmitter<void>();
   readonly archivePrompt = signal(false);
   readonly busy = computed(() => this.taskService.busy());
+  readonly permissions = computed(() => this.options()?.permissions ?? NO_TASK_PERMISSIONS);
+  readonly canUpdate = computed(() => !!this.current()?.canUpdate);
   readonly canArchive = computed(() => this.auth.isAdmin());
   readonly subtasks = signal<SubTask[]>([]);
   readonly taskComments = signal<TaskComment[]>([]);
@@ -84,10 +88,20 @@ export class TaskDetailDrawerComponent {
   @ViewChild('auditTimeline') private auditTimeline?: TaskAuditTimelineComponent;
   async refreshCommentActivities() { await this.taskService.refreshActivities(this.task.id); await this.auditTimeline?.refresh(); }
   readonly taskActivities = () => this.taskService.getActivitiesByTaskId(this.task.id);
-  readonly assigneeOptions = computed(() => this.formOptions?.users ?? []);
+  /** The staff list may hold only the reader, so add the people already on the task. */
+  private readonly knownUsers = computed(() => {
+    const users = this.options()?.users ?? [];
+    return [...users, ...(this.current()?.people ?? []).filter((person) => !users.some((user) => user.id === person.id))];
+  });
+  /** Without the assign permission a checklist item can only be taken or given back, not handed to someone else. */
+  readonly ownAssigneeSelectOptions = computed(() =>
+    this.assigneeSelectOptions().filter((option) => option.value === null || option.value === this.auth.user()?.id));
+  canChangeAssignee(subtask: SubTask) {
+    return this.permissions().canAssign || !subtask.assigneeId || subtask.assigneeId === this.auth.user()?.id;
+  }
   readonly assigneeSelectOptions = computed<CustomSelectOption<EntityId | null>[]>(() => [
     { value: null, label: 'Chưa chọn' },
-    ...(this.formOptions?.users ?? []).map((user) => ({
+    ...this.knownUsers().map((user) => ({
       value: user.id,
       label: user.label,
       description: user.role
@@ -169,7 +183,7 @@ export class TaskDetailDrawerComponent {
     const result = await operation;
     this.actionMessage.set(result.message ?? (result.success ? message : 'Không thể thực hiện thao tác.'));
     if (result.success) {
-      if (result.task) { this._task = result.task; this.subtasks.set(result.task.subtasks ?? []); this.taskChanged.emit(result.task); }
+      if (result.task) { this.current.set(result.task); this.subtasks.set(result.task.subtasks ?? []); this.taskChanged.emit(result.task); }
       clear?.();
     }
     return result;
@@ -192,7 +206,7 @@ export class TaskDetailDrawerComponent {
   }
 
   canConfirmCompletion() {
-    return this.task.statusId === TASK_STATUS_IDS.HOAN_THANH;
+    return this.permissions().canClose && this.task.statusId === TASK_STATUS_IDS.HOAN_THANH;
   }
 
   canCancel() {
@@ -252,7 +266,7 @@ export class TaskDetailDrawerComponent {
     this.subtasks.set(this.taskService.getSubtasksByTaskId(task.id));
     this.taskComments.set([]);
     this.newSubtaskTitle.set('');
-    this.newSubtaskAssigneeId.set(task.assigneeId ?? null);
+    this.newSubtaskAssigneeId.set(this.permissions().canAssign || task.assigneeId === this.auth.user()?.id ? task.assigneeId ?? null : null);
     this.newSubtaskDueDate.set(this.toDateInputValue(task.dueDate));
     this.newSubtaskProgress.set(0);
     this.editingSubtaskId.set(null);
@@ -274,7 +288,7 @@ export class TaskDetailDrawerComponent {
       return 'Chưa chọn';
     }
 
-    return this.formOptions?.users.find((user) => user.id === userId)?.label ?? String(userId).slice(0, 8);
+    return this.knownUsers().find((user) => user.id === userId)?.label ?? String(userId).slice(0, 8);
   }
 
   private toDateInputValue(value?: Date) {

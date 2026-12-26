@@ -3,6 +3,8 @@ import { BigIntId, EntityId, Uuid } from './common-id.model';
 export interface TaskFormSelectOption<T = string | number> { value: T; label: string; helper?: string; }
 export interface TaskMemberOption { id: EntityId; label: string; role: string; departmentId: BigIntId; }
 export interface TaskDepartmentOption { id: BigIntId; label: string; }
+export interface TaskPermissions { canCreate: boolean; canAssign: boolean; canClose: boolean; canReopen: boolean; }
+export const NO_TASK_PERMISSIONS: TaskPermissions = { canCreate: false, canAssign: false, canClose: false, canReopen: false };
 export interface TaskFormOptions {
   taskTypes: TaskFormSelectOption<string>[];
   departments: TaskDepartmentOption[];
@@ -11,6 +13,8 @@ export interface TaskFormOptions {
   urgencyLevels: TaskFormSelectOption<string>[];
   securityLevels: TaskFormSelectOption<string>[];
   sources: TaskFormSelectOption<string>[];
+  /** Decided by the server from the permissions of the signed-in user. */
+  permissions: TaskPermissions;
 }
 
 export interface CreateTaskInput {

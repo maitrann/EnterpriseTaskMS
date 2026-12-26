@@ -3,16 +3,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Task } from '../models/task.model';
-import { AuthService } from './auth.service';
 import { TaskApiClient } from './task-api.client';
 import { TaskStateStore } from './task-state.store';
 import { TaskService } from './task.service';
 
 const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const user = '22222222-2222-2222-2222-222222222222';
-const original: Task = { id, code: 'CV-1', title: 'Nội dung cũ', statusId: 1, progress: 0,
+const original: Task = { id, code: 'CV-1', title: 'Nội dung cũ', statusId: 1, progress: 0, canUpdate: true, canEdit: true,
   assigneeId: user, attachmentNames: ['Tệp cũ.pdf'], processingNotes: ['Ghi chú cũ'], createdAt: new Date(2026, 9, 1) };
-const options = { taskTypes: [], departments: [], users: [], priorities: [], urgencyLevels: [], securityLevels: [], sources: [] };
+const options = { taskTypes: [], departments: [], users: [], priorities: [], urgencyLevels: [], securityLevels: [], sources: [], permissions: { canCreate: true, canAssign: true, canClose: true, canReopen: true } };
 function deferred() {
   let resolve!: () => void;
   const promise = new Promise<void>(done => { resolve = done; });
@@ -31,7 +30,6 @@ describe('TaskService persistent edit', () => {
     api.getActivities.mockResolvedValue([]);
     TestBed.configureTestingModule({ providers: [
       TaskService, { provide: TaskApiClient, useValue: api },
-      { provide: AuthService, useValue: { canEditTask: () => true } },
       { provide: TaskStateStore, useValue: { tasks: signal<Task[]>([]), activities: signal([]), formOptions: signal(options) } }
     ] });
     service = TestBed.inject(TaskService);

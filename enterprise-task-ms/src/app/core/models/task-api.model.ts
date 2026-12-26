@@ -72,6 +72,8 @@ export function taskFromDto(dto: TaskDto): Task {
     subtaskProgressAutoSync: dto.subtaskProgressAutoSync ?? true,
     parentCompletionSuggested: dto.parentCompletionSuggested ?? false,
     estimatedHours: dto.estimatedHours ?? undefined, actualHours: dto.actualHours ?? undefined,
+    canUpdate: dto.canUpdate ?? false, canEdit: dto.canEdit ?? false,
+    canReviewExtension: dto.canReviewExtension ?? false, people: dto.people ?? [],
     startDate: dateOnly(dto.startDate), dueDate: dateOnly(dto.dueDate),
     createdAt: new Date(dto.createdAt), updatedAt: dto.updatedAt ? new Date(dto.updatedAt) : undefined,
     subtasks: (dto.subtasks ?? []).map(item => ({ ...item, dueDate: dateOnly(item.dueDate) })),

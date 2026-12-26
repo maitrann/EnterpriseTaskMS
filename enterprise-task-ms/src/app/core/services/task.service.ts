@@ -7,7 +7,6 @@ import { EntityId } from '../models/common-id.model';
 import { CreateTaskInput } from '../models/task-form.model';
 import { SubTaskInput } from '../models/subtask.model';
 import { Task } from '../models/task.model';
-import { AuthService } from './auth.service';
 import { TaskApiClient } from './task-api.client';
 import { TaskStateStore } from './task-state.store';
 
@@ -15,7 +14,6 @@ export type TaskActionResult = { success: boolean; message?: string; task?: Task
 
 @Injectable({ providedIn: 'root' })
 export class TaskService {
-  private readonly authService = inject(AuthService);
   private readonly taskApi = inject(TaskApiClient);
   private readonly taskState = inject(TaskStateStore);
   readonly tasks = this.taskState.tasks;
@@ -148,10 +146,10 @@ export class TaskService {
       };
     }
 
-    if (!this.authService.canEditTask(currentTask)) {
+    if (!currentTask.canEdit) {
       return {
         success: false,
-        message: 'Bạn không có quyền sửa công việc của bộ phận khác.'
+        message: 'Bạn không có quyền sửa công việc này.'
       };
     }
 

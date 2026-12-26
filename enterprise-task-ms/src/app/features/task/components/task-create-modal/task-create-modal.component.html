@@ -108,7 +108,7 @@
       <section class="form-section surface-card-muted">
         <div class="section-head">
           <h4>Phân công xử lý</h4>
-          <p>Chọn người xử lý chính, người phối hợp và người theo dõi.</p>
+          <p>{{ formOptions.permissions.canAssign ? 'Chọn người xử lý chính, người phối hợp và người theo dõi.' : 'Bạn có thể tạo công việc cho chính mình. Giao cho người khác cần quyền phân công.' }}</p>
         </div>
 
         <div class="field-grid">
@@ -123,7 +123,7 @@
               (valueChange)="updateField('assigneeId', $any($event) ?? null)"></app-custom-select>
           </div>
 
-          <div class="field-stack">
+          <div class="field-stack" *ngIf="formOptions.permissions.canAssign">
             <label class="field-label">Người phối hợp</label>
             <app-custom-select
               [options]="collaboratorOptions()"
@@ -135,7 +135,7 @@
               (valueChange)="updateField('collaboratorIds', $any($event) ?? [])"></app-custom-select>
           </div>
 
-          <div class="field-stack field-span-2">
+          <div class="field-stack field-span-2" *ngIf="formOptions.permissions.canAssign">
             <label class="field-label">Người theo dõi</label>
             <app-custom-select
               [options]="watcherOptions()"
