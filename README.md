@@ -1,6 +1,20 @@
 # Enterprise Task Management System
 
+[![CI](https://github.com/maitrann/EnterpriseTaskMS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/maitrann/EnterpriseTaskMS/actions/workflows/ci.yml)
+
 A portfolio implementation of enterprise task workflows with an ASP.NET Core API, Angular UI and PostgreSQL/Supabase. The repository includes application code, forward SQL migrations, authorization rules and reproducible tests. It does not provision a public demo account or contain deployment credentials.
+
+## Screenshots
+
+Real screens reading a demo database; the people, companies and figures are fictional.
+
+![Dashboard with totals, deadline warnings and department load](docs/screenshots/dashboard.png)
+
+| Task board | Task detail |
+| --- | --- |
+| ![Kanban board grouped by status](docs/screenshots/task-board.png) | ![Task drawer with progress and actions](docs/screenshots/task-detail.png) |
+| **Inter-department requests** | **Dark mode** |
+| ![Requests with department load and SLA](docs/screenshots/requests.png) | ![Dashboard in dark mode](docs/screenshots/dashboard-dark.png) |
 
 ## Stack and architecture
 
@@ -55,6 +69,8 @@ Prerequisites: .NET 10 SDK, compatible Node.js/npm, and your own PostgreSQL/Supa
 
 Default local URLs: frontend `http://localhost:4200`, API `https://localhost:7154/api`, development Swagger `https://localhost:7154/swagger`. Create your own Auth users and matching profiles/roles; the development seeder does not create default login credentials.
 
+To fill a **demo** database with a small, realistic data set (36 tasks, 6 projects, 10 requests, with matching audit history), see [scripts/demo-data/reset-demo-data.sql](scripts/demo-data/reset-demo-data.sql). It deletes the existing business data, so it refuses to run until you confirm it inside the file.
+
 ## Tests and evidence
 
 ```powershell
@@ -66,9 +82,9 @@ npm.cmd test -- --watch=false
 npm.cmd run build
 ```
 
-The integration runner creates disposable databases. Ordinary test runs explicitly skip PostgreSQL/browser tests when their opt-in settings are absent. On Windows, stop the running API before rebuilding to avoid executable/DLL locks.
+GitHub Actions runs the same backend, browser and frontend checks on every push, without secrets. The integration runner creates disposable databases. Ordinary test runs explicitly skip PostgreSQL/browser tests when their opt-in settings are absent. On Windows, stop the running API before rebuilding to avoid executable/DLL locks.
 
-Latest full local run (2026-12-26): **72 domain tests** and **91 API/integration tests** pass, including the browser workflow (skipped unless `-Browser` is given); **61 frontend tests** pass; the production build's initial bundle is about 363 kB, below the 500 kB warning budget. The hosted Playwright suite (`qa/automation/playwright`, 12 specs, 86 tests) was run against the real Supabase database on 2026-12-14: the failures found were test-data, timeout or flaky issues plus one product bug (archived tasks blocked department deactivation), which was fixed and re-verified. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications).
+Latest full local run (2026-12-26): **72 domain tests** and **92 API/integration tests** pass, including the browser workflow (skipped unless `-Browser` is given); **63 frontend tests** pass; the production build's initial bundle is about 363 kB, below the 500 kB warning budget. The hosted Playwright suite (`qa/automation/playwright`, 12 specs, 86 tests) was run against the real Supabase database on 2026-12-14: the failures found were test-data, timeout or flaky issues plus one product bug (archived tasks blocked department deactivation), which was fixed and re-verified. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications).
 
 [QA setup](qa/README.md) includes reusable test cases, account-role examples, scripts and API collections. Real QA credentials belong in ignored local configuration; raw screenshots, response snapshots, videos and run reports stay local. Only anonymized, deliberately selected screenshots should be added to `docs/screenshots/`.
 

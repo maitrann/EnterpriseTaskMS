@@ -52,7 +52,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             var port = ((IPEndPoint)listener.LocalEndpoint).Port;
             listener.Stop();
             var start = StartInfo("postgres", "-D", Path.Combine(directory, "data"),
-                "-h", "127.0.0.1", "-p", port.ToString(), "-c", "fsync=off");
+                "-h", "127.0.0.1", "-p", port.ToString(), "-c", "fsync=off", "-c", "unix_socket_directories="); // TCP only: Linux packages default to a root-owned socket directory
             server = new Process { StartInfo = start };
             server.OutputDataReceived += (_, e) => { if (e.Data is not null) log.Enqueue(e.Data); };
             server.ErrorDataReceived += (_, e) => { if (e.Data is not null) log.Enqueue(e.Data); };
