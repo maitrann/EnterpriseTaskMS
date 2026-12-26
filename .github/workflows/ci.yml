@@ -57,4 +57,15 @@ jobs:
         run: |
           $bin = Get-ChildItem /usr/lib/postgresql/*/bin/postgres | Sort-Object FullName | Select-Object -Last 1
           if (-not $bin) { throw 'PostgreSQL is not installed on this runner.' }
-          ./scripts/Test-Integration.ps1 -PostgresBin $bin.DirectoryName -Browser
+          try { ./scripts/Test-Integration.ps1 -PostgresBin $bin.DirectoryName -Browser *>&1 | Tee-Object -FilePath test-output.log }
+          finally {
+            # Show the outcome on the run page, so a failure can be read without opening the log.
+            $log = @(Get-Content test-output.log -ErrorAction SilentlyContinue)
+            $log | Select-String 'Passed!|Failed!' | ForEach-Object { "::notice::$($_.Line.Trim())" }
+            for ($i = 0; $i -lt $log.Count; $i++) {
+              if ($log[$i] -match '\[FAIL\]|error (CS|NU|MSB)\d+|Error Message:') {
+                $end = [Math]::Min($i + 6, $log.Count - 1)
+                "::error::$(($log[$i..$end] | ForEach-Object { $_.Trim() }) -join ' | ')"
+              }
+            }
+          }
