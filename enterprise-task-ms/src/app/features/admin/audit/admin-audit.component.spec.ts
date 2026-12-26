@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AdminAuditComponent, messageFor } from './admin-audit.component';
-import { AuditService, groupTimeline, toParams } from '../../../core/services/audit.service';
+import { AuditService, changeLines, groupTimeline, toParams } from '../../../core/services/audit.service';
 import { AuditLogEntry } from '../../../core/models/audit.model';
 
 const row: AuditLogEntry = {
@@ -59,6 +59,18 @@ describe('Audit helpers', () => {
     expect(params.get('action')).toBe('task.');
     expect(params.has('entityName')).toBe(false);
     expect(params.get('page')).toBe('2');
+  });
+
+  it('shows names instead of codes, and only what changed', () => {
+    const lines = (entityName: string, oldValue: Record<string, unknown> | null, newValue: Record<string, unknown>) =>
+      changeLines({ id: '1', createdAt: '', actorId: null, actorName: null, action: '', entityName, entityId: 't', correlationId: null, oldValue, newValue });
+    expect(lines('task', { status_id: 3 }, { status_id: 4 })).toEqual(['Trạng thái: Đang xử lý → Chờ xác nhận']);
+    expect(lines('task', { priority_id: 2, due_date: '2026-12-01' }, { priority_id: 4, due_date: null })).toEqual(['Ưu tiên: Trung bình → Khẩn cấp', 'Hạn chót: 01/12/2026 → —']);
+    expect(lines('subtask', { title: 'A', status: 'todo', progress: 0 }, { title: 'A', status: 'done', progress: 100 }))
+      .toEqual(['Trạng thái: Chưa làm → Đã xong', 'Tiến độ: 0% → 100%']);
+    expect(lines('inter_request', { status: 'processing', ownerId: 'x' }, { status: 'waiting-requester', ownerId: 'y' }))
+      .toEqual(['Trạng thái: Đang xử lý → Chờ bên gửi phản hồi', 'Người xử lý: đã thay đổi']);
+    expect(lines('user', null, { roleId: 3, roleCode: 'manager' })).toEqual(['Vai trò: Trưởng phòng']);
   });
 
   it('never merges entries without a correlation id', () => {

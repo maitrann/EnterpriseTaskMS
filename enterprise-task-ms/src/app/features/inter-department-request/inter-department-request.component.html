@@ -15,13 +15,14 @@
 
   <section class="session-bar surface-card">
     <div class="session-card surface-card-muted" *ngIf="currentUser() as user">
-      <span>{{ getSessionRoleLabel(user) }}</span>
-      <strong>{{ user.fullName }}</strong>
-      <small>{{ user.departmentName }} · {{ user.email }}</small>
+      <span>Tài khoản đang dùng</span>
+      <strong>{{ user.fullName || user.username }}</strong>
+      <small>{{ currentDepartmentName() }} · {{ user.email }}</small>
     </div>
 
-    <div class="feedback-pill" *ngIf="feedbackMessage() && !mutationError()">{{ feedbackMessage() }}</div>
-    <div class="ds-load-error" role="alert" *ngIf="mutationError()">{{ mutationError() }}</div>
+    <div class="feedback-pill" role="status" *ngIf="feedbackMessage()">{{ feedbackMessage() }}</div>
+    <div class="ds-load-error" role="alert"
+      *ngIf="actionError() && !isCreateModalOpen() && !assigningRequest() && !editingRequest() && !selectedRequest()">{{ actionError() }}</div>
     <div class="ds-load-error" role="alert" *ngIf="optionsError()">
       <span>{{ optionsError() }}</span>
       <button class="ds-action" type="button" (click)="reloadOptions()">Thử lại</button>
@@ -100,8 +101,8 @@
           <div class="topline">
             <span class="request-id">{{ request.code }}</span>
             <span class="type-badge">{{ getTypeLabel(request.type) }}</span>
-            <span class="priority-badge" [ngClass]="'priority-' + request.priority.toLowerCase()">
-              {{ request.priority }}
+            <span class="priority-badge" [ngClass]="'priority-' + request.priority">
+              {{ getPriorityLabel(request.priority) }}
             </span>
           </div>
 
@@ -154,7 +155,7 @@
 
       <div class="card-actions">
         <button class="ui-button-ghost" type="button" (click)="openDetail(request)">Chi tiết</button>
-        <button class="ui-button-ghost" type="button" *ngIf="canAcknowledge(request)" (click)="acknowledgeRequest(request)">
+        <button class="ui-button-ghost" type="button" *ngIf="canAcknowledge(request)" [disabled]="saving()" (click)="acknowledgeRequest(request)">
           Tiếp nhận
         </button>
         <button class="ui-button-ghost" type="button" *ngIf="canAssign(request)" (click)="openAssignModal(request)">
@@ -204,12 +205,12 @@
 
       <label class="form-field-stack">
         <span>Bên gửi</span>
-        <input class="form-control" [ngModel]="createForm().requesterDepartment" disabled />
+        <input class="form-control" [ngModel]="currentDepartmentName()" disabled />
       </label>
 
       <label class="form-field-stack">
         <span>Người gửi</span>
-        <input class="form-control" [ngModel]="createForm().requesterName" disabled />
+        <input class="form-control" [ngModel]="currentUser()?.fullName || currentUser()?.username" disabled />
       </label>
 
       <label class="form-field-stack">
@@ -271,9 +272,11 @@
         placeholder="Nhập ghi chú giao tiếp đầu tiên giữa bên gửi và bên xử lý"></textarea>
     </label>
 
+    <div class="ds-load-error" role="alert" *ngIf="actionError()">{{ actionError() }}</div>
+
     <div class="modal-actions">
       <button class="ui-button-ghost" type="button" (click)="closeCreateModal()">Đóng</button>
-      <button class="ui-button-primary" type="button" (click)="createRequest()">Lưu phiếu</button>
+      <button class="ui-button-primary" type="button" [disabled]="saving()" (click)="createRequest()">{{ saving() ? 'Đang lưu...' : 'Lưu phiếu' }}</button>
     </div>
   </section>
 </div>
@@ -300,9 +303,11 @@
         (valueChange)="selectedOwnerId.set($any($event) ?? '')"></app-custom-select>
     </label>
 
+    <div class="ds-load-error" role="alert" *ngIf="actionError()">{{ actionError() }}</div>
+
     <div class="modal-actions">
       <button class="ui-button-ghost" type="button" (click)="closeAssignModal()">Đóng</button>
-      <button class="ui-button-primary" type="button" (click)="assignOwner()">Lưu phân công</button>
+      <button class="ui-button-primary" type="button" [disabled]="saving()" (click)="assignOwner()">{{ saving() ? 'Đang lưu...' : 'Lưu phân công' }}</button>
     </div>
   </section>
 </div>
@@ -332,7 +337,7 @@
       <div class="meta-item">
         <span>Trạng thái</span>
         <strong>{{ getStatusLabel(selectedRequest()!.status) }}</strong>
-        <small>Cập nhật {{ selectedRequest()!.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</small>
+        <small>Cập nhật {{ selectedRequest()!.updatedAt || selectedRequest()!.createdAt }}</small>
       </div>
       <div class="meta-item">
         <span>SLA</span>
@@ -388,15 +393,17 @@
             placeholder="Thêm nội dung trao đổi giữa bên gửi và bộ phận xử lý"></textarea>
         </label>
 
+        <div class="ds-load-error" role="alert" *ngIf="actionError() && !assigningRequest()">{{ actionError() }}</div>
+
         <div class="modal-actions compact-actions">
           <button class="ui-button-ghost" type="button" *ngIf="canAssign(selectedRequest()!)" (click)="openAssignModal(selectedRequest()!)">
             Phân công
           </button>
-          <button class="ui-button-ghost" type="button" *ngIf="canAcknowledge(selectedRequest()!)" (click)="acknowledgeRequest(selectedRequest()!)">
+          <button class="ui-button-ghost" type="button" *ngIf="canAcknowledge(selectedRequest()!)" [disabled]="saving()" (click)="acknowledgeRequest(selectedRequest()!)">
             Tiếp nhận
           </button>
-          <button class="ui-button-primary" type="button" (click)="addMessageToSelectedRequest()">Thêm trao đổi</button>
-          <button class="ui-button-primary" type="button" *ngIf="canClose(selectedRequest()!)" (click)="closeSelectedRequest()">
+          <button class="ui-button-primary" type="button" [disabled]="saving() || !messageDraft().trim()" (click)="addMessageToSelectedRequest()">Thêm trao đổi</button>
+          <button class="ui-button-primary" type="button" *ngIf="canClose(selectedRequest()!)" [disabled]="saving()" (click)="closeSelectedRequest()">
             Xác nhận đóng phiếu
           </button>
         </div>
@@ -427,9 +434,11 @@
         (valueChange)="editingStatus.set($any($event))"></app-custom-select>
     </label>
 
+    <div class="ds-load-error" role="alert" *ngIf="actionError()">{{ actionError() }}</div>
+
     <div class="modal-actions">
       <button class="ui-button-ghost" type="button" (click)="closeStatusModal()">Đóng</button>
-      <button class="ui-button-primary" type="button" (click)="saveStatusUpdate()">Lưu trạng thái</button>
+      <button class="ui-button-primary" type="button" [disabled]="saving()" (click)="saveStatusUpdate()">{{ saving() ? 'Đang lưu...' : 'Lưu trạng thái' }}</button>
     </div>
   </section>
 </div>

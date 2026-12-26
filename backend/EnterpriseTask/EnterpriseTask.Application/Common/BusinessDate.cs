@@ -10,5 +10,7 @@ public static class BusinessDate
 
     public static DateOnly Today() => From(DateTimeOffset.UtcNow);
 
-    public static DateOnly From(DateTimeOffset instant) => DateOnly.FromDateTime(instant.ToOffset(Offset).DateTime);
+    public static DateOnly From(DateTimeOffset instant) => DateOnly.FromDateTime(ToLocal(instant).DateTime);
+
+    public static DateTimeOffset ToLocal(DateTimeOffset instant) => instant.ToOffset(Offset);
 }

@@ -41,22 +41,22 @@ public sealed class ApiFactory(TestDatabase database, IAttachmentStorage? attach
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings));
     }
 
-    public HttpClient CreateApiClient(Guid? user = null, string role = "employee")
+    public HttpClient CreateApiClient(Guid? user = null, string role = "employee", long departmentId = 1)
     {
         var client = CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false
         });
         if (user is not null)
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(user.Value, role));
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(user.Value, role, departmentId));
         return client;
     }
 
-    internal static string Token(Guid id, string role)
+    internal static string Token(Guid id, string role, long departmentId = 1)
     {
         var token = new JwtSecurityToken(Issuer, Audience,
             [new Claim(ClaimTypes.NameIdentifier, id.ToString()), new Claim(ClaimTypes.Name, id.ToString()),
-             new Claim(ClaimTypes.Role, role), new Claim("department_id", "1")],
+             new Claim(ClaimTypes.Role, role), new Claim("department_id", departmentId.ToString())],
             expires: DateTime.UtcNow.AddMinutes(5),
             signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Secret)), SecurityAlgorithms.HmacSha256));
         return new JwtSecurityTokenHandler().WriteToken(token);

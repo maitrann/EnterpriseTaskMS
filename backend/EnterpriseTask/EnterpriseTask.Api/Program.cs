@@ -116,7 +116,10 @@ builder.Services.AddRateLimiter(options =>
             }));
     options.AddPolicy("ApiMutation", context =>
         RateLimitPartition.GetFixedWindowLimiter(
-            context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            // Per signed-in user, so colleagues behind one office address do not share a limit.
+            ClaimsPrincipalScopeReader.TryGetUserId(context.User, out var userId)
+                ? "user:" + userId
+                : "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 120,
@@ -192,9 +195,9 @@ app.UseCors("Frontend");
 
 app.UseMiddleware<EnterpriseTask.Api.Middleware.AuditRequestMiddleware>();
 
-app.UseRateLimiter();
-
 app.UseAuthentication();
+// After authentication, because the mutation limit is counted per user.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();

@@ -2,6 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../constants/app.constants';
+import { getTaskStatusLabel } from '../constants/task-status.constants';
+import { REQUEST_PRIORITY_LABELS, REQUEST_STATUS_LABELS } from '../models/inter-department-request.model';
 import { AuditLogEntry, AuditLogFilter, AuditPage, TaskTimelineEntry, TimelineGroup } from '../models/audit.model';
 
 @Injectable({ providedIn: 'root' })
@@ -83,28 +85,62 @@ export function actionLabel(action: string): string {
   return ACTION_LABELS[action] ?? action;
 }
 
+const ENTITY_LABELS: Record<string, string> = {
+  task: 'Công việc', subtask: 'Nhiệm vụ con', task_comment: 'Bình luận', attachment: 'Tệp đính kèm',
+  task_extension_request: 'Yêu cầu gia hạn', user: 'Người dùng', department: 'Phòng ban', inter_request: 'Phiếu liên phòng ban'
+};
+
+export function entityLabel(entityName: string): string {
+  return ENTITY_LABELS[entityName] ?? entityName;
+}
+
 const FIELD_LABELS: Record<string, string> = {
-  title: 'Tiêu đề', descriptionLength: 'Mô tả (số ký tự)', department_id: 'Phòng ban', project_id: 'Dự án',
+  code: 'Mã', title: 'Tiêu đề', descriptionLength: 'Mô tả (số ký tự)', department_id: 'Phòng ban', project_id: 'Dự án',
   security_level: 'Mức bảo mật', is_confidential: 'Bảo mật', estimated_hours: 'Giờ ước tính', start_date: 'Ngày bắt đầu',
-  status_id: 'Trạng thái', priority_id: 'Ưu tiên', due_date: 'Hạn chót', progress: 'Tiến độ', status: 'Trạng thái',
-  ownerId: 'Người xử lý', assignmentType: 'Vai trò', roleCode: 'Vai trò', isActive: 'Đang hoạt động', reviewStatus: 'Kết quả duyệt'
+  status_id: 'Trạng thái', priority_id: 'Ưu tiên', priority: 'Ưu tiên', due_date: 'Hạn chót', dueDate: 'Hạn chót',
+  requestedDueDate: 'Hạn đề nghị', progress: 'Tiến độ', status: 'Trạng thái', ownerId: 'Người xử lý',
+  assignmentType: 'Vai trò', roleCode: 'Vai trò', isActive: 'Đang hoạt động', reviewStatus: 'Kết quả duyệt'
+};
+
+// These hold ids that mean nothing to a reader; the log only says that they changed.
+const REFERENCE_FIELDS = new Set(['department_id', 'project_id', 'ownerId']);
+
+const PRIORITY_BY_ID: Record<string, string> = { 1: 'Thấp', 2: 'Trung bình', 3: 'Cao', 4: 'Khẩn cấp' };
+const SUBTASK_STATUS: Record<string, string> = { todo: 'Chưa làm', in_progress: 'Đang làm', done: 'Đã xong', cancelled: 'Đã hủy' };
+const VALUE_LABELS: Record<string, Record<string, string>> = {
+  priority_id: PRIORITY_BY_ID,
+  priority: { ...PRIORITY_BY_ID, ...REQUEST_PRIORITY_LABELS },
+  security_level: { internal: 'Nội bộ', confidential: 'Bảo mật', restricted: 'Hạn chế' },
+  assignmentType: { assignee: 'Người xử lý chính', co_assignee: 'Người phối hợp', watcher: 'Người theo dõi' },
+  roleCode: { admin: 'Quản trị viên', director: 'Giám đốc', manager: 'Trưởng phòng', employee: 'Nhân viên', watcher: 'Người theo dõi' },
+  reviewStatus: { pending: 'Chờ duyệt', approved: 'Đồng ý', rejected: 'Từ chối' }
 };
 
 /** Short "field: old → new" lines for display. Values are already redacted server-side. */
 export function changeLines(entry: TaskTimelineEntry): string[] {
   const before = entry.oldValue ?? {};
   const after = entry.newValue ?? {};
-  const keys = Object.keys(after).filter((key) => key in FIELD_LABELS);
-  return keys.map((key) => {
+  return Object.keys(after).filter((key) => key in FIELD_LABELS).flatMap((key) => {
     const label = FIELD_LABELS[key];
-    const from = format(before[key]);
-    const to = format(after[key]);
-    return key in before ? `${label}: ${from} → ${to}` : `${label}: ${to}`;
+    if (key in before) {
+      // Checklist entries carry the whole row, so skip what stayed the same.
+      if (JSON.stringify(before[key]) === JSON.stringify(after[key])) return [];
+      if (REFERENCE_FIELDS.has(key)) return [`${label}: đã thay đổi`];
+      return [`${label}: ${format(key, before[key], entry.entityName)} → ${format(key, after[key], entry.entityName)}`];
+    }
+    if (REFERENCE_FIELDS.has(key) || after[key] === null || after[key] === '') return [];
+    return [`${label}: ${format(key, after[key], entry.entityName)}`];
   });
 }
 
-function format(value: unknown): string {
+function format(key: string, value: unknown, entityName: string): string {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'có' : 'không';
-  return String(value);
+  const text = String(value);
+  if (key === 'status_id') return getTaskStatusLabel(Number(text));
+  if (key === 'status') return (entityName === 'subtask' ? SUBTASK_STATUS : REQUEST_STATUS_LABELS as Record<string, string>)[text] ?? text;
+  if (key === 'progress') return `${text}%`;
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (date) return `${date[3]}/${date[2]}/${date[1]}`;
+  return VALUE_LABELS[key]?.[text] ?? text;
 }

@@ -43,3 +43,8 @@ Route `/inter-department-requests`. Màn hình lấy dữ liệu theo đúng tà
 - [ ] **TC-UI-IDR-08 — SLA hiển thị** · P3
   - Kết quả mong đợi: Khu SLA hiện thông tin theo loại yêu cầu (procurement/asset/it-support/payment/recruitment/communication-design/legal). Chỉ hiển thị, chưa có cảnh báo breach tự động.
   - Evidence: `TC-UI-IDR-08.png`
+
+- [ ] **TC-UI-IDR-09 — Chỉ báo thành công khi máy chủ đã lưu** · P1
+  - Thao tác: Mở "Cập nhật trạng thái", để người khác đổi trạng thái phiếu, rồi bấm "Lưu trạng thái" (hoặc ngắt mạng trước khi lưu).
+  - Kết quả mong đợi: Hộp thoại vẫn mở, hiện "Chưa lưu…" hoặc "Chưa xác nhận được…"; không có thông báo thành công; nội dung đã gõ còn nguyên.
+  - Tự động: `BrowserTaskTests` và `inter-department-request.component.spec.ts`.
