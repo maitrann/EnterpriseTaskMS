@@ -1,18 +1,13 @@
 import { ListPage } from '../models/list-page.model';
 import { HttpClient } from '@angular/common/http';
-import { Inject, Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { API_BASE_URL } from '../constants/app.constants';
-import { AUTH_DATA_SOURCE, AuthDataSource } from '../data-sources/auth.datasource';
-import {
-  INTER_DEPARTMENT_REQUEST_DATA_SOURCE,
-  InterDepartmentRequestDataSource
-} from '../data-sources/inter-department-request.datasource';
-import { MockAuthUser } from '../mock-data/auth.mock';
 import {
   CreateInterDepartmentRequest,
   InterDepartmentRequest,
+  RequestActor,
   RequestDepartmentRef,
   RequestMessage,
   RequestOwnerRef,
@@ -23,7 +18,7 @@ import {
 
 type AddRequestMessagePayload = {
   requestId: string;
-  actor: MockAuthUser;
+  actor: RequestActor;
   body: string;
 };
 
@@ -36,13 +31,14 @@ type RequestActionResult = {
 export class InterDepartmentRequestService {
   readonly departmentOptions = signal<RequestDepartmentRef[]>([]);
   readonly ownerOptions = signal<RequestOwnerRef[]>([]);
-  readonly slaPolicies: RequestSlaPolicy[];
-  readonly mockUsers: MockAuthUser[];
+  private readonly http = inject(HttpClient);
+  readonly slaPolicies = signal<RequestSlaPolicy[]>([]);
   readonly requests = signal<InterDepartmentRequest[]>([]);
   readonly mutationError = signal<string | null>(null);
+  readonly optionsError = signal('');
 
   readonly requestTypeOptions = computed(() =>
-    this.slaPolicies.map((policy) => ({
+    this.slaPolicies().map((policy) => ({
       value: policy.key,
       label: policy.label,
       description: `${policy.targetHours}h SLA`,
@@ -61,37 +57,32 @@ export class InterDepartmentRequestService {
     { value: 'rejected', label: 'Từ chối' }
   ];
 
-  constructor(
-    @Inject(AUTH_DATA_SOURCE)
-    private readonly authDataSource: AuthDataSource,
-    @Inject(INTER_DEPARTMENT_REQUEST_DATA_SOURCE)
-    private readonly requestDataSource: InterDepartmentRequestDataSource,
-    private readonly http: HttpClient
-  ) {
-    this.departmentOptions.set(this.requestDataSource.getDepartmentOptions());
-    this.ownerOptions.set(this.requestDataSource.getOwnerOptions());
-    this.slaPolicies = this.requestDataSource.getSlaPolicies();
-    this.mockUsers = this.authDataSource.getMockUsers();
-    this.requests.set(this.requestDataSource.getRequests());
+  constructor() {
     void this.loadFromApi();
     void this.loadOptions();
   }
 
-  private async loadOptions() {
+  async loadOptions() {
+    this.optionsError.set('');
+    const base = `${API_BASE_URL}/inter-department-requests`;
     try {
-      const [departments, owners] = await Promise.all([
-        firstValueFrom(this.http.get<RequestDepartmentRef[]>(`${API_BASE_URL}/inter-department-requests/department-options`)),
-        firstValueFrom(this.http.get<RequestOwnerRef[]>(`${API_BASE_URL}/inter-department-requests/owner-options`))
+      const [departments, owners, policies] = await Promise.all([
+        firstValueFrom(this.http.get<RequestDepartmentRef[]>(`${base}/department-options`)),
+        firstValueFrom(this.http.get<RequestOwnerRef[]>(`${base}/owner-options`)),
+        firstValueFrom(this.http.get<RequestSlaPolicy[]>(`${base}/sla-policies`))
       ]);
-      this.departmentOptions.set(departments); this.ownerOptions.set(owners);
-    } catch { this.departmentOptions.set([]); this.ownerOptions.set([]); }
+      this.departmentOptions.set(departments); this.ownerOptions.set(owners); this.slaPolicies.set(policies);
+    } catch {
+      this.departmentOptions.set([]); this.ownerOptions.set([]); this.slaPolicies.set([]);
+      this.optionsError.set('Không thể tải danh mục phòng ban, người xử lý và loại yêu cầu.');
+    }
   }
   reloadPage?: () => Promise<void>;
   async loadFromApi() {
     try {
       const page = await firstValueFrom(this.http.get<ListPage<InterDepartmentRequest>>(`${API_BASE_URL}/inter-department-requests`));
       if (!this.reloadPage) this.requests.set(page.items);
-    } catch { /* Legacy consumers retain their read-only fixtures. Paged screens expose errors. */ }
+    } catch { /* The paged screen reports the load error; keep what the server last confirmed. */ }
   }
 
   createRequest(payload: CreateInterDepartmentRequest): RequestActionResult {
@@ -163,7 +154,7 @@ export class InterDepartmentRequestService {
     return { success: true };
   }
 
-  acknowledgeRequest(requestId: string, actor: MockAuthUser): RequestActionResult {
+  acknowledgeRequest(requestId: string, actor: RequestActor): RequestActionResult {
     const request = this.requests().find((item) => item.id === requestId);
 
     if (!request) {
@@ -214,7 +205,7 @@ export class InterDepartmentRequestService {
     return { success: true };
   }
 
-  assignOwner(requestId: string, ownerId: string, actor: MockAuthUser): RequestActionResult {
+  assignOwner(requestId: string, ownerId: string, actor: RequestActor): RequestActionResult {
     const request = this.requests().find((item) => item.id === requestId);
     const owner = this.ownerOptions().find((item) => item.id === ownerId);
 
@@ -272,7 +263,7 @@ export class InterDepartmentRequestService {
     return { success: true };
   }
 
-  updateStatus(requestId: string, status: RequestStatus, actor: MockAuthUser): RequestActionResult {
+  updateStatus(requestId: string, status: RequestStatus, actor: RequestActor): RequestActionResult {
     const request = this.requests().find((item) => item.id === requestId);
 
     if (!request) {
@@ -317,7 +308,7 @@ export class InterDepartmentRequestService {
     return { success: true };
   }
 
-  closeRequest(requestId: string, actor: MockAuthUser): RequestActionResult {
+  closeRequest(requestId: string, actor: RequestActor): RequestActionResult {
     const request = this.requests().find((item) => item.id === requestId);
 
     if (!request) {
@@ -420,7 +411,7 @@ export class InterDepartmentRequestService {
     return { success: true };
   }
 
-  getVisibleRequests(actor: MockAuthUser | null) {
+  getVisibleRequests(actor: RequestActor | null) {
     if (!actor) {
       return this.requests();
     }
@@ -447,7 +438,7 @@ export class InterDepartmentRequestService {
   }
 
   getTypeLabel(type: RequestType) {
-    return this.slaPolicies.find((policy) => policy.key === type)?.label ?? type;
+    return this.slaPolicies().find((policy) => policy.key === type)?.label ?? type;
   }
 
   readonly summaryFactory = (items: InterDepartmentRequest[]) => [
@@ -525,7 +516,7 @@ export class InterDepartmentRequestService {
     return isRequester ? 'waiting-target' : 'waiting-requester';
   }
 
-  private hasCoordinatorAccess(actor: MockAuthUser) {
+  private hasCoordinatorAccess(actor: RequestActor) {
     const role = actor.role?.toLowerCase() ?? '';
     return (
       actor.requestAccessRole === 'coordinator' ||
@@ -537,7 +528,7 @@ export class InterDepartmentRequestService {
 
   private getSlaPolicy(type: RequestType) {
     return (
-      this.slaPolicies.find((policy) => policy.key === type) ?? {
+      this.slaPolicies().find((policy) => policy.key === type) ?? {
         key: type,
         label: type,
         targetHours: 24,

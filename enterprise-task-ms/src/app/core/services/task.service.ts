@@ -22,6 +22,7 @@ export class TaskService {
   readonly activities = this.taskState.activities;
   readonly formOptions = this.taskState.formOptions;
   readonly mutationError = signal<string | null>(null);
+  readonly loadError = signal('');
   readonly busy = signal(false);
   readonly listRevision = signal(0);
   async refreshActivities(id: EntityId) {
@@ -40,12 +41,13 @@ export class TaskService {
   constructor() { void this.loadFromApi(); }
 
   async loadFromApi() {
+    this.loadError.set('');
     try {
       const snapshot = await this.taskApi.loadSnapshot();
       this.tasks.set(snapshot.tasks);
       this.activities.set(snapshot.activities.map(a => ({ ...a, createdAt: new Date(a.createdAt) })));
       this.formOptions.set(snapshot.formOptions);
-    } catch { /* Read-only fixtures remain visible offline; mutations never succeed locally. */ }
+    } catch { this.loadError.set('Không thể tải danh mục và hoạt động công việc từ máy chủ.'); }
   }
   getAll() { return this.tasks(); }
   getById(id: EntityId) { return this.tasks().find(t => t.id === id) ?? null; }

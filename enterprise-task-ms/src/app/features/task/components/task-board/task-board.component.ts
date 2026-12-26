@@ -131,6 +131,8 @@ export class TaskBoardComponent {
   changePage(delta: number) { this.applyQuery({ page: this.query().page + delta }); }
 
   readonly formOptions = this.taskService.formOptions;
+  readonly optionsError = this.taskService.loadError;
+  reloadOptions() { return this.taskService.loadFromApi(); }
 
   readonly selectedTask = signal<Task | null>(null);
   readonly editingTask = signal<Task | null>(null);

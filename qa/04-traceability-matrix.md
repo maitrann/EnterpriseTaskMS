@@ -92,7 +92,7 @@ Phát hiện UI đáng lưu: `canEditTask` (FE) gate theo **phòng ban** → wat
 | Audit UI/timeline đầy đủ | AUDIT-01 | P2-03 | chỉ activity cơ bản |
 | Notifications/SignalR/email | NOTIF-01/02 | P2-04 | badge tĩnh |
 | Jobs overdue/SLA | JOB-01/02 | P3-01 | chưa có worker |
-| Dashboard server aggregate | DASH-01/02/03 | P3-02 | FE tự tính từ dữ liệu đã tải |
+| Dashboard server aggregate | DASH-01/02/03 | P3-02 | Tổng quan theo quyền xem đã do máy chủ tính (`docs/progress/P3-02.md`); chưa có xu hướng, khoảng thời gian |
 | Report/Export | REPORT-01/02 | P3-03 | menu/ service rỗng |
 | AI (draft/summary/risk/assign/RAG/chatbot/classify) | AI-01..08 | P4/P5 | chỉ có bảng cấu hình |
 

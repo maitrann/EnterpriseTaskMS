@@ -7,11 +7,11 @@ import { FormsModule } from '@angular/forms';
 import {
   CreateInterDepartmentRequest,
   InterDepartmentRequest,
+  RequestActor,
   RequestPriority,
   RequestStatus,
   RequestType
 } from '../../core/models/inter-department-request.model';
-import { MockAuthUser } from '../../core/mock-data/auth.mock';
 import { AuthService } from '../../core/services/auth.service';
 import { InterDepartmentRequestService } from '../../core/services/inter-department-request.service';
 import {
@@ -85,8 +85,11 @@ export class InterDepartmentRequestComponent {
     this.requestService.reloadPage = () => this.list.reload();
     inject(DestroyRef).onDestroy(() => this.requestService.reloadPage = undefined);
   }
-  readonly currentUser = computed(() => this.authService.user() as MockAuthUser | null);
+  readonly currentUser = computed(() => this.authService.user() as RequestActor | null);
   readonly departments = this.requestService.departmentOptions;
+  readonly optionsError = this.requestService.optionsError;
+  readonly mutationError = this.requestService.mutationError;
+  reloadOptions() { return this.requestService.loadOptions(); }
   readonly statusOptions = this.requestService.statusOptions;
   readonly requestTypeOptions = this.requestService.requestTypeOptions;
 
@@ -383,7 +386,7 @@ export class InterDepartmentRequestComponent {
     );
   }
 
-  getSessionRoleLabel(user: MockAuthUser) {
+  getSessionRoleLabel(user: RequestActor) {
     if (this.hasCoordinatorAccess(user)) {
       return 'Điều phối';
     }
@@ -467,7 +470,7 @@ export class InterDepartmentRequestComponent {
     }, {});
   }
 
-  private hasCoordinatorAccess(user: MockAuthUser) {
+  private hasCoordinatorAccess(user: RequestActor) {
     const role = user.role?.toLowerCase() ?? '';
     return (
       user.requestAccessRole === 'coordinator' ||

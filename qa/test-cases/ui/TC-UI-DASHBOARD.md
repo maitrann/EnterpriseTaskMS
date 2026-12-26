@@ -1,13 +1,13 @@
 # TC-UI-DASHBOARD — Dashboard, Header, Sidebar
 
-Route `/dashboard`. Lưu ý: KPI/cảnh báo dùng dữ liệu đã tải (chưa phải aggregate server — có dòng ghi chú "…chưa phải thống kê toàn bộ trên máy chủ").
+Route `/dashboard`. KPI/cảnh báo do máy chủ tính (`GET /api/dashboard/summary`) trên toàn bộ công việc tài khoản được xem. Định nghĩa số liệu: `docs/progress/P3-02.md`.
 
 ## Dashboard
 
 - [ ] **TC-UI-DASH-01 — Hiển thị tổng quan** · P2
   - Tài khoản: `qa.manager.it`
   - Thao tác: Mở `/dashboard`.
-  - Kết quả mong đợi: Hero "Dashboard điều hành"; hàng **KPI**; panel "Cảnh báo deadline", "Tải theo phòng ban", "Công việc cần chú ý"; có dòng muted "…dựa trên phần dữ liệu đã tải…".
+  - Kết quả mong đợi: Hero "Dashboard điều hành"; hàng **KPI**; panel "Cảnh báo deadline", "Tải theo phòng ban", "Công việc cần chú ý"; có dòng "Số liệu được máy chủ tính trên toàn bộ công việc…". "Tổng" = "Đang mở" + "Đã hoàn tất" + số đã hủy; việc đã hoàn thành không bị tính "Trễ hạn". Khi API lỗi: hiện thông báo và nút "Thử lại", không hiện số nào.
   - Evidence: `TC-UI-DASH-01.png`
 
 - [ ] **TC-UI-DASH-02 — Nút điều hướng nhanh** · P2
@@ -16,7 +16,7 @@ Route `/dashboard`. Lưu ý: KPI/cảnh báo dùng dữ liệu đã tải (chưa
   - Evidence: `TC-UI-DASH-02.png`
 
 - [ ] **TC-UI-DASH-03 — Thẻ công việc nổi bật** · P3
-  - Kết quả mong đợi: Mỗi thẻ hiện badge mức ưu tiên (Thấp/Trung bình/Cao/Khẩn cấp), `#id`, tiêu đề, "Tiến độ %", "Deadline dd/MM/yyyy" (hoặc "Chưa có").
+  - Kết quả mong đợi: Mỗi thẻ hiện badge mức ưu tiên (Thấp/Trung bình/Cao/Khẩn cấp), mã công việc (bấm để mở chi tiết), tiêu đề, "Tiến độ %", "Deadline dd/MM/yyyy" (hoặc "Chưa có").
   - Evidence: `TC-UI-DASH-03.png`
 
 ## Header
@@ -31,10 +31,9 @@ Route `/dashboard`. Lưu ý: KPI/cảnh báo dùng dữ liệu đã tải (chưa
   - Kết quả mong đợi: Giao diện đổi tông sáng↔tối; icon đổi tương ứng; tải lại trang vẫn giữ chế độ đã chọn.
   - Evidence: `TC-UI-DASH-05.png`
 
-- [ ] **TC-UI-DASH-06 — Chuông thông báo (badge tĩnh)** · P3
-  - Kết quả mong đợi: Có nút chuông với **badge số "3" cố định**; bấm vào **không** mở danh sách (tính năng thông báo chưa làm). Ghi nhận là giới hạn đã biết, không phải lỗi.
+- [ ] **TC-UI-DASH-06 — Chuông thông báo** · P3
+  - Kết quả mong đợi: Badge trên chuông bằng số thông báo chưa đọc của tài khoản (`GET /api/notifications/unread-count`, tối đa "99+"); không có thông báo chưa đọc thì không có badge.
   - Evidence: `TC-UI-DASH-06.png`
-
 ## Sidebar (phân quyền hiển thị)
 
 - [ ] **TC-UI-DASH-07 — Menu đầy đủ với admin** · P1
@@ -52,3 +51,10 @@ Route `/dashboard`. Lưu ý: KPI/cảnh báo dùng dữ liệu đã tải (chưa
   - Thao tác: Gõ thẳng `http://localhost:4200/admin/users`.
   - Kết quả mong đợi: Bị chặn, không vào được màn admin (adminGuard điều hướng đi — vd về dashboard/login). Ghi lại nơi bị đẩy tới.
   - Evidence: `TC-UI-DASH-09.png`
+
+## Đối chiếu số liệu
+
+- [ ] **TC-UI-DASH-10 — KPI khớp danh sách công việc** · P1
+  - Tài khoản: `qa.admin`, `qa.director`, `qa.manager.it`, `qa.employee.it`
+  - Kết quả mong đợi: "Tổng công việc", "Đã hoàn tất" bằng tổng của `GET /api/tasks` với bộ lọc tương ứng; "Đang mở" = tổng − hoàn tất − đã hủy; ba nhóm deadline cộng lại bằng "Đang mở".
+  - Evidence: `TC-UI-DASH-10-<role>.png`

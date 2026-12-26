@@ -20,7 +20,12 @@
       <small>{{ user.departmentName }} · {{ user.email }}</small>
     </div>
 
-    <div class="feedback-pill" *ngIf="feedbackMessage()">{{ feedbackMessage() }}</div>
+    <div class="feedback-pill" *ngIf="feedbackMessage() && !mutationError()">{{ feedbackMessage() }}</div>
+    <div class="ds-load-error" role="alert" *ngIf="mutationError()">{{ mutationError() }}</div>
+    <div class="ds-load-error" role="alert" *ngIf="optionsError()">
+      <span>{{ optionsError() }}</span>
+      <button class="ds-action" type="button" (click)="reloadOptions()">Thử lại</button>
+    </div>
   </section>
 
   <section class="summary-grid">
