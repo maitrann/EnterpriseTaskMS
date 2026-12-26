@@ -45,6 +45,7 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await using var browser=await playwright.Chromium.LaunchAsync(new(){Channel="msedge",Headless=true});
             page=await browser.NewPageAsync(new(){ViewportSize=new(){Width=1440,Height=1080}});
             page.SetDefaultTimeout(30000);
+            Assertions.SetDefaultExpectTimeout(15000); // a cold dev server or a slow CI runner can need more than 5 s
             var errors=new List<string>();page.PageError+=(_,error)=>errors.Add(error);
             var user=JsonSerializer.Serialize(new{id=TestDatabase.Admin,username="integration-admin",email="admin@test.invalid",role="admin",departmentId=1,createdAt="2026-10-21T00:00:00Z"});
             await page.AddInitScriptAsync($"localStorage.setItem('etms-auth-token',{JsonSerializer.Serialize(ApiFactory.Token(TestDatabase.Admin,"admin"))});localStorage.setItem('etms-auth-user',{JsonSerializer.Serialize(user)});");
@@ -137,8 +138,11 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await Assertions.Expect(page.Locator(".drawer h2")).ToHaveTextAsync("E2E đã sửa và lưu (bản sao)");
             await page.Locator(".drawer .close-btn").ClickAsync();
             // Exercise the actual CDK pointer path to an allowed terminal state.
+            // The view change reloads the rows; dragging before that finishes grabs a card that is about to be replaced.
+            var allLoaded=page.WaitForResponseAsync(r=>r.Request.Method=="GET" && r.Url.Contains("/api/tasks?") && r.Status==200);
             await page.GetByRole(AriaRole.Button,new(){Name="Tất cả",Exact=false}).Last.ClickAsync();
             var copy=page.Locator(".task-item").Filter(new(){HasText="E2E đã sửa và lưu (bản sao)"});
+            await allLoaded;await page.WaitForLoadStateAsync(LoadState.NetworkIdle);await Assertions.Expect(copy).ToHaveCountAsync(1);
             await copy.ScrollIntoViewIfNeededAsync();
             var from=await copy.BoundingBoxAsync();var target=await page.Locator("#task-column-2").BoundingBoxAsync();
             Assert.NotNull(from);Assert.NotNull(target);
