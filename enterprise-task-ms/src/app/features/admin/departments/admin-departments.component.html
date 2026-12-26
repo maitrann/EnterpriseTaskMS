@@ -4,7 +4,7 @@
       <p class="ds-hero-kicker">Quản trị hệ thống</p>
       <h2 class="ds-hero-title">Phòng ban và cấu trúc quản lý</h2>
       <p class="ds-muted-text">
-        Quản lý danh mục phòng ban, quan hệ cha-con, manager và trạng thái hoạt động.
+        Quản lý danh mục phòng ban, quan hệ cha con, trưởng phòng và trạng thái hoạt động.
       </p>
     </div>
 
@@ -22,12 +22,12 @@
     <article class="ds-metric-card surface-card-muted">
       <span>Đang hoạt động</span>
       <strong>{{ activeDepartments().length }}</strong>
-      <small>Có thể nhận task và làm parent</small>
+      <small>Có thể nhận công việc</small>
     </article>
     <article class="ds-metric-card surface-card-muted">
       <span>Đã vô hiệu hóa</span>
       <strong>{{ inactiveDepartments().length }}</strong>
-      <small>Không nên gán task mới</small>
+      <small>Không nhận công việc mới</small>
     </article>
   </section>
 
@@ -40,12 +40,12 @@
         <p class="mini-label">{{ editingDepartmentId() ? 'Đang cập nhật' : 'Tạo mới' }}</p>
         <h3>{{ editingDepartmentId() ? 'Cập nhật phòng ban' : 'Thêm phòng ban' }}</h3>
       </div>
-      <button class="ds-action" type="button" (click)="startCreate()">Làm mới form</button>
+      <button class="ds-action" type="button" (click)="startCreate()">Nhập lại</button>
     </div>
 
     <div class="form-grid">
       <label class="field compact">
-        <span>Company</span>
+        <span>Công ty</span>
         <p-select
           styleClass="form-select"
           optionLabel="name"
@@ -79,7 +79,7 @@
         <p-select
           styleClass="form-select"
           appendTo="body"
-          placeholder="Không có parent"
+          placeholder="Không có"
           optionLabel="name"
           optionValue="id"
           [showClear]="true"
@@ -89,11 +89,11 @@
       </label>
 
       <label class="field">
-        <span>Manager</span>
+        <span>Trưởng phòng</span>
         <p-select
           styleClass="form-select"
           appendTo="body"
-          placeholder="Chưa gán manager"
+          placeholder="Chưa gán"
           optionLabel="name"
           optionValue="id"
           [showClear]="true"
@@ -138,12 +138,12 @@
       [rowsPerPageOptions]="[10, 20, 50]"
       [showCurrentPageReport]="true"
       currentPageReportTemplate="Hiển thị {first}-{last} / {totalRecords}"
-      [tableStyle]="{ 'min-width': '980px' }">
+      [tableStyle]="{ 'min-width': '900px' }">
       <ng-template pTemplate="header">
         <tr>
           <th>Phòng ban</th>
-          <th>Parent</th>
-          <th>Manager</th>
+          <th>Trực thuộc</th>
+          <th>Trưởng phòng</th>
           <th>Số liệu</th>
           <th>Trạng thái</th>
           <th>Thao tác</th>
@@ -157,17 +157,17 @@
             <strong>{{ department.name }}</strong>
             <small>{{ department.description || 'Chưa có mô tả' }}</small>
           </td>
-          <td>{{ department.parentDepartmentName || 'Root' }}</td>
+          <td>{{ department.parentDepartmentName || 'Không' }}</td>
           <td>{{ department.managerName || 'Chưa gán' }}</td>
           <td>
             <div class="metric-stack">
               <span>{{ department.memberCount }} thành viên</span>
-              <span>{{ department.activeTaskCount }} task active</span>
+              <span>{{ department.activeTaskCount }} việc đang mở</span>
             </div>
           </td>
           <td>
             <p-tag
-              [value]="department.isActive ? 'Active' : 'Inactive'"
+              [value]="department.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'"
               [severity]="getStatusSeverity(department)" />
           </td>
           <td class="actions-cell">

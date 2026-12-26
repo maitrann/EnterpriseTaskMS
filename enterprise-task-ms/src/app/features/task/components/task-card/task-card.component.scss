@@ -1,9 +1,9 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 18px;
-  border-radius: 24px;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
   background:
     var(--etms-surface);
   border: 1px solid var(--etms-border-strong);
@@ -159,6 +159,7 @@
 }
 
 .due-label {
+  white-space: nowrap;
   font-size: 0.74rem;
   font-weight: 700;
 }
@@ -183,6 +184,8 @@
 }
 
 .edit-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
   min-height: 36px;
   padding: 0 14px;
   border: 0;

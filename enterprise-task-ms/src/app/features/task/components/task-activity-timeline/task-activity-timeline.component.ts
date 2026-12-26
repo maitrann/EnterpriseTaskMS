@@ -49,7 +49,7 @@ export class TaskActivityTimelineComponent {
       case 'attachment_change':
         return 'cập nhật tệp đính kèm';
       case 'deadline_change':
-        return 'đổi deadline';
+        return 'đổi hạn xử lý';
       case 'processing_note_change':
         return 'cập nhật ghi chú xử lý';
       case 'accept_task':

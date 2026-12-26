@@ -89,7 +89,7 @@ export class TaskCreateModalComponent {
     }
 
     if (draft.startDate && draft.dueDate && draft.dueDate < draft.startDate) {
-      return 'Deadline không được nhỏ hơn ngày bắt đầu.';
+      return 'Hạn xử lý không được trước ngày bắt đầu.';
     }
 
     return '';

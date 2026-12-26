@@ -12,7 +12,7 @@
       <p>{{ task.description || 'Công việc này chưa có mô tả chi tiết.' }}</p>
     </div>
 
-    <button class="close-btn" type="button" (click)="closeDrawer()">X</button>
+    <button class="close-btn" type="button" (click)="closeDrawer()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
   </header>
 
   <p role="status" *ngIf="busy()">Đang lưu thao tác...</p>
@@ -59,7 +59,7 @@
       <div class="section-head">
         <div>
           <h3>Thao tác công việc</h3>
-          <p>Thực hiện các bước nghiệp vụ chính mà không cần mở form chỉnh sửa tổng quát.</p>
+          <p>Nhận việc, xin gia hạn, chuyển người xử lý hoặc kết thúc.</p>
         </div>
       </div>
 
@@ -173,7 +173,7 @@
       <div class="section-head">
         <div>
           <h3>Thông tin xử lý</h3>
-          <p>Cột mốc thời gian và tầm nhìn nhanh để theo dõi công việc.</p>
+          <p>Các mốc thời gian của công việc.</p>
         </div>
       </div>
 
@@ -285,7 +285,7 @@
             </label>
 
             <label>
-              <span>Deadline</span>
+              <span>Hạn xử lý</span>
               <input
                 class="subtask-control"
                 type="date"

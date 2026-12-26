@@ -19,12 +19,21 @@
   padding: 24px;
 }
 
-@media (max-width: 900px) {
-  .layout-body {
-    flex-direction: column;
-  }
+.menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: rgba(15, 23, 42, 0.5);
+}
 
+@media (min-width: 901px) {
+  .menu-scrim {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
   .content {
-    padding: 18px;
+    padding: 16px;
   }
 }

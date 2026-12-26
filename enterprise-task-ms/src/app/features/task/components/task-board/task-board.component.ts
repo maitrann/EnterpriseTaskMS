@@ -74,6 +74,11 @@ export class TaskBoardComponent {
   readonly loading = signal(false);
   readonly listError = signal('');
   readonly query = signal<TaskListQuery>({ page: 1, pageSize: 25, sort: 'createdAt', direction: 'desc' });
+  readonly activeFilterCount = computed(() => {
+    const query = this.query();
+    return [query.departmentId, query.projectId, query.assigneeId, query.dueFrom, query.dueTo].filter(Boolean).length;
+  });
+  readonly filtersOpen = signal(false);
   readonly pageCount = computed(() => Math.ceil(this.total() / this.query().pageSize));
   private sequence = 0;
   private searchTimer?: ReturnType<typeof setTimeout>;

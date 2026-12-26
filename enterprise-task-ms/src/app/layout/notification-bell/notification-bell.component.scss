@@ -7,9 +7,9 @@
   width: 42px;
   height: 42px;
   border-radius: 14px;
-  border: 0;
-  background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
-  color: #ffffff;
+  border: 1px solid var(--etms-border-strong);
+  background: var(--etms-surface);
+  color: var(--etms-text-primary);
   cursor: pointer;
 }
 
@@ -92,6 +92,10 @@
 .tag { padding: 0 7px; border-radius: 999px; font-weight: 700; }
 .tag.due { background: var(--etms-tone-amber-bg); color: var(--etms-tone-amber-fg); }
 .tag.overdue { background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); }
+
+@media (max-width: 700px) {
+  .panel { position: fixed; top: 64px; right: 16px; left: 16px; width: auto; }
+}
 
 .state { margin: 0; padding: 14px; font-size: 0.85rem; color: var(--etms-text-muted); }
 .state.error { color: var(--etms-tone-red-fg); }

@@ -135,13 +135,7 @@
 }
 
 .management-cell {
-  width: 310px;
-}
-
-.cell-summary {
-  margin-bottom: 6px;
-  color: var(--etms-text-primary);
-  font-size: 0.76rem;
+  width: 270px;
 }
 
 .chip-row {
@@ -174,10 +168,13 @@
   background: var(--etms-border-strong);
   color: inherit;
   cursor: pointer;
-  font-size: 0.68rem;
-  font-weight: 900;
   line-height: 1;
-  padding: 2px 5px;
+  padding: 4px;
+}
+
+.chip button .pi {
+  display: block;
+  font-size: 0.55rem;
 }
 
 .chip button:disabled,
@@ -309,5 +306,12 @@
 
   .field.compact {
     max-width: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .summary-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 }

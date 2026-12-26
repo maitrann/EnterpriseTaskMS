@@ -1,3 +1,7 @@
+.hero-copy .ds-muted-text {
+  margin-top: 8px;
+}
+
 .project-hero {
   background:
     radial-gradient(circle at top right, var(--etms-glow), transparent 26%), var(--etms-surface);
@@ -68,6 +72,11 @@
 .project-row small {
   color: var(--etms-text-secondary);
   font-size: 0.78rem;
+}
+
+.project-list app-server-list-pager {
+  display: block;
+  margin-top: 14px;
 }
 
 .project-detail {
@@ -176,8 +185,6 @@
 }
 
 @media (max-width: 820px) {
-  .hero-summary,
-  .project-kpis,
   .project-list,
   .task-row {
     grid-template-columns: 1fr;

@@ -1,9 +1,11 @@
 .admin-audit { display: grid; gap: 1rem; }
-.audit-header h2 { margin: 0 0 0.25rem; }
-.audit-header p { margin: 0; color: var(--etms-text-secondary); }
+.audit-header { grid-template-columns: 1fr; }
+.audit-header p.ds-muted-text { margin-top: 8px; }
+.audit-filters { padding: 16px; }
+.audit-table { padding: 0 0 8px; overflow: hidden; }
 .audit-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; }
 .audit-filters label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--etms-text-muted); }
-.audit-filters input, .audit-filters select { padding: 0.4rem 0.5rem; border: 1px solid var(--etms-border-strong); border-radius: 6px; font: inherit; }
+.audit-filters input, .audit-filters select { min-height: 40px; padding: 0 12px; background: var(--etms-surface); color: var(--etms-text-primary); border: 1px solid var(--etms-border-strong); border-radius: 10px; font: inherit; }
 .audit-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .audit-error { margin: 0; color: var(--etms-tone-red-fg); }
 .audit-entity { color: var(--etms-text-muted); font-size: 0.85rem; }

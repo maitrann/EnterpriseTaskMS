@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 
+import { primaryRoleLabel } from '../../core/constants/role.constants';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { NotificationBellComponent } from '../notification-bell/notification-bell.component';
@@ -19,6 +20,8 @@ export class HeaderComponent {
   private readonly themeService = inject(ThemeService);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
 
+  readonly menuOpen = input(false);
+  readonly menuToggle = output<void>();
   readonly isUserMenuOpen = signal(false);
   readonly themeMode = this.themeService.mode;
 
@@ -34,7 +37,7 @@ export class HeaderComponent {
 
     return {
       name: displayName,
-      role: user?.role || 'Người xem',
+      role: primaryRoleLabel(user?.role),
       initials: initials || 'ND'
     };
   });

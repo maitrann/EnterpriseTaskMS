@@ -9,7 +9,7 @@
     </div>
 
     <div class="ds-action-row">
-      <a class="ds-action primary" routerLink="/tasks">Mở task board</a>
+      <a class="ds-action primary" routerLink="/tasks">Mở bảng công việc</a>
       <a class="ds-action" routerLink="/departments">Xem phòng ban</a>
     </div>
   </section>
@@ -34,7 +34,7 @@
     <article class="panel surface-card">
       <div class="ds-panel-head">
         <div>
-          <h3>Cảnh báo deadline</h3>
+          <h3>Cảnh báo thời hạn</h3>
           <p>Công việc đang mở, chia theo thời hạn.</p>
         </div>
       </div>
@@ -117,7 +117,7 @@
           </div>
 
           <div>
-            <span>Deadline</span>
+            <span>Hạn xử lý</span>
             <strong [class.is-overdue]="task.isOverdue">{{ task.dueDate ? (task.dueDate | date:'dd/MM/yyyy') : 'Chưa có' }}</strong>
             <span class="is-overdue" *ngIf="task.isOverdue">Trễ hạn</span>
           </div>

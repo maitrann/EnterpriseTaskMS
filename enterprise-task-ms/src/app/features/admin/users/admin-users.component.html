@@ -2,9 +2,9 @@
   <section class="hero ds-hero surface-card">
     <div class="hero-copy">
       <p class="ds-hero-kicker">Quản trị hệ thống</p>
-      <h2 class="ds-hero-title">Người dùng, role và scope phòng ban</h2>
+      <h2 class="ds-hero-title">Người dùng và phân quyền</h2>
       <p class="ds-muted-text">
-        Màn hình này kết nối các API P1-02 để admin khóa tài khoản, gán role và gán scope phòng ban.
+        Khóa tài khoản, gán vai trò và phạm vi phòng ban cho từng người.
       </p>
     </div>
 
@@ -15,7 +15,7 @@
 
   <section class="summary-strip">
     <article class="ds-metric-card surface-card-muted">
-      <span>Tổng user</span>
+      <span>Tổng người dùng</span>
       <strong>{{ totalItems() }}</strong>
       <small>Theo bộ lọc hiện tại</small>
     </article>
@@ -73,14 +73,14 @@
       [loading]="isLoading()"
       [showCurrentPageReport]="true"
       currentPageReportTemplate="Hiển thị {first}-{last} / {totalRecords}"
-      [tableStyle]="{ 'min-width': '1080px' }"
+      [tableStyle]="{ 'min-width': '900px' }"
       (onLazyLoad)="onTableLazyLoad($event)">
       <ng-template pTemplate="header">
         <tr>
           <th>Người dùng</th>
           <th>Trạng thái</th>
-          <th>Roles</th>
-          <th>Department scopes</th>
+          <th>Vai trò</th>
+          <th>Phạm vi phòng ban</th>
           <th>Thao tác</th>
         </tr>
       </ng-template>
@@ -95,34 +95,30 @@
 
           <td>
             <div class="state-stack">
-              <p-tag [value]="user.isActive ? 'Active' : 'Locked'" [severity]="user.isActive ? 'success' : 'danger'" />
+              <p-tag [value]="user.isActive ? 'Đang hoạt động' : 'Đã khóa'" [severity]="user.isActive ? 'success' : 'danger'" />
               <span class="self-pill" *ngIf="isCurrentUser(user)">Đang đăng nhập</span>
             </div>
           </td>
 
           <td class="management-cell">
-            <div class="cell-summary">
-              <strong>{{ user.roleCodes.length || 0 }} role</strong>
-            </div>
-
             <div class="chip-row" *ngIf="user.roleCodes.length; else noRoles">
-              <span class="chip" *ngFor="let roleCode of user.roleCodes; let index = index">
-                {{ getRoleName(roleCode, index, user) }}
-                <button type="button" (click)="removeRole(user, roleCode)" [disabled]="isCurrentUser(user)">x</button>
+              <span class="chip" *ngFor="let roleCode of user.roleCodes">
+                {{ getRoleName(roleCode) }}
+                <button type="button" (click)="removeRole(user, roleCode)" [disabled]="isCurrentUser(user)" aria-label="Gỡ vai trò"><i class="pi pi-times" aria-hidden="true"></i></button>
               </span>
             </div>
             <ng-template #noRoles>
-              <p class="empty-copy">Chưa có role.</p>
+              <p class="empty-copy">Chưa có vai trò.</p>
             </ng-template>
 
             <div class="inline-action">
               <p-select
                 styleClass="cell-select"
                 appendTo="body"
-                placeholder="Chọn role"
+                placeholder="Chọn vai trò"
                 optionLabel="name"
                 optionValue="id"
-                [options]="roles()"
+                [options]="roleOptions()"
                 [ngModel]="selectedRoleByUser()[user.id] ?? null"
                 (ngModelChange)="updateSelectedRole(user.id, $event)"
                 [disabled]="isCurrentUser(user)" />
@@ -136,18 +132,14 @@
           </td>
 
           <td class="management-cell">
-            <div class="cell-summary">
-              <strong>{{ user.scopedDepartmentIds.length || 0 }} scope</strong>
-            </div>
-
             <div class="chip-row" *ngIf="user.scopedDepartmentIds.length; else noScopes">
               <span class="chip muted" *ngFor="let departmentId of user.scopedDepartmentIds">
                 {{ getDepartmentName(departmentId) }}
-                <button type="button" (click)="removeDepartmentScope(user, departmentId)" [disabled]="isCurrentUser(user)">x</button>
+                <button type="button" (click)="removeDepartmentScope(user, departmentId)" [disabled]="isCurrentUser(user)" aria-label="Gỡ phạm vi"><i class="pi pi-times" aria-hidden="true"></i></button>
               </span>
             </div>
             <ng-template #noScopes>
-              <p class="empty-copy">Chưa có scope phòng ban.</p>
+              <p class="empty-copy">Chưa gán phạm vi.</p>
             </ng-template>
 
             <div class="inline-action">
@@ -193,7 +185,7 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="5" class="empty-table">Không có user phù hợp với bộ lọc hiện tại.</td>
+          <td colspan="5" class="empty-table">Không có người dùng phù hợp với bộ lọc hiện tại.</td>
         </tr>
       </ng-template>
     </p-table>

@@ -2,10 +2,9 @@
   <section class="board-hero surface-card">
     <div class="hero-copy">
       <p class="hero-kicker">Trung tâm điều phối</p>
-      <h2>Điều phối công việc liên phòng ban theo từng trạng thái</h2>
+      <h2>Công việc theo trạng thái</h2>
       <p class="hero-desc">
-        Theo dõi công việc đang xử lý, ưu tiên các việc trễ hạn và cập nhật nhanh tiến độ từ
-        dữ liệu đã lưu trên máy chủ.
+        Kéo thẻ sang cột khác để đổi trạng thái. Bấm vào thẻ để xem chi tiết.
       </p>
     </div>
 
@@ -21,7 +20,7 @@
   <section class="board-toolbar surface-card">
     <div class="toolbar-main">
       <label class="search-field ui-field" aria-label="Tìm công việc">
-        <span class="field-icon">⌕</span>
+        <i class="field-icon pi pi-search" aria-hidden="true"></i>
         <input
           class="search-input"
           type="text"
@@ -34,7 +33,6 @@
         <app-custom-select
           [options]="priorityFilterOptions"
           [value]="filterPriority()"
-          helperLabel="Mức ưu tiên"
           placeholder="Tất cả"
           searchPlaceholder="Tìm mức ưu tiên..."
           (valueChange)="onPriorityChange($event)"></app-custom-select>
@@ -48,14 +46,26 @@
     </div>
   </section>
 
-  <section class="server-filters surface-card" aria-label="Bộ lọc công việc">
+  <section class="board-filters surface-card" aria-label="Bộ lọc công việc">
+    <div class="view-tabs" role="group" aria-label="Nhóm trạng thái">
+      <button type="button" class="view-tab" *ngFor="let option of statusViewOptions" [title]="option.helper"
+        [class.active]="statusView() === option.value" [attr.aria-pressed]="statusView() === option.value"
+        (click)="setStatusView(option.value)">{{ option.label }}</button>
+    </div>
+    <div class="filter-row">
+    <label>Sắp xếp<select [value]="query().sort" (change)="applyQuery({ sort: $any($event.target).value })"><option value="createdAt">Ngày tạo</option><option value="updatedAt">Ngày cập nhật</option><option value="dueDate">Hạn xử lý</option><option value="title">Tên công việc</option><option value="priority">Mức ưu tiên</option><option value="progress">Tiến độ</option></select></label>
+    <label>Thứ tự<select [value]="query().direction" (change)="applyQuery({ direction: $any($event.target).value })"><option value="desc">Giảm dần</option><option value="asc">Tăng dần</option></select></label>
+      <button class="ui-button-ghost" type="button" aria-controls="more-filters" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+        <i class="pi pi-filter" aria-hidden="true"></i> Bộ lọc{{ activeFilterCount() ? ' (' + activeFilterCount() + ')' : '' }}
+      </button>
+    </div>
+    <div class="filter-row more-filters" id="more-filters" *ngIf="filtersOpen()">
     <label>Phòng ban<select [value]="query().departmentId ?? ''" (change)="applyQuery({ departmentId: $any($event.target).value || null })"><option value="">Tất cả phòng ban</option><option *ngFor="let d of formOptions().departments" [value]="d.id">{{ d.label }}</option></select></label>
     <label>Dự án<select [value]="query().projectId ?? ''" (change)="applyQuery({ projectId: $any($event.target).value || null })"><option value="">Tất cả dự án</option><option *ngFor="let p of projectOptions()" [value]="p.value">{{ p.label }}</option></select></label>
     <label>Người xử lý<select [value]="query().assigneeId ?? ''" (change)="applyQuery({ assigneeId: $any($event.target).value || null })"><option value="">Tất cả người xử lý</option><option *ngFor="let u of formOptions().users" [value]="u.id">{{ u.label }}</option></select></label>
     <label>Hạn từ<input type="date" [value]="query().dueFrom ?? ''" (change)="applyQuery({ dueFrom: $any($event.target).value || null })" /></label>
     <label>Hạn đến<input type="date" [value]="query().dueTo ?? ''" (change)="applyQuery({ dueTo: $any($event.target).value || null })" /></label>
-    <label>Sắp xếp<select [value]="query().sort" (change)="applyQuery({ sort: $any($event.target).value })"><option value="createdAt">Ngày tạo</option><option value="updatedAt">Ngày cập nhật</option><option value="dueDate">Hạn xử lý</option><option value="title">Tên công việc</option><option value="priority">Mức ưu tiên</option><option value="progress">Tiến độ</option></select></label>
-    <label>Thứ tự<select [value]="query().direction" (change)="applyQuery({ direction: $any($event.target).value })"><option value="desc">Giảm dần</option><option value="asc">Tăng dần</option></select></label>
+    </div>
   </section>
   <div class="list-feedback" aria-live="polite">
     <p *ngIf="loading()">Đang tải công việc...</p>
@@ -63,31 +73,6 @@
     <p role="alert" *ngIf="listError()">{{ listError() }} <button type="button" (click)="loadPage()">Thử lại</button></p>
     <p *ngIf="!loading() && !listError() && total() === 0">Không có công việc phù hợp với bộ lọc.</p>
   </div>
-  <nav class="page-controls surface-card" aria-label="Phân trang công việc">
-    <button type="button" [disabled]="loading() || query().page <= 1" (click)="changePage(-1)">Trang trước</button>
-    <span>Trang {{ query().page }} / {{ pageCount() || 1 }} · {{ total() }} công việc</span>
-    <button type="button" [disabled]="loading() || query().page >= pageCount()" (click)="changePage(1)">Trang sau</button>
-    <label>Số dòng<select [value]="query().pageSize" (change)="applyQuery({ pageSize: $any($event.target).value })"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
-  </nav>
-
-  <section class="status-preset-bar surface-card">
-    <div class="preset-copy">
-      <strong>Chế độ hiển thị trạng thái</strong>
-      <span>Giữ Kanban nhưng gom các cột theo nhóm để nhìn và thao tác đỡ loãng hơn.</span>
-    </div>
-
-    <div class="preset-chips">
-      <button
-        type="button"
-        class="preset-chip"
-        *ngFor="let option of statusViewOptions"
-        [class.active]="statusView() === option.value"
-        (click)="setStatusView(option.value)">
-        <strong>{{ option.label }}</strong>
-        <span>{{ option.helper }}</span>
-      </button>
-    </div>
-  </section>
 
   <p class="transition-note" *ngIf="transitionMessage()">{{ transitionMessage() }}</p>
 
@@ -138,6 +123,13 @@
       </div>
     </article>
   </section>
+
+  <nav class="page-controls pager" aria-label="Phân trang công việc">
+    <label>Số dòng<select [value]="query().pageSize" (change)="applyQuery({ pageSize: $any($event.target).value })"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+    <span>Trang {{ query().page }} / {{ pageCount() || 1 }} · {{ total() }} công việc</span>
+    <button type="button" [disabled]="loading() || query().page <= 1" (click)="changePage(-1)">Trang trước</button>
+    <button type="button" [disabled]="loading() || query().page >= pageCount()" (click)="changePage(1)">Trang sau</button>
+  </nav>
 </div>
 
 <app-task-detail-drawer

@@ -1,6 +1,6 @@
 import { inject, provideEnvironmentInitializer } from '@angular/core';
 import { Routes } from '@angular/router';
-import Aura from '@primeuix/themes/aura';
+import { etmsPreset } from './primeng-preset';
 import { PrimeNG } from 'primeng/config';
 import { MainLayoutComponent } from './main-layout/main-layout.component';
 import { adminGuard } from '../core/guards/admin.guard';
@@ -10,7 +10,7 @@ import { auditReaderGuard } from '../core/guards/audit-reader.guard';
 // application root: it relies on an app initializer, which never runs for providers of a lazy route.
 export const shellRoutes: Routes = [{ path: '', component: MainLayoutComponent,
   providers: [provideEnvironmentInitializer(() => inject(PrimeNG).setConfig({
-    theme: { preset: Aura, options: { darkModeSelector: ":root[data-theme='dark']" } }
+    theme: { preset: etmsPreset, options: { darkModeSelector: "[data-theme='dark']" } }
   }))],
   children: [
 

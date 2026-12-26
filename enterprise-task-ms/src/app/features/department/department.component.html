@@ -31,14 +31,14 @@
   </section>
 
   <section class="department-grid">
-    <article class="department-card surface-card" *ngFor="let department of departments()" [ngClass]="'tone-' + department.tone">
+    <article class="department-card surface-card" *ngFor="let department of departments()">
       <div class="card-head">
         <div>
           <p class="mini-label">Phòng ban</p>
           <h3>{{ department.name }}</h3>
         </div>
 
-        <span class="sla-pill">{{ department.onTimeRate === null ? 'Chưa có hạn' : department.onTimeRate + '% đúng hạn' }}</span>
+        <span class="sla-pill" [ngClass]="'tone-' + department.tone">{{ department.onTimeRate === null ? 'Chưa có hạn' : department.onTimeRate + '% đúng hạn' }}</span>
       </div>
 
       <p class="card-desc">{{ department.description }}</p>

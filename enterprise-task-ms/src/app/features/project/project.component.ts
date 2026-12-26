@@ -1,5 +1,5 @@
 import { ServerListState } from '../../shared/ui/server-list-controls/server-list-state';
-import { ServerListControlsComponent } from '../../shared/ui/server-list-controls/server-list-controls.component';
+import { ServerListControlsComponent, ServerListPagerComponent } from '../../shared/ui/server-list-controls/server-list-controls.component';
 import { Project } from '../../core/models/project.model';
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
@@ -15,7 +15,7 @@ import { TaskDetailDrawerComponent } from '../task/components/task-detail-drawer
 @Component({
   selector: 'app-project',
   standalone: true,
-  imports: [CommonModule, RouterModule, TaskDetailDrawerComponent, ServerListControlsComponent],
+  imports: [CommonModule, RouterModule, TaskDetailDrawerComponent, ServerListControlsComponent, ServerListPagerComponent],
   templateUrl: './project.component.html',
   styleUrl: './project.component.scss'
 })

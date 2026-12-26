@@ -1,5 +1,9 @@
 <header class="header">
   <div class="brand-block">
+    <button class="action-btn menu-btn" type="button" aria-controls="app-menu" [attr.aria-expanded]="menuOpen()"
+      [attr.aria-label]="menuOpen() ? 'Đóng menu' : 'Mở menu'" (click)="menuToggle.emit()">
+      <i class="pi pi-bars" aria-hidden="true"></i>
+    </button>
     <div class="brand-mark">ET</div>
 
     <div class="brand-copy">
@@ -11,7 +15,7 @@
   <div class="header-body">
     <div class="header-topline">
       <form class="search-shell" role="search" (submit)="searchTasks($event, searchInput)">
-        <span class="search-icon" aria-hidden="true">⌕</span>
+        <i class="search-icon pi pi-search" aria-hidden="true"></i>
         <input #searchInput type="search" enterkeyhint="search" maxlength="200" aria-label="Tìm kiếm công việc"
           placeholder="Tìm công việc theo tên, mã hoặc mô tả rồi nhấn Enter" />
       </form>
@@ -22,13 +26,10 @@
           type="button"
           [attr.aria-label]="themeMode() === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
           (click)="toggleTheme()">
-          <span class="theme-icon" aria-hidden="true">
-            {{ themeMode() === 'dark' ? '☀' : '☾' }}
-          </span>
+          <i class="pi" [class.pi-sun]="themeMode() === 'dark'" [class.pi-moon]="themeMode() !== 'dark'" aria-hidden="true"></i>
         </button>
 
         <app-notification-bell />
-
 
         <div class="user-menu" [class.open]="isUserMenuOpen()">
           <button class="user-card" type="button" (click)="toggleUserMenu()">
@@ -38,7 +39,7 @@
             </div>
 
             <div class="avatar">{{ userProfile().initials }}</div>
-            <span class="menu-caret">▾</span>
+            <i class="menu-caret pi pi-angle-down" aria-hidden="true"></i>
           </button>
 
           <div class="user-dropdown" *ngIf="isUserMenuOpen()">

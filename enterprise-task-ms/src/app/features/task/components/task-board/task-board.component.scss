@@ -133,70 +133,6 @@
   gap: 10px;
 }
 
-.status-preset-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 14px 18px;
-}
-
-.preset-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: 320px;
-}
-
-.preset-copy strong {
-  color: var(--etms-text-primary);
-  font-size: 0.95rem;
-}
-
-.preset-copy span {
-  color: var(--etms-text-secondary);
-  font-size: 0.82rem;
-  line-height: 1.5;
-}
-
-.preset-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.preset-chip {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 148px;
-  padding: 12px 14px;
-  border: 1px solid var(--etms-border-strong);
-  border-radius: 18px;
-  background: var(--etms-surface);
-  text-align: left;
-  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
-  cursor: pointer;
-}
-
-.preset-chip strong {
-  color: var(--etms-text-primary);
-  font-size: 0.88rem;
-}
-
-.preset-chip span {
-  color: var(--etms-text-secondary);
-  font-size: 0.75rem;
-  line-height: 1.45;
-}
-
-.preset-chip.active {
-  border-color: var(--etms-ring);
-  background: var(--etms-tone-blue-bg);
-  transform: translateY(-1px);
-}
-
 .transition-note {
   margin: -4px 0 0;
   padding: 10px 14px;
@@ -208,19 +144,71 @@
   line-height: 1.5;
 }
 
+.board-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+}
+
+.board-filters .filter-row {
+  align-items: center;
+  padding: 0;
+}
+
+.board-filters .filter-row:not(.more-filters) label {
+  flex-direction: row;
+  align-items: center;
+}
+
+.board-filters .more-filters {
+  flex: 1 0 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--etms-border);
+}
+
+.view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--etms-tone-slate-bg);
+}
+
+.view-tab {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--etms-text-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-tab.active {
+  background: var(--etms-surface);
+  color: var(--etms-primary);
+  box-shadow: var(--etms-shadow-card);
+}
+
 .board {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(280px, 320px);
   gap: 18px;
-  height: 70rem;
-  min-height: 0;
+  height: calc(100vh - 150px);
+  min-height: 480px;
   overflow: auto;
   align-items: start;
   padding: 0 2px 8px;
 }
 
 .column {
+  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -341,17 +329,8 @@
     align-items: stretch;
   }
 
-  .status-preset-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .toolbar-meta {
     justify-content: space-between;
-  }
-
-  .preset-chips {
-    justify-content: flex-start;
   }
 }
 
@@ -361,13 +340,16 @@
   }
 
   .board-hero,
-  .board-toolbar,
-  .status-preset-bar {
+  .board-toolbar {
     padding: 18px;
   }
 
-  .hero-summary {
-    grid-template-columns: 1fr;
+  .summary-card {
+    padding: 12px;
+  }
+
+  .toolbar-meta {
+    flex-wrap: wrap;
   }
 
   .toolbar-main {
@@ -381,13 +363,14 @@
 
   .board {
     height: auto;
-    overflow: visible;
+    grid-auto-columns: min(84vw, 320px);
+    scroll-snap-type: x proximity;
   }
 
 }
 
-.server-filters, .page-controls { display: flex; flex-wrap: wrap; gap: 16px; padding: 20px; align-items: center; }
-.server-filters label, .page-controls label { display: flex; flex-direction: column; gap: 6px; color: var(--etms-text-muted); font-size: .85rem; }
-.server-filters select, .server-filters input, .page-controls select, .page-controls button { padding: 10px; border: 1px solid var(--etms-border-strong); border-radius: 10px; background: var(--etms-surface); color: var(--etms-text-primary); max-width: 230px; }
-.page-controls button:disabled { opacity: .45; }
-.list-feedback { padding: 0 16px; }
+
+.list-feedback {
+  padding: 0 4px;
+  color: var(--etms-text-secondary);
+}
