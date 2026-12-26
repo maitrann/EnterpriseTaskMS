@@ -66,6 +66,7 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
         await using var factory = new ApiFactory(db);
         async Task<JsonElement> GetAsync(HttpClient client, string path) => JsonDocument.Parse(await client.GetStringAsync(path)).RootElement.Clone();
         static bool Flag(JsonElement body, string name) => body.GetProperty(name).GetBoolean();
+        string[] roles = ["admin", "director", "manager", "employee", "watcher"];
         var due = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(20);
 
         foreach (var (user, role, create, assign, close, reopen, update, editIt, editAccounting, review) in new[]
@@ -81,31 +82,38 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
             var permissions = (await GetAsync(client, "/api/tasks/form-options")).GetProperty("permissions");
             Assert.Equal((role, create, assign, close, reopen), (role, Flag(permissions, "canCreate"), Flag(permissions, "canAssign"), Flag(permissions, "canClose"), Flag(permissions, "canReopen")));
             var it = await GetAsync(client, $"/api/tasks/{ItTask}");
-            Assert.Equal((role, update, editIt, review), (role, Flag(it, "canUpdate"), Flag(it, "canEdit"), Flag(it, "canReviewExtension")));
+            Assert.Equal((role, update, editIt, review), (role, Flag(it, "canUpdate"), Flag(it, "canEdit"), Flag(it, "canChangeDeadline")));
             Assert.Equal((role, editAccounting), (role, Flag(await GetAsync(client, $"/api/tasks/{AccountingTask}"), "canEdit")));
             Assert.Contains("Nhân Viên Một", it.GetProperty("people").EnumerateArray().Select(person => person.GetProperty("label").GetString()));
 
             // The same answers from the commands themselves.
-            Assert.Equal((role, create ? HttpStatusCode.Created : HttpStatusCode.Forbidden),
-                (role, (await client.PostAsJsonAsync("/api/tasks", new { title = "Việc của " + role })).StatusCode));
+            var created = await client.PostAsJsonAsync("/api/tasks", new { title = "Việc của " + role, assigneeId = user, dueDate = due.AddDays(-1) });
+            Assert.Equal((role, create ? HttpStatusCode.Created : HttpStatusCode.Forbidden), (role, created.StatusCode));
+            Guid? own = create ? JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid() : null;
+            // Codes continue from CV-4 of the test data.
+            if (create) Assert.Equal($"CV-{5 + Array.IndexOf(roles, role):000000}", (await GetAsync(client, $"/api/tasks/{own}")).GetProperty("code").GetString());
             await db.ExecuteAsync($"SELECT set_config('request.jwt.claim.sub','{TestDatabase.Admin}',false); UPDATE tasks SET status_id=6, closed_at=now() WHERE id='{ClosedTask}';");
             Assert.Equal((role, reopen ? HttpStatusCode.NoContent : role == "watcher" ? HttpStatusCode.Forbidden : HttpStatusCode.Conflict),
                 (role, (await client.PostAsJsonAsync($"/api/tasks/{ClosedTask}/status", new { statusId = 3 })).StatusCode));
 
             const string peopleEvents = "SELECT count(*) FROM audit_logs WHERE action LIKE 'task.assignment%'";
             var before = await db.ScalarAsync<long>(peopleEvents);
-            foreach (var (task, allowed) in new[] { (ItTask, editIt), (AccountingTask, editAccounting) })
+            async Task<HttpStatusCode> SaveAsync(Guid task, DateOnly? newDeadline)
             {
                 var body = await GetAsync(client, $"/api/tasks/{task}");
-                var saved = await client.PutAsJsonAsync($"/api/tasks/{task}", new
+                return (await client.PutAsJsonAsync($"/api/tasks/{task}", new
                 {
                     title = body.GetProperty("title"), taskType = "support", projectId = body.GetProperty("projectId"), departmentId = body.GetProperty("departmentId"),
-                    statusId = body.GetProperty("statusId"), priorityId = 2, progress = 0, dueDate = due, assigneeId = body.GetProperty("assigneeId"),
-                    collaboratorIds = body.GetProperty("collaboratorIds"), watcherIds = body.GetProperty("watcherIds"), tags = Array.Empty<string>(), expectedRevision = body.GetProperty("revision")
-                });
-                Assert.Equal((role, task, allowed ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden), (role, task, saved.StatusCode));
+                    statusId = body.GetProperty("statusId"), priorityId = 2, progress = 0, dueDate = newDeadline?.ToString("yyyy-MM-dd") ?? body.GetProperty("dueDate").GetString(),
+                    assigneeId = body.GetProperty("assigneeId"), collaboratorIds = body.GetProperty("collaboratorIds"), watcherIds = body.GetProperty("watcherIds"),
+                    tags = Array.Empty<string>(), expectedRevision = body.GetProperty("revision")
+                })).StatusCode;
             }
-
+            Assert.Equal((role, editIt ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden), (role, await SaveAsync(ItTask, null)));
+            Assert.Equal((role, editAccounting ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden), (role, await SaveAsync(AccountingTask, null)));
+            // Only whoever gave the work, or may assign it, moves the deadline: for an employee that is a task of their own.
+            Assert.Equal((role, review ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden), (role, await SaveAsync(ItTask, due.AddDays(-Array.IndexOf(roles, role)))));
+            if (create) Assert.Equal((role, HttpStatusCode.NoContent), (role, await SaveAsync(own!.Value, due)));
             // Nobody was added or removed, so the audit log must not say so.
             Assert.Equal(before, await db.ScalarAsync<long>(peopleEvents));
 
@@ -231,6 +239,8 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
                 await Button(Card(title), "Cập nhật").ClickAsync();
                 var edit = page!.Locator("app-task-edit-modal");
                 await Assertions.Expect(edit.Locator(".hero-strip")).ToContainTextAsync("Nhân Viên Một");
+                if (current == "employee") await Assertions.Expect(edit.Locator("#task-due-date")).ToBeDisabledAsync();
+                else await Assertions.Expect(edit.Locator("#task-due-date")).ToBeEnabledAsync();
                 await edit.Locator("#task-description").FillAsync("Sửa bởi " + current);
                 await Button(edit, "Lưu thay đổi").ClickAsync();
                 await Assertions.Expect(edit).ToHaveCountAsync(0);

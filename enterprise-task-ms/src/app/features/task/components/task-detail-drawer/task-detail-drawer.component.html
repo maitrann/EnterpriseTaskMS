@@ -100,7 +100,7 @@
           <div class="extension-review" *ngIf="pendingExtensionRequest() as request">
             <span>Đang chờ duyệt đến {{ request.requestedDueDate | date:'dd/MM/yyyy' }}</span>
             <small>{{ request.reason }}</small>
-            <ng-container *ngIf="task.canReviewExtension">
+            <ng-container *ngIf="task.canChangeDeadline">
             <textarea
               class="action-input"
               [ngModel]="extensionReviewNote()"

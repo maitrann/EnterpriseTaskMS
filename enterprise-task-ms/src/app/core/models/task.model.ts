@@ -59,10 +59,10 @@ export interface Task {
   parentCompletionSuggested?: boolean;
   estimatedHours?: number;
   actualHours?: number;
-  /** Decided by the server: change status and checklist / edit the whole form / answer an extension request. */
+  /** Decided by the server: change status and checklist / edit the form / set the deadline and answer extension requests. */
   canUpdate?: boolean;
   canEdit?: boolean;
-  canReviewExtension?: boolean;
+  canChangeDeadline?: boolean;
   /** People on this task, named even when the reader may not browse the staff list. */
   people?: TaskMemberOption[];
   createdAt: Date;
