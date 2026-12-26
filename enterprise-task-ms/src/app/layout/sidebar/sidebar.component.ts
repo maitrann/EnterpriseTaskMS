@@ -9,7 +9,7 @@ interface MenuGroup {
   title: string;
   adminOnly?: boolean;
   auditOnly?: boolean;
-  items: { label: string; caption: string; route: string | null }[];
+  items: { label: string; icon: string; route: string }[];
 }
 
 @Component({
@@ -31,32 +31,31 @@ export class SidebarComponent {
     {
       title: 'Điều hành',
       items: [
-        { label: 'Dashboard lãnh đạo', caption: 'Tổng quan KPI và deadline', route: '/dashboard' },
-        { label: 'Dự án', caption: 'Quản lý dự án và tiến độ', route: '/projects' },
-        { label: 'Tổng quan công việc', caption: 'Board vận hành hiện tại', route: '/tasks' }
+        { label: 'Tổng quan', icon: 'pi-chart-bar', route: '/dashboard' },
+        { label: 'Dự án', icon: 'pi-folder', route: '/projects' },
+        { label: 'Công việc', icon: 'pi-check-square', route: '/tasks' }
       ]
     },
     {
       title: 'Vận hành nội bộ',
       items: [
-        { label: 'Phòng ban', caption: 'Danh mục và cơ cấu', route: '/departments' },
-        { label: 'Yêu cầu liên phòng', caption: 'Luồng xử lý nội bộ', route: '/inter-department-requests' },
-        { label: 'Báo cáo', caption: 'Theo tiến độ và KPI', route: null }
+        { label: 'Phòng ban', icon: 'pi-building', route: '/departments' },
+        { label: 'Yêu cầu liên phòng', icon: 'pi-arrow-right-arrow-left', route: '/inter-department-requests' }
       ]
     },
     {
       title: 'Quản trị',
       adminOnly: true,
       items: [
-        { label: 'Người dùng & phân quyền', caption: 'Role, khóa tài khoản và scope phòng ban', route: '/admin/users' },
-        { label: 'Quản trị phòng ban', caption: 'Cấu trúc, manager và trạng thái', route: '/admin/departments' }
+        { label: 'Người dùng & phân quyền', icon: 'pi-users', route: '/admin/users' },
+        { label: 'Quản trị phòng ban', icon: 'pi-sitemap', route: '/admin/departments' }
       ]
     },
     {
       title: 'Giám sát',
       auditOnly: true,
       items: [
-        { label: 'Nhật ký hệ thống', caption: 'Ai thay đổi gì, lúc nào', route: '/admin/audit' }
+        { label: 'Nhật ký hệ thống', icon: 'pi-history', route: '/admin/audit' }
       ]
     }
   ];

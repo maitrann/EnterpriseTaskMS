@@ -30,7 +30,7 @@ test.describe('TC-UI-LOGIN', () => {
       await page.getByRole('button', { name: 'Đăng nhập vào dashboard' }).click();
       await expect(page).toHaveURL(/\/dashboard/);
     }
-    await expect(page.locator('.user-card')).toContainText('admin');
+    await expect(page.locator('.user-card')).toContainText('Quản trị viên');
     await expect(page.getByText('Quản trị', { exact: true })).toBeVisible();
     await shot(page, 'TC-UI-LOGIN-02');
   });
@@ -95,10 +95,10 @@ test.describe('TC-UI-LOGIN', () => {
     await shot(page, 'TC-UI-LOGIN-08');
   });
 
-  test('TC-UI-LOGIN-09 da dang nhap mo /login -> /tasks', async ({ page }) => {
+  test('TC-UI-LOGIN-09 da dang nhap mo /login -> /dashboard', async ({ page }) => {
     await loginAs(page, 'admin');
     await page.goto('/login');
-    await expect(page).toHaveURL(/\/tasks/);
+    await expect(page).toHaveURL(/\/dashboard/);
     await shot(page, 'TC-UI-LOGIN-09');
   });
 });

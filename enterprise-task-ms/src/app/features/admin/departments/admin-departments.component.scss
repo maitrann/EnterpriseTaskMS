@@ -24,12 +24,12 @@
 
 .notice.success {
   background: var(--etms-success-soft);
-  color: #047857;
+  color: var(--etms-tone-green-fg);
 }
 
 .notice.error {
   background: var(--etms-danger-soft);
-  color: #b91c1c;
+  color: var(--etms-tone-red-fg);
 }
 
 .department-form {
@@ -55,7 +55,7 @@
 
 .form-grid {
   display: grid;
-  grid-template-columns: 180px 180px repeat(2, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -111,7 +111,7 @@
 }
 
 .department-cell {
-  width: 280px;
+  width: 240px;
 }
 
 .department-cell strong {
@@ -232,5 +232,12 @@
   .form-actions {
     align-items: stretch;
     flex-direction: column;
+  }
+}
+
+@media (max-width: 820px) {
+  .summary-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 }

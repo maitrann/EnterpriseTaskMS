@@ -6,6 +6,7 @@ import { SelectModule } from 'primeng/select';
 import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 
+import { ROLE_LABELS } from '../../../core/constants/role.constants';
 import { AdminUser } from '../../../core/models/user.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { DepartmentService } from '../../../core/services/department.service';
@@ -27,6 +28,7 @@ export class AdminUsersComponent {
 
   readonly users = this.userService.users;
   readonly roles = this.roleService.roles;
+  readonly roleOptions = computed(() => this.roles().map((role) => ({ ...role, name: ROLE_LABELS[role.code] ?? role.name })));
   readonly departments = this.departmentService.departmentOptions;
   readonly totalItems = this.userService.totalItems;
   readonly isLoading = this.userService.isLoading;
@@ -111,17 +113,17 @@ export class AdminUsersComponent {
 
   async assignSelectedRole(user: AdminUser) {
     if (this.isCurrentUser(user)) {
-      this.errorMessage.set('Không thể sửa role của tài khoản đang đăng nhập.');
+      this.errorMessage.set('Không thể sửa vai trò của tài khoản đang đăng nhập.');
       return;
     }
 
     const roleId = this.selectedRoleByUser()[user.id];
     if (!roleId) {
-      this.errorMessage.set('Hãy chọn role trước khi gán.');
+      this.errorMessage.set('Hãy chọn vai trò trước khi gán.');
       return;
     }
 
-    await this.runAction(`Đã gán role cho ${this.getUserLabel(user)}.`, async () => {
+    await this.runAction(`Đã gán vai trò cho ${this.getUserLabel(user)}.`, async () => {
       await this.userService.assignRole(user.id, roleId);
       this.clearSelectedRole(user.id);
       await this.reloadUsers();
@@ -130,17 +132,17 @@ export class AdminUsersComponent {
 
   async removeRole(user: AdminUser, roleCode: string) {
     if (this.isCurrentUser(user)) {
-      this.errorMessage.set('Không thể sửa role của tài khoản đang đăng nhập.');
+      this.errorMessage.set('Không thể sửa vai trò của tài khoản đang đăng nhập.');
       return;
     }
 
     const role = this.roles().find((item) => item.code === roleCode);
     if (!role) {
-      this.errorMessage.set('Không tìm thấy role trong danh sách hiện tại.');
+      this.errorMessage.set('Không tìm thấy vai trò trong danh sách hiện tại.');
       return;
     }
 
-    await this.runAction(`Đã gỡ role ${roleCode} khỏi ${this.getUserLabel(user)}.`, async () => {
+    await this.runAction(`Đã gỡ vai trò ${this.getRoleName(roleCode)} khỏi ${this.getUserLabel(user)}.`, async () => {
       await this.userService.removeRole(user.id, role.id);
       await this.reloadUsers();
     });
@@ -148,17 +150,17 @@ export class AdminUsersComponent {
 
   async assignSelectedDepartmentScope(user: AdminUser) {
     if (this.isCurrentUser(user)) {
-      this.errorMessage.set('Không thể sửa scope của tài khoản đang đăng nhập.');
+      this.errorMessage.set('Không thể sửa phạm vi của tài khoản đang đăng nhập.');
       return;
     }
 
     const departmentId = this.selectedDepartmentByUser()[user.id];
     if (!departmentId) {
-      this.errorMessage.set('Hãy chọn phòng ban trước khi gán scope.');
+      this.errorMessage.set('Hãy chọn phòng ban trước khi gán phạm vi.');
       return;
     }
 
-    await this.runAction(`Đã gán scope phòng ban cho ${this.getUserLabel(user)}.`, async () => {
+    await this.runAction(`Đã gán phạm vi phòng ban cho ${this.getUserLabel(user)}.`, async () => {
       await this.userService.assignDepartmentScope(user.id, departmentId);
       this.clearSelectedDepartment(user.id);
       await this.reloadUsers();
@@ -167,11 +169,11 @@ export class AdminUsersComponent {
 
   async removeDepartmentScope(user: AdminUser, departmentId: number) {
     if (this.isCurrentUser(user)) {
-      this.errorMessage.set('Không thể sửa scope của tài khoản đang đăng nhập.');
+      this.errorMessage.set('Không thể sửa phạm vi của tài khoản đang đăng nhập.');
       return;
     }
 
-    await this.runAction(`Đã gỡ scope phòng ban khỏi ${this.getUserLabel(user)}.`, async () => {
+    await this.runAction(`Đã gỡ phạm vi phòng ban khỏi ${this.getUserLabel(user)}.`, async () => {
       await this.userService.removeDepartmentScope(user.id, departmentId);
       await this.reloadUsers();
     });
@@ -185,8 +187,8 @@ export class AdminUsersComponent {
     return this.departments().find((department) => department.id === departmentId)?.name ?? `Phòng ban ${departmentId}`;
   }
 
-  getRoleName(roleCode: string, index: number, user: AdminUser) {
-    return user.roleNames[index] ?? this.roles().find((role) => role.code === roleCode)?.name ?? roleCode;
+  getRoleName(roleCode: string) {
+    return ROLE_LABELS[roleCode] ?? this.roles().find((role) => role.code === roleCode)?.name ?? roleCode;
   }
 
   isCurrentUser(user: AdminUser) {
@@ -229,7 +231,7 @@ export class AdminUsersComponent {
         this.actionMessage.set(message);
       }
     } catch {
-      this.errorMessage.set('Thao tác thất bại. Hãy kiểm tra quyền admin, token hoặc backend API.');
+      this.errorMessage.set('Thao tác thất bại. Hãy kiểm tra quyền và kết nối rồi thử lại.');
     }
   }
 }

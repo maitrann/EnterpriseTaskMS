@@ -30,7 +30,7 @@ test.describe('TC-UI-IDR', () => {
   test('TC-UI-IDR-02 phan vung theo scope (empHr)', async ({ page }) => {
     await loginAs(page, 'empHr');
     await page.goto('/inter-department-requests');
-    await expect(page.locator('.session-card')).toContainText('QA Employee HR');
+    await expect(page.locator('.user-card')).toContainText('QA Employee HR');
     await expect(page.locator('.hero-copy h2')).toBeVisible();
     await shot(page, 'TC-UI-IDR-02');
   });

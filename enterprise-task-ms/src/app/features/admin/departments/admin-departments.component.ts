@@ -49,7 +49,7 @@ export class AdminDepartmentsComponent {
   readonly inactiveDepartments = computed(() => this.departments().filter((department) => !department.isActive));
   readonly companyOptions = computed(() => {
     const ids = Array.from(new Set(this.departments().map((department) => department.companyId)));
-    return ids.length ? ids.map((id) => ({ id, name: `Company ${id}` })) : [{ id: 1, name: 'Company 1' }];
+    return ids.length ? ids.map((id) => ({ id, name: `Công ty ${id}` })) : [{ id: 1, name: 'Công ty 1' }];
   });
   readonly parentOptions = computed(() => {
     const editingId = this.editingDepartmentId();

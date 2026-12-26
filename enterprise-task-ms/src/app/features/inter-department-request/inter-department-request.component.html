@@ -1,25 +1,17 @@
-<app-server-list-controls [state]="list" />
 <div class="request-shell">
   <section class="hero surface-card">
     <div class="hero-copy">
       <p class="page-eyebrow">Yêu cầu liên phòng ban</p>
-      <h2>Theo dõi luồng gửi yêu cầu, tiếp nhận, phân công, xử lý và đóng phiếu</h2>
+      <h2>Theo dõi luồng gửi yêu cầu giữa các phòng</h2>
       <p>
-        Màn hình này lấy dữ liệu theo đúng tài khoản đang đăng nhập. Người dùng chỉ nhìn thấy các phiếu thuộc
-        phạm vi xử lý của mình và thực hiện thao tác đúng theo vai trò hiện tại.
+        Gửi, tiếp nhận, phân công và đóng phiếu. Bạn chỉ thấy các phiếu thuộc phạm vi của mình.
       </p>
     </div>
 
     <button class="ui-button-primary" type="button" (click)="openCreateModal()">Tạo phiếu yêu cầu</button>
   </section>
 
-  <section class="session-bar surface-card">
-    <div class="session-card surface-card-muted" *ngIf="currentUser() as user">
-      <span>Tài khoản đang dùng</span>
-      <strong>{{ user.fullName || user.username }}</strong>
-      <small>{{ currentDepartmentName() }} · {{ user.email }}</small>
-    </div>
-
+  <section class="session-bar">
     <div class="feedback-pill" role="status" *ngIf="feedbackMessage()">{{ feedbackMessage() }}</div>
     <div class="ds-load-error" role="alert"
       *ngIf="actionError() && !isCreateModalOpen() && !assigningRequest() && !editingRequest() && !selectedRequest()">{{ actionError() }}</div>
@@ -37,13 +29,21 @@
     </article>
   </section>
 
+  <section class="status-strip">
+    <article class="status-card" *ngFor="let bucket of statusBuckets()" [ngClass]="'tone-' + bucket.tone">
+      <span>{{ bucket.label }}</span>
+      <strong>{{ bucket.count }}</strong>
+    </article>
+  </section>
+
+  <app-server-list-controls [state]="list" />
+
   <section class="filter-bar surface-card">
     <label class="form-field-stack filter-field">
       <span>Loại yêu cầu</span>
       <app-custom-select
         [options]="requestTypeSelectOptions()"
         [value]="filters().type"
-        helperLabel="Lọc theo nhóm nghiệp vụ"
         placeholder="Tất cả"
         searchPlaceholder="Tìm loại yêu cầu..."
         (valueChange)="updateFilter('type', $any($event) ?? '')"></app-custom-select>
@@ -54,7 +54,6 @@
       <app-custom-select
         [options]="departmentSelectOptions()"
         [value]="filters().targetDepartmentId"
-        helperLabel="Lọc theo bộ phận tiếp nhận"
         placeholder="Tất cả"
         searchPlaceholder="Tìm bên nhận..."
         (valueChange)="updateFilter('targetDepartmentId', $any($event) ?? '')"></app-custom-select>
@@ -65,33 +64,15 @@
       <app-custom-select
         [options]="filterStatusOptions()"
         [value]="filters().status"
-        helperLabel="Lọc theo trạng thái"
         placeholder="Tất cả"
         searchPlaceholder="Tìm trạng thái..."
         (valueChange)="updateFilter('status', $any($event) ?? '')"></app-custom-select>
     </label>
 
     <div class="filter-actions">
-      <span class="ui-pill ui-pill-info">{{ list.total() }} kết quả · {{ filteredRequests().length }} trong trang</span>
+      <span class="ui-pill ui-pill-info">{{ list.total() }} kết quả</span>
       <button class="ui-button-ghost" type="button" (click)="clearFilters()">Xóa lọc</button>
     </div>
-  </section>
-
-  <section class="status-strip surface-card">
-    <article class="status-card" *ngFor="let bucket of statusBuckets()" [ngClass]="'tone-' + bucket.tone">
-      <span>{{ bucket.label }}</span>
-      <strong>{{ bucket.count }}</strong>
-    </article>
-  </section>
-
-  <section class="department-strip" *ngIf="departmentStats().length">
-    <article class="department-card surface-card-muted" *ngFor="let item of departmentStats() | slice: 0 : 4">
-      <div class="department-card-head">
-        <span>{{ item.label }}</span>
-        <strong>{{ item.total }}</strong>
-      </div>
-      <small>Đang mở {{ item.open }} · Quá SLA {{ item.breached }}</small>
-    </article>
   </section>
 
   <section class="request-list">
@@ -167,6 +148,8 @@
       </div>
     </article>
   </section>
+
+  <app-server-list-pager [state]="list" />
 </div>
 
 <div class="modal-backdrop" *ngIf="isCreateModalOpen()" (click)="closeCreateModal()">
@@ -177,7 +160,7 @@
         <h3>Tạo yêu cầu liên phòng ban theo mẫu</h3>
       </div>
 
-      <button class="ui-close-btn" type="button" (click)="closeCreateModal()">X</button>
+      <button class="ui-close-btn" type="button" (click)="closeCreateModal()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
     </div>
 
     <div class="modal-grid">
@@ -186,7 +169,6 @@
         <app-custom-select
           [options]="requestTypeOptions()"
           [value]="createForm().type"
-          helperLabel="Tự động gắn SLA theo loại"
           placeholder="Chọn loại yêu cầu"
           searchPlaceholder="Tìm loại yêu cầu..."
           (valueChange)="updateRequestType($any($event))"></app-custom-select>
@@ -197,7 +179,6 @@
         <app-custom-select
           [options]="priorityOptions"
           [value]="createForm().priority"
-          helperLabel="Đánh dấu mức độ cần ưu tiên"
           placeholder="Chọn mức ưu tiên"
           searchPlaceholder="Tìm mức ưu tiên..."
           (valueChange)="updateTextField('priority', $any($event))"></app-custom-select>
@@ -218,7 +199,6 @@
         <app-custom-select
           [options]="departmentSelectOptions() | slice: 1"
           [value]="createForm().targetDepartmentId"
-          helperLabel="Bắt buộc chọn bộ phận tiếp nhận"
           placeholder="Chọn bên nhận"
           searchPlaceholder="Tìm bên nhận..."
           (valueChange)="updateTargetDepartment($any($event) ?? '')"></app-custom-select>
@@ -289,7 +269,7 @@
         <h3>{{ assigningRequest()!.code }} · {{ assigningRequest()!.title }}</h3>
       </div>
 
-      <button class="ui-close-btn" type="button" (click)="closeAssignModal()">X</button>
+      <button class="ui-close-btn" type="button" (click)="closeAssignModal()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
     </div>
 
     <label class="form-field-stack">
@@ -297,7 +277,6 @@
       <app-custom-select
         [options]="ownerSelectOptions()"
         [value]="selectedOwnerId()"
-        helperLabel="Chỉ chọn trong bộ phận tiếp nhận"
         placeholder="Chọn người xử lý"
         searchPlaceholder="Tìm người xử lý..."
         (valueChange)="selectedOwnerId.set($any($event) ?? '')"></app-custom-select>
@@ -320,7 +299,7 @@
         <h3>{{ selectedRequest()!.title }}</h3>
       </div>
 
-      <button class="ui-close-btn" type="button" (click)="closeDetail()">X</button>
+      <button class="ui-close-btn" type="button" (click)="closeDetail()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
     </div>
 
     <div class="detail-grid">
@@ -420,7 +399,7 @@
         <h3>{{ editingRequest()!.code }} · {{ editingRequest()!.title }}</h3>
       </div>
 
-      <button class="ui-close-btn" type="button" (click)="closeStatusModal()">X</button>
+      <button class="ui-close-btn" type="button" (click)="closeStatusModal()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
     </div>
 
     <label class="form-field-stack">
@@ -428,7 +407,6 @@
       <app-custom-select
         [options]="workflowStatusOptions()"
         [value]="editingStatus()"
-        helperLabel="Cập nhật workflow của phiếu"
         placeholder="Chọn trạng thái"
         searchPlaceholder="Tìm trạng thái..."
         (valueChange)="editingStatus.set($any($event))"></app-custom-select>

@@ -6,7 +6,7 @@
     [attr.aria-label]="unread() ? 'Thông báo, ' + unread() + ' chưa đọc' : 'Thông báo'"
     [attr.aria-expanded]="open()"
     (click)="toggle()">
-    <span class="action-icon" aria-hidden="true">!</span>
+    <i class="pi pi-bell" aria-hidden="true"></i>
     @if (unread() > 0) {
       <span class="action-badge" data-testid="notification-badge">{{ badge() }}</span>
     }

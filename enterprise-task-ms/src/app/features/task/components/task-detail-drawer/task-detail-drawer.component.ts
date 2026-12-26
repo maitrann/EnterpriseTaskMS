@@ -250,7 +250,7 @@ export class TaskDetailDrawerComponent {
   async updateSubtaskDueDate(subtask: SubTask, value: string) {
     await this.run(
       this.taskService.updateSubtask(this.task.id, subtask.id, { dueDate: this.fromDateInputValue(value) }),
-      'Đã cập nhật deadline nhiệm vụ con.'
+      'Đã cập nhật hạn nhiệm vụ con.'
     );
   }
 

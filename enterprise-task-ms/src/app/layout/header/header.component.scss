@@ -1,10 +1,10 @@
 .header {
   display: grid;
-  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
-  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 20px;
-  padding: 14px 24px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--etms-border-strong);
   background: linear-gradient(180deg, var(--etms-surface) 0%, var(--etms-surface-muted) 100%);
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
 }
@@ -40,7 +40,7 @@
 
 .eyebrow {
   margin: 0;
-  color: #5f6f8f;
+  color: var(--etms-text-secondary);
   font-size: 0.7rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -81,7 +81,7 @@
 }
 
 .search-icon {
-  color: #2457d6;
+  color: var(--etms-primary);
   font-size: 0.95rem;
 }
 
@@ -95,7 +95,7 @@
 }
 
 .search-shell input::placeholder {
-  color: #7c8aa5;
+  color: var(--etms-text-secondary);
 }
 
 .header-actions {
@@ -109,46 +109,11 @@
   width: 42px;
   height: 42px;
   border-radius: 14px;
-  border: 0;
-  background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
-  color: #ffffff;
-  cursor: pointer;
-  flex: 0 0 auto;
-}
-
-.theme-btn {
+  border: 1px solid var(--etms-border-strong);
   background: var(--etms-surface);
   color: var(--etms-text-primary);
-  border: 1px solid var(--etms-border-strong);
-}
-
-.theme-icon {
-  display: grid;
-  place-items: center;
-  font-size: 1.18rem;
-  line-height: 1;
-}
-
-.action-icon {
-  font-size: 0.95rem;
-  font-weight: 800;
-}
-
-.action-badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: #f97316;
-  color: #ffffff;
-  font-size: 0.66rem;
-  font-weight: 800;
-  box-shadow: 0 6px 14px rgba(249, 115, 22, 0.28);
+  cursor: pointer;
+  flex: 0 0 auto;
 }
 
 .user-menu {
@@ -194,15 +159,15 @@
   border-radius: 12px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-  color: #1d4ed8;
+  background: var(--etms-tone-blue-bg);
+  color: var(--etms-tone-blue-fg);
   font-size: 0.86rem;
   font-weight: 800;
   flex: 0 0 auto;
 }
 
 .menu-caret {
-  color: #5f6f8f;
+  color: var(--etms-text-secondary);
   font-size: 0.8rem;
   transition: transform 180ms ease;
 }
@@ -241,57 +206,78 @@
 }
 
 .user-dropdown button:hover {
-  background: #eff6ff;
+  background: var(--etms-tone-blue-bg);
 }
 
 .user-dropdown .danger {
-  color: #b91c1c;
+  color: var(--etms-tone-red-fg);
 }
 
 .user-dropdown .danger:hover {
-  background: #fef2f2;
+  background: var(--etms-tone-red-bg);
 }
 
-@media (max-width: 1200px) {
-  .header {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
+.menu-btn {
+  display: none;
+}
 
-  .header-topline {
-    grid-template-columns: 1fr;
-  }
-
-  .header-actions {
-    justify-content: flex-start;
-  }
-
-  .user-copy {
-    text-align: left;
+@media (max-width: 1100px) {
+  .brand-copy .eyebrow {
+    display: none;
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
+  .menu-btn {
+    display: block;
+  }
+
   .header {
-    padding: 14px 18px;
+    gap: 12px;
+    padding: 10px 16px;
   }
 
-  .header-actions {
-    width: 100%;
-  }
-
-  .user-menu {
-    flex: 1;
+  .user-copy,
+  .menu-caret {
+    display: none;
   }
 
   .user-card {
-    width: 100%;
-    justify-content: space-between;
+    padding: 0 3px;
+  }
+}
+
+@media (max-width: 700px) {
+  .header,
+  .header-body,
+  .header-topline {
+    display: contents;
   }
 
-  .user-dropdown {
-    left: 0;
-    right: 0;
-    min-width: 0;
+  :host {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--etms-border-strong);
+    background: var(--etms-surface);
+  }
+
+  .search-shell {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .brand-mark {
+    display: none;
+  }
+
+  .brand-copy h1 {
+    font-size: 0.92rem;
+  }
+
+  .header-actions {
+    gap: 6px;
   }
 }

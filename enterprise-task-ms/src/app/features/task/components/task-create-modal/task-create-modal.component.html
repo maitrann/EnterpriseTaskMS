@@ -11,7 +11,7 @@
         <p>Điền thông tin và phân công người xử lý để tạo công việc.</p>
       </div>
 
-      <button class="close-btn" type="button" (click)="!saving && close.emit()">X</button>
+      <button class="close-btn" type="button" (click)="!saving && close.emit()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
     </header>
 
     <div class="modal-body" [attr.inert]="saving ? '' : null">
@@ -35,7 +35,7 @@
       <section class="form-section surface-card-muted">
         <div class="section-head">
           <h4>Thông tin cơ bản</h4>
-          <p>Tập hợp nhóm trường cốt lõi để mô tả phạm vi và nguồn phát sinh của công việc.</p>
+          <p>Công việc là gì, thuộc dự án và phòng ban nào.</p>
         </div>
 
         <div class="field-grid">
@@ -64,7 +64,6 @@
             <app-custom-select
               [options]="taskTypeOptions()"
               [value]="draft().taskType"
-              helperLabel="Chọn một mục"
               placeholder="Chọn loại công việc"
               searchPlaceholder="Tìm loại công việc..."
               (valueChange)="updateField('taskType', $any($event))"></app-custom-select>
@@ -75,7 +74,6 @@
             <app-custom-select
               [options]="sourceOptions()"
               [value]="draft().source"
-              helperLabel="Chọn một mục"
               placeholder="Chọn nguồn phát sinh"
               searchPlaceholder="Tìm nguồn phát sinh..."
               (valueChange)="updateField('source', $any($event))"></app-custom-select>
@@ -86,7 +84,6 @@
             <app-custom-select
               [options]="projectSelectOptions()"
               [value]="draft().projectId"
-              helperLabel="Chọn dự án quản lý"
               placeholder="Chọn dự án"
               searchPlaceholder="Tìm dự án..."
               (valueChange)="updateField('projectId', $any($event) ?? null)"></app-custom-select>
@@ -97,7 +94,6 @@
             <app-custom-select
               [options]="departmentSelectOptions()"
               [value]="draft().departmentId"
-              helperLabel="Chọn một phòng ban"
               placeholder="Chọn phòng ban"
               searchPlaceholder="Tìm phòng ban..."
               (valueChange)="updateField('departmentId', $any($event) ?? null)"></app-custom-select>
@@ -117,7 +113,6 @@
             <app-custom-select
               [options]="assigneeOptions()"
               [value]="draft().assigneeId"
-              helperLabel="Chọn một người"
               placeholder="Chưa chọn người xử lý chính"
               searchPlaceholder="Tìm người xử lý..."
               (valueChange)="updateField('assigneeId', $any($event) ?? null)"></app-custom-select>
@@ -129,7 +124,6 @@
               [options]="collaboratorOptions()"
               [value]="draft().collaboratorIds"
               [multiple]="true"
-              helperLabel="Chọn nhiều người"
               placeholder="Chưa chọn người phối hợp"
               searchPlaceholder="Tìm người phối hợp..."
               (valueChange)="updateField('collaboratorIds', $any($event) ?? [])"></app-custom-select>
@@ -141,7 +135,6 @@
               [options]="watcherOptions()"
               [value]="draft().watcherIds"
               [multiple]="true"
-              helperLabel="Chọn nhiều người"
               placeholder="Chưa chọn người theo dõi"
               searchPlaceholder="Tìm người theo dõi..."
               (valueChange)="updateField('watcherIds', $any($event) ?? [])"></app-custom-select>
@@ -153,7 +146,7 @@
       <section class="form-section surface-card-muted">
         <div class="section-head">
           <h4>Mốc thời gian và mức độ ưu tiên</h4>
-          <p>Cân đối deadline, mức ưu tiên, mức độ khẩn và mức độ bảo mật ngay từ lúc tạo.</p>
+          <p>Đặt hạn, mức ưu tiên, độ khẩn và bảo mật ngay từ lúc tạo.</p>
         </div>
 
         <div class="field-grid">
@@ -168,7 +161,7 @@
           </div>
 
           <div class="field-stack">
-            <label class="field-label" for="due-date">Deadline</label>
+            <label class="field-label" for="due-date">Hạn xử lý</label>
             <input
               id="due-date"
               class="text-field"
@@ -182,7 +175,6 @@
             <app-custom-select
               [options]="priorityOptions()"
               [value]="draft().priorityId"
-              helperLabel="Chọn một mức"
               placeholder="Chọn mức ưu tiên"
               searchPlaceholder="Tìm mức ưu tiên..."
               (valueChange)="updatePriority($event)"></app-custom-select>
@@ -193,7 +185,6 @@
             <app-custom-select
               [options]="urgencyOptions()"
               [value]="draft().urgencyLevel"
-              helperLabel="Chọn một mức"
               placeholder="Chọn mức độ khẩn"
               searchPlaceholder="Tìm mức độ khẩn..."
               (valueChange)="updateField('urgencyLevel', $any($event))"></app-custom-select>
@@ -204,7 +195,6 @@
             <app-custom-select
               [options]="securityOptions()"
               [value]="draft().securityLevel"
-              helperLabel="Chọn một mức"
               placeholder="Chọn mức độ bảo mật"
               searchPlaceholder="Tìm mức độ bảo mật..."
               (valueChange)="updateField('securityLevel', $any($event))"></app-custom-select>

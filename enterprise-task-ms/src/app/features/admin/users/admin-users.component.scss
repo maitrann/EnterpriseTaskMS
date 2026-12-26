@@ -55,12 +55,12 @@
 
 .notice.success {
   background: var(--etms-success-soft);
-  color: #047857;
+  color: var(--etms-tone-green-fg);
 }
 
 .notice.error {
   background: var(--etms-danger-soft);
-  color: #b91c1c;
+  color: var(--etms-tone-red-fg);
 }
 
 .user-table-card {
@@ -107,7 +107,7 @@
   border-radius: 999px;
   padding: 5px 10px;
   background: var(--etms-success-soft);
-  color: #166534;
+  color: var(--etms-tone-green-fg);
   font-size: 0.7rem;
   font-weight: 800;
 }
@@ -131,17 +131,11 @@
 
 .state-pill.inactive {
   background: var(--etms-danger-soft);
-  color: #991b1b;
+  color: var(--etms-tone-red-fg);
 }
 
 .management-cell {
-  width: 310px;
-}
-
-.cell-summary {
-  margin-bottom: 6px;
-  color: var(--etms-text-primary);
-  font-size: 0.76rem;
+  width: 270px;
 }
 
 .chip-row {
@@ -174,10 +168,13 @@
   background: var(--etms-border-strong);
   color: inherit;
   cursor: pointer;
-  font-size: 0.68rem;
-  font-weight: 900;
   line-height: 1;
-  padding: 2px 5px;
+  padding: 4px;
+}
+
+.chip button .pi {
+  display: block;
+  font-size: 0.55rem;
 }
 
 .chip button:disabled,
@@ -205,7 +202,7 @@
 
 .ds-action.danger {
   background: var(--etms-danger-soft);
-  color: #b91c1c;
+  color: var(--etms-tone-red-fg);
 }
 
 .empty-table {
@@ -309,5 +306,12 @@
 
   .field.compact {
     max-width: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .summary-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 }

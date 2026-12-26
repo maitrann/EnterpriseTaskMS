@@ -24,8 +24,8 @@ test.describe('TC-UI-ADMIN-USERS', () => {
   test('TC-UI-ADM-01 hien thi bang user', async ({ page }) => {
     await loginAs(page, 'admin');
     await page.goto('/admin/users');
-    await expect(page.locator('.ds-hero-title')).toContainText('Người dùng, role và scope phòng ban');
-    await expect(page.locator('.summary-strip')).toContainText('Tổng user');
+    await expect(page.locator('.ds-hero-title')).toContainText('Người dùng và phân quyền');
+    await expect(page.locator('.summary-strip')).toContainText('Tổng người dùng');
     await expect(page.locator('.summary-strip')).toContainText('Đang hoạt động');
     await expect(page.locator('.summary-strip')).toContainText('Đã khóa');
     await expect(page.locator('.admin-prime-table th').first()).toContainText('Người dùng');
@@ -39,7 +39,7 @@ test.describe('TC-UI-ADMIN-USERS', () => {
     await page.goto('/admin/users');
     await page.locator('.toolbar input[type="search"]').fill('NONEXISTENT_USER_XYZ');
     await page.locator('.toolbar button', { hasText: 'Áp dụng' }).click();
-    await expect(page.locator('.empty-table')).toContainText('Không có user phù hợp với bộ lọc hiện tại.');
+    await expect(page.locator('.empty-table')).toContainText('Không có người dùng phù hợp với bộ lọc hiện tại.');
     await page.locator('.toolbar input[type="search"]').fill('qa.watcher');
     await page.locator('.toolbar button', { hasText: 'Áp dụng' }).click();
     await expect(page.locator('.user-cell').first()).toContainText('qa.watcher@etms.local');
@@ -60,15 +60,15 @@ test.describe('TC-UI-ADMIN-USERS', () => {
     if (await lockBtn.count() > 0) {
       await lockBtn.click();
       await expect(page.locator('.notice.success')).toBeVisible();
-      await expect(row.locator('p-tag')).toContainText('Locked');
+      await expect(row.locator('p-tag')).toContainText('Đã khóa');
       await row.getByRole('button', { name: 'Mở khóa' }).click();
       await expect(page.locator('.notice.success')).toBeVisible();
-      await expect(row.locator('p-tag')).toContainText('Active');
+      await expect(row.locator('p-tag')).toContainText('Đang hoạt động');
       await loginViaApi(page.request, ACCOUNTS.watcher.email, ACCOUNTS.watcher.pwd, true);
     } else if (await unlockBtn.count() > 0) {
       await unlockBtn.click();
       await expect(page.locator('.notice.success')).toBeVisible();
-      await expect(row.locator('p-tag')).toContainText('Active');
+      await expect(row.locator('p-tag')).toContainText('Đang hoạt động');
       await loginViaApi(page.request, ACCOUNTS.watcher.email, ACCOUNTS.watcher.pwd, true);
     }
     await shot(page, 'TC-UI-ADM-03');
@@ -191,7 +191,7 @@ test.describe('TC-UI-ADMIN-DEPARTMENTS', () => {
     const row = page.locator('.admin-prime-table tbody tr').nth(1);
     await row.getByRole('button', { name: 'Sửa' }).click();
     await expect(page.locator('.form-head h3')).toContainText('Cập nhật phòng ban');
-    const mgrField = page.locator('.department-form .field').filter({ hasText: 'Manager' });
+    const mgrField = page.locator('.department-form .field').filter({ hasText: 'Trưởng phòng' });
     await mgrField.locator('.p-select').click();
     const opt = page.locator('.p-select-overlay .p-select-option').first();
     if (await opt.count() > 0) {
@@ -292,7 +292,7 @@ test.describe('TC-UI-ADMIN-DEPARTMENTS', () => {
     const checkbox = page.locator('.toolbar input[type="checkbox"]');
     await checkbox.check();
     await expect(checkbox).toBeChecked();
-    const inactiveTag = page.locator('p-tag').filter({ hasText: 'Inactive' });
+    const inactiveTag = page.locator('p-tag').filter({ hasText: 'Ngừng hoạt động' });
     await expect(inactiveTag.first()).toBeVisible();
     await shot(page, 'TC-UI-ADM-13');
   });

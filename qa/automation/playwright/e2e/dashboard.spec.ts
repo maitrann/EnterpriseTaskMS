@@ -10,7 +10,7 @@ test.describe('TC-UI-DASHBOARD', () => {
     await loginAs(page, 'mgrIt');
     await page.goto('/dashboard');
     await expect(page.getByText('Dashboard điều hành', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Cảnh báo deadline' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cảnh báo thời hạn' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Tải theo phòng ban' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Công việc cần chú ý' })).toBeVisible();
     await expect(page.locator('.ds-muted-text').first()).toContainText('máy chủ tính trên toàn bộ công việc');
@@ -21,7 +21,7 @@ test.describe('TC-UI-DASHBOARD', () => {
   test('TC-UI-DASH-02 nut dieu huong nhanh', async ({ page }) => {
     await loginAs(page, 'mgrIt');
     await page.goto('/dashboard');
-    await page.getByRole('link', { name: 'Mở task board' }).click();
+    await page.getByRole('link', { name: 'Mở bảng công việc' }).click();
     await expect(page).toHaveURL(/\/tasks/);
     await page.goto('/dashboard');
     await page.getByRole('link', { name: 'Xem phòng ban' }).click();
@@ -40,14 +40,14 @@ test.describe('TC-UI-DASHBOARD', () => {
     await expect(firstCard.locator('.task-badge')).toBeVisible();
     await expect(firstCard.locator('.task-id')).toBeVisible();
     await expect(firstCard.getByText('Tiến độ')).toBeVisible();
-    await expect(firstCard.getByText('Deadline')).toBeVisible();
+    await expect(firstCard.getByText('Hạn xử lý')).toBeVisible();
     await shot(page, 'TC-UI-DASH-03');
   });
 
   test('TC-UI-DASH-04 thong tin user header (director)', async ({ page }) => {
     await loginAs(page, 'director');
     await page.goto('/dashboard');
-    await expect(page.locator('.user-card')).toContainText('director');
+    await expect(page.locator('.user-card')).toContainText('Giám đốc');
     await expect(page.getByRole('heading', { name: 'Điều phối công việc văn phòng' })).toBeVisible();
     await shot(page, 'TC-UI-DASH-04');
   });

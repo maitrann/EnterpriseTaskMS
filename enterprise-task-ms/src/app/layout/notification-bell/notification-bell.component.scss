@@ -7,9 +7,9 @@
   width: 42px;
   height: 42px;
   border-radius: 14px;
-  border: 0;
-  background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
-  color: #ffffff;
+  border: 1px solid var(--etms-border-strong);
+  background: var(--etms-surface);
+  color: var(--etms-text-primary);
   cursor: pointer;
 }
 
@@ -40,7 +40,7 @@
   flex-direction: column;
   border-radius: 16px;
   border: 1px solid var(--etms-border-strong);
-  background: var(--etms-surface, #ffffff);
+  background: var(--etms-surface);
   box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
   overflow: hidden;
 }
@@ -57,10 +57,10 @@
 .link {
   border: 0;
   background: none;
-  color: #1d4ed8;
+  color: var(--etms-tone-blue-fg);
   cursor: pointer;
   font-size: 0.8rem;
-  &:disabled { color: var(--etms-text-muted, #94a3b8); cursor: default; }
+  &:disabled { color: var(--etms-text-muted); cursor: default; }
 }
 
 .list { list-style: none; margin: 0; padding: 4px; overflow-y: auto; }
@@ -77,7 +77,7 @@
   color: inherit;
   text-align: left;
   cursor: pointer;
-  &:hover { background: rgba(29, 78, 216, 0.08); }
+  &:hover { background: var(--etms-tone-blue-bg); }
   &.muted { cursor: default; }
 }
 
@@ -87,14 +87,18 @@
 
 .copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .title { font-size: 0.88rem; }
-.meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.75rem; color: var(--etms-text-muted, #64748b); }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.75rem; color: var(--etms-text-muted); }
 .code { font-weight: 600; }
 .tag { padding: 0 7px; border-radius: 999px; font-weight: 700; }
-.tag.due { background: #ffedd5; color: #9a3412; }
-.tag.overdue { background: #fee2e2; color: #991b1b; }
+.tag.due { background: var(--etms-tone-amber-bg); color: var(--etms-tone-amber-fg); }
+.tag.overdue { background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); }
 
-.state { margin: 0; padding: 14px; font-size: 0.85rem; color: var(--etms-text-muted, #64748b); }
-.state.error { color: #b91c1c; }
+@media (max-width: 700px) {
+  .panel { position: fixed; top: 64px; right: 16px; left: 16px; width: auto; }
+}
+
+.state { margin: 0; padding: 14px; font-size: 0.85rem; color: var(--etms-text-muted); }
+.state.error { color: var(--etms-tone-red-fg); }
 
 .more {
   margin: 4px 8px 8px;

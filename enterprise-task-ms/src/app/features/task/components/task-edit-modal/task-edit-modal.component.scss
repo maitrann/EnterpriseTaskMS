@@ -17,7 +17,7 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: 30px;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  background: var(--etms-surface);
   box-shadow: 0 28px 60px rgba(15, 23, 42, 0.22);
   animation: modal-enter 220ms ease;
 }
@@ -72,7 +72,7 @@
   width: 38px;
   height: 38px;
   border-radius: 14px;
-  background: #f1f5f9;
+  background: var(--etms-tone-slate-bg);
   color: var(--etms-text-primary);
   cursor: pointer;
 }
@@ -102,7 +102,7 @@
   gap: 6px;
   padding: 16px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--etms-surface);
 }
 
 .hero-item span,
@@ -165,7 +165,7 @@
   padding: 0 14px;
   border: 1px solid var(--etms-border-strong);
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--etms-surface);
   color: var(--etms-text-primary);
   outline: 0;
 }
@@ -181,7 +181,7 @@
   margin-top: 14px;
   padding: 16px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.88);
+  background: var(--etms-surface);
 }
 
 .progress-head {
@@ -207,7 +207,7 @@
   height: 10px;
   border-radius: 999px;
   overflow: hidden;
-  background: #dbeafe;
+  background: var(--etms-track);
 }
 
 .progress-fill {
@@ -234,14 +234,14 @@
   min-height: 36px;
   padding: 0 12px;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--etms-tone-blue-bg);
+  color: var(--etms-tone-blue-fg);
   cursor: pointer;
 }
 
 .token-chip-tag {
-  background: #ecfeff;
-  color: #0f766e;
+  background: var(--etms-tone-green-bg);
+  color: var(--etms-tone-green-fg);
 }
 
 .note-field {
@@ -265,8 +265,8 @@
   gap: 16px;
   padding: 14px 16px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: var(--etms-surface);
+  border: 1px solid var(--etms-border-strong);
 }
 
 .note-card p {
@@ -276,12 +276,12 @@
 }
 
 .note-card button {
-  color: #dc2626;
+  color: var(--etms-tone-red-fg);
   cursor: pointer;
 }
 
 .validation-message {
-  color: #b91c1c;
+  color: var(--etms-tone-red-fg);
   font-size: 0.84rem;
   line-height: 1.5;
 }
@@ -315,23 +315,23 @@ button[disabled] {
 }
 
 .priority-1 {
-  background: #ecfdf5;
-  color: #059669;
+  background: var(--etms-tone-green-bg);
+  color: var(--etms-tone-green-fg);
 }
 
 .priority-2 {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--etms-tone-blue-bg);
+  color: var(--etms-primary);
 }
 
 .priority-3 {
-  background: #fff7ed;
-  color: #ea580c;
+  background: var(--etms-tone-amber-bg);
+  color: var(--etms-tone-amber-fg);
 }
 
 .priority-4 {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--etms-tone-red-bg);
+  color: var(--etms-tone-red-fg);
 }
 
 @media (max-width: 768px) {

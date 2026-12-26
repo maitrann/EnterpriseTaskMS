@@ -50,5 +50,5 @@ Route `/login`. Form để trống, không hiện tài khoản mẫu. Nút submi
 
 - [ ] **TC-UI-LOGIN-09 — Đã đăng nhập mở /login** · P3
   - Thao tác: Đang đăng nhập, mở `/login`.
-  - Kết quả mong đợi: Tự điều hướng vào `/tasks` (không ở lại trang login).
+  - Kết quả mong đợi: Tự điều hướng vào `/dashboard` (không ở lại trang login).
   - Evidence: `TC-UI-LOGIN-09.png`

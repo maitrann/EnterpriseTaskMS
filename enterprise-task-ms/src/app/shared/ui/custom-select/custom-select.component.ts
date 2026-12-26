@@ -25,7 +25,6 @@ export class CustomSelectComponent {
   @Input() placeholder = 'Chưa chọn';
   @Input() searchPlaceholder = 'Tìm kiếm...';
   @Input() emptyLabel = 'Không có lựa chọn';
-  @Input() helperLabel = '';
   @Input() disabled = false;
   @Input() size: 'default' | 'compact' = 'default';
 

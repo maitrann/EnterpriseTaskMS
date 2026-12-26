@@ -1,15 +1,10 @@
 <div class="project-shell ds-page">
-  <app-server-list-controls [state]="list" />
-  <section class="surface-card" style="display:flex;gap:16px;flex-wrap:wrap;padding:16px">
-    <label>Phòng ban <select [value]="list.query()['departmentId'] || ''" (change)="list.change({departmentId:$any($event.target).value || null})"><option value="">Tất cả</option><option *ngFor="let d of formOptions().departments" [value]="d.id">{{ d.label }}</option></select></label>
-    <label>Trạng thái <select [value]="list.query()['status'] || ''" (change)="list.change({status:$any($event.target).value || null})"><option value="">Tất cả</option><option value="planning">Lập kế hoạch</option><option value="active">Đang thực hiện</option><option value="on_hold">Tạm dừng</option><option value="completed">Hoàn thành</option><option value="cancelled">Đã hủy</option></select></label>
-  </section>
   <section class="project-hero ds-hero surface-card">
     <div class="hero-copy">
       <p class="ds-hero-kicker">Phân hệ dự án</p>
-      <h2 class="ds-hero-title">Quản lý dự án, danh sách công việc và tiến độ tổng hợp</h2>
+      <h2 class="ds-hero-title">Dự án và tiến độ</h2>
       <p class="ds-muted-text">
-        Dự án là lớp gom nhiều công việc. Mỗi công việc vẫn giữ nhiệm vụ con riêng trong màn chi tiết task.
+        Chọn một dự án để xem công việc, tiến độ và việc trễ hạn.
       </p>
     </div>
 
@@ -21,6 +16,11 @@
       </article>
     </div>
   </section>
+
+  <app-server-list-controls [state]="list">
+    <label>Phòng ban <select [value]="list.query()['departmentId'] || ''" (change)="list.change({departmentId:$any($event.target).value || null})"><option value="">Tất cả</option><option *ngFor="let d of formOptions().departments" [value]="d.id">{{ d.label }}</option></select></label>
+    <label>Trạng thái <select [value]="list.query()['status'] || ''" (change)="list.change({status:$any($event.target).value || null})"><option value="">Tất cả</option><option value="planning">Lập kế hoạch</option><option value="active">Đang thực hiện</option><option value="on_hold">Tạm dừng</option><option value="completed">Hoàn thành</option><option value="cancelled">Đã hủy</option></select></label>
+  </app-server-list-controls>
 
   <section class="project-layout">
     <aside class="project-list surface-card">
@@ -41,6 +41,7 @@
         <strong>{{ project.name }}</strong>
         <small>{{ project.taskCount ? project.taskCount + ' công việc' : 'Chưa có công việc' }}{{ project.progress === null ? '' : ' · ' + project.progress + '%' }}</small>
       </button>
+      <app-server-list-pager [state]="list" />
     </aside>
 
     <main class="project-detail" *ngIf="selectedProject() as project">
@@ -72,7 +73,7 @@
           <span>Tiến độ dự án</span>
           <strong>{{ project.progress === null ? 'Chưa có' : project.progress + '%' }}</strong>
           <div class="ds-progress">
-            <div class="ds-progress-fill accent" [style.width.%]="project.progress ?? 0"></div>
+            <div class="ds-progress-fill" [style.width.%]="project.progress ?? 0"></div>
           </div>
         </article>
 
@@ -95,7 +96,7 @@
             <h3>Công việc thuộc dự án</h3>
             <p>Tiến độ là trung bình của mọi công việc bạn được xem trong dự án, không tính việc đã hủy.</p>
           </div>
-          <a class="ds-action" routerLink="/tasks" [queryParams]="{ projectId: project.id, view: 'all' }">Mở task board</a>
+          <a class="ds-action" routerLink="/tasks" [queryParams]="{ projectId: project.id, view: 'all' }">Mở bảng công việc</a>
         </header>
 
         <div aria-live="polite">
@@ -121,7 +122,7 @@
         </div>
 
         <p class="ds-muted-text" *ngIf="tasksTotal() > projectTasks().length && projectTasks().length">
-          Đang hiện {{ projectTasks().length }}/{{ tasksTotal() }} công việc có hạn sớm nhất. Mở task board để xem tất cả.
+          Đang hiện {{ projectTasks().length }}/{{ tasksTotal() }} công việc có hạn sớm nhất. Mở bảng công việc để xem tất cả.
         </p>
 
         <div class="ds-empty-state" *ngIf="!tasksLoading() && !tasksError() && !projectTasks().length">

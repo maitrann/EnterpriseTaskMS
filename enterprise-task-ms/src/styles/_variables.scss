@@ -1,11 +1,12 @@
 :root {
+  color-scheme: light;
   --etms-bg-app: #f8fafc;
   --etms-bg-app-soft: #f3f6fb;
   --etms-surface: #ffffff;
   --etms-surface-soft: rgba(255, 255, 255, 0.82);
   --etms-surface-muted: rgba(248, 250, 252, 0.92);
   --etms-text-primary: #0f172a;
-  --etms-text-secondary: #64748b;
+  --etms-text-secondary: #5b6b82;
   --etms-text-muted: #475569;
   --etms-primary: #2563eb;
   --etms-primary-soft: #eff6ff;
@@ -28,9 +29,28 @@
   --etms-space-6: 24px;
   --etms-shadow-soft: 0 24px 48px rgba(15, 23, 42, 0.06);
   --etms-shadow-card: 0 12px 24px rgba(15, 23, 42, 0.05);
+  --etms-surface-inset: #f8fafc;
+  --etms-action: #2563eb;
+  --etms-track: #dbe5f1;
+  --etms-glow: rgba(59, 130, 246, 0.13);
+  --etms-ring: rgba(37, 99, 235, 0.22);
+  --etms-tone-blue-bg: #eff6ff;
+  --etms-tone-blue-fg: #1d4ed8;
+  --etms-tone-green-bg: #ecfdf5;
+  --etms-tone-green-fg: #047857;
+  --etms-tone-green-line: rgba(5, 150, 105, 0.24);
+  --etms-tone-amber-bg: #fff7ed;
+  --etms-tone-amber-fg: #c2410c;
+  --etms-tone-red-bg: #fef2f2;
+  --etms-tone-red-fg: #b91c1c;
+  --etms-tone-red-line: rgba(220, 38, 38, 0.24);
+  --etms-tone-slate-bg: #f1f5f9;
+  --etms-tone-violet-bg: #f5f3ff;
+  --etms-tone-cyan-bg: #ecfeff;
 }
 
 :root[data-theme='dark'] {
+  color-scheme: dark;
   --etms-bg-app: #07111f;
   --etms-bg-app-soft: #0b1728;
   --etms-surface: #0f1c2e;
@@ -40,7 +60,7 @@
   --etms-text-secondary: #9fb0c7;
   --etms-text-muted: #c2cee0;
   --etms-primary: #60a5fa;
-  --etms-primary-soft: rgba(96, 165, 250, 0.16);
+  --etms-primary-soft: #172c4b;
   --etms-accent: #5eead4;
   --etms-accent-soft: rgba(94, 234, 212, 0.12);
   --etms-border: rgba(148, 163, 184, 0.18);
@@ -50,6 +70,24 @@
   --etms-danger-soft: rgba(239, 68, 68, 0.14);
   --etms-shadow-soft: 0 24px 48px rgba(0, 0, 0, 0.28);
   --etms-shadow-card: 0 12px 24px rgba(0, 0, 0, 0.22);
+  --etms-surface-inset: #15243a;
+  --etms-action: #2563eb;
+  --etms-track: #26384f;
+  --etms-glow: rgba(96, 165, 250, 0.12);
+  --etms-ring: rgba(96, 165, 250, 0.34);
+  --etms-tone-blue-bg: #172c4b;
+  --etms-tone-blue-fg: #bfdbfe;
+  --etms-tone-green-bg: #0f2f2c;
+  --etms-tone-green-fg: #6ee7b7;
+  --etms-tone-green-line: rgba(110, 231, 183, 0.26);
+  --etms-tone-amber-bg: #33271a;
+  --etms-tone-amber-fg: #fbbf24;
+  --etms-tone-red-bg: #351f2b;
+  --etms-tone-red-fg: #fca5a5;
+  --etms-tone-red-line: rgba(252, 165, 165, 0.28);
+  --etms-tone-slate-bg: #1c2c43;
+  --etms-tone-violet-bg: #282547;
+  --etms-tone-cyan-bg: #123340;
 }
 
 $bg-main: var(--etms-bg-app);

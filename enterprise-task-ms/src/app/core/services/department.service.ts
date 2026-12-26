@@ -32,7 +32,7 @@ export class DepartmentService {
     return [
       { label: 'Tổng phòng ban', value: departments.length, helper: 'Phòng ban bạn được xem' },
       { label: 'Nhân sự', value: totalMembers, helper: 'Tổng thành viên đang phân bổ' },
-      { label: 'Task đang mở', value: activeTasks, helper: 'Chưa hoàn thành, đóng hoặc hủy' },
+      { label: 'Đang mở', value: activeTasks, helper: 'Chưa hoàn thành, đóng hoặc hủy' },
       { label: 'Trễ hạn', value: overdueTasks, helper: 'Đang mở và đã quá hạn' },
       { label: 'Đã hoàn tất', value: completedTasks, helper: 'Đã hoàn thành hoặc đã đóng' }
     ];

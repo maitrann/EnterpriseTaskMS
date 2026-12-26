@@ -269,10 +269,10 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
             drawer = await OpenAsync("Việc phòng Kế toán"); // assigned from another department: may do the work
             await Button(drawer, "Nhận việc").ClickAsync();
             await Assertions.Expect(drawer.Locator(".header-topline")).ToContainTextAsync("Đang xử lý");
-            await Button(drawer, "X").ClickAsync();
+            await Button(drawer, "Đóng cửa sổ").ClickAsync();
             drawer = await OpenAsync("Việc đã xong");
             await Assertions.Expect(Button(drawer, "Xác nhận")).ToBeDisabledAsync();
-            await Button(drawer, "X").ClickAsync();
+            await Button(drawer, "Đóng cửa sổ").ClickAsync();
             drawer = await OpenAsync("Việc phòng CNTT");
             await Assertions.Expect(Button(drawer, "Chuyển người xử lý")).ToHaveCountAsync(0);
             await Assertions.Expect(drawer.Locator(".subtask-item")).ToContainTextAsync("Nhân Viên Hai");
