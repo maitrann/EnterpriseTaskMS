@@ -245,3 +245,30 @@
     width: 100%;
   }
 }
+
+/* The details can take a moment to arrive: mark the card that was clicked. */
+.card {
+  position: relative;
+}
+
+.card.is-opening::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 3px solid var(--etms-primary);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: etms-spin 0.8s linear infinite;
+}
+
+.card.is-opening > * {
+  opacity: 0.45;
+}
+
+@keyframes etms-spin {
+  to { transform: rotate(360deg); }
+}

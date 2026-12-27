@@ -1,4 +1,4 @@
-import { DestroyRef, inject, signal } from '@angular/core';
+import { DestroyRef, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,6 +16,9 @@ export class ServerListState<T> {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly query = signal<Record<string, string>>({});
+  /** Waiting with nothing to show yet; a refresh of the same page keeps its rows on screen. */
+  readonly empty = computed(() => this.loading() && !this.items().length);
+  private loadedQuery = '';
   private ticket = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private disposed = false;
@@ -42,13 +45,15 @@ export class ServerListState<T> {
   }
   search(value: string) { clearTimeout(this.timer); this.timer = setTimeout(() => this.change({ search: value.trim() || null }), 300); }
   async reload() {
-    const ticket = ++this.ticket; this.loading.set(true); this.error.set(''); this.items.set([]);
+    const ticket = ++this.ticket; this.loading.set(true); this.error.set('');
+    const key = JSON.stringify(this.query()); if (key !== this.loadedQuery) this.items.set([]);
+    this.loadedQuery = key;
     try {
       const result = await firstValueFrom(this.http.get<ListPage<T>>(`${API_BASE_URL}/${this.path}`, { params: new HttpParams({ fromObject: this.query() }) }));
       if (ticket !== this.ticket || this.disposed) return;
       if (result.total > 0 && this.page() > Math.ceil(result.total / this.pageSize())) { this.change({ page: Math.ceil(result.total / this.pageSize()) }); return; }
       this.total.set(result.total); const items = this.map(result.items); this.items.set(items); this.onLoaded?.(items);
-    } catch { if (ticket === this.ticket && !this.disposed) { this.total.set(0); this.error.set('Không thể tải danh sách. Vui lòng thử lại.'); } }
+    } catch { if (ticket === this.ticket && !this.disposed) { this.items.set([]); this.total.set(0); this.error.set('Không thể tải danh sách. Vui lòng thử lại.'); } }
     finally { if (ticket === this.ticket && !this.disposed) this.loading.set(false); }
   }
 }

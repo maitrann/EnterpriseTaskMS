@@ -33,6 +33,7 @@ export class AdminDepartmentsComponent {
   readonly includeInactive = signal(true);
   readonly editingDepartmentId = signal<number | null>(null);
   readonly isSaving = signal(false);
+  readonly isLoading = signal(false);
   readonly actionMessage = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
@@ -81,9 +82,14 @@ export class AdminDepartmentsComponent {
   }
 
   async reloadDepartments() {
-    await this.departmentService.loadAdminList(this.includeInactive());
-    await this.departmentService.loadAdminTree(this.includeInactive());
-    this.ensureCompanyDefault();
+    this.isLoading.set(true);
+    try {
+      await this.departmentService.loadAdminList(this.includeInactive());
+      await this.departmentService.loadAdminTree(this.includeInactive());
+      this.ensureCompanyDefault();
+    } finally {
+      this.isLoading.set(false);
+    }
   }
 
   async loadManagerOptions() {

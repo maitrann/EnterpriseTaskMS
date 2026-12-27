@@ -1,5 +1,6 @@
 import { ServerListState } from '../../shared/ui/server-list-controls/server-list-state';
 import { ServerListControlsComponent, ServerListPagerComponent } from '../../shared/ui/server-list-controls/server-list-controls.component';
+import { SkeletonComponent } from '../../shared/ui/skeleton/skeleton.component';
 import { Project } from '../../core/models/project.model';
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
@@ -15,7 +16,7 @@ import { TaskDetailDrawerComponent } from '../task/components/task-detail-drawer
 @Component({
   selector: 'app-project',
   standalone: true,
-  imports: [CommonModule, RouterModule, TaskDetailDrawerComponent, ServerListControlsComponent, ServerListPagerComponent],
+  imports: [CommonModule, RouterModule, TaskDetailDrawerComponent, ServerListControlsComponent, ServerListPagerComponent, SkeletonComponent],
   templateUrl: './project.component.html',
   styleUrl: './project.component.scss'
 })
@@ -40,6 +41,7 @@ export class ProjectComponent {
   readonly tasksError = signal('');
   readonly openError = signal('');
   private taskTicket = 0;
+  private tasksProjectId: EntityId | null = null;
   private seenRevision = this.taskService.listRevision();
 
   readonly summaryCards = computed(() => {
@@ -70,15 +72,18 @@ export class ProjectComponent {
 
   async loadTasks(projectId: EntityId) {
     const ticket = ++this.taskTicket;
+    const refresh = projectId === this.tasksProjectId;
+    this.tasksProjectId = projectId;
     this.tasksLoading.set(true);
     this.tasksError.set('');
-    this.projectTasks.set([]);
+    if (!refresh) this.projectTasks.set([]);
     try {
       const page = await this.taskService.getPage({ page: 1, pageSize: 100, projectId: String(projectId), sort: 'dueDate', direction: 'asc' });
       if (ticket !== this.taskTicket) return;
       this.projectTasks.set(page.items);
       this.tasksTotal.set(page.total);
     } catch {
+      if (ticket === this.taskTicket) this.projectTasks.set([]);
       if (ticket === this.taskTicket) this.tasksError.set('Không thể tải công việc của dự án. Vui lòng thử lại.');
     } finally {
       if (ticket === this.taskTicket) this.tasksLoading.set(false);

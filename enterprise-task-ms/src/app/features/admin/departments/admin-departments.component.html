@@ -9,11 +9,11 @@
     </div>
 
     <div class="ds-action-row">
-      <button class="ds-action primary" type="button" (click)="reloadDepartments()">Tải lại</button>
+      <button class="ds-action primary" type="button" (click)="reloadDepartments()" [disabled]="isLoading()" [attr.aria-busy]="isLoading() || null">Tải lại</button>
     </div>
   </section>
 
-  <section class="summary-strip">
+  <section class="summary-strip" [class.is-loading]="isLoading() && !departments().length">
     <article class="ds-metric-card surface-card-muted">
       <span>Tổng phòng ban</span>
       <strong>{{ departments().length }}</strong>
@@ -113,7 +113,7 @@
     </div>
 
     <div class="form-actions">
-      <button class="ds-action primary" type="button" (click)="saveDepartment()" [disabled]="isSaving()">
+      <button class="ds-action primary" type="button" (click)="saveDepartment()" [disabled]="isSaving()" [attr.aria-busy]="isSaving() || null">
         {{ editingDepartmentId() ? 'Cập nhật phòng ban' : 'Tạo phòng ban' }}
       </button>
     </div>
@@ -133,6 +133,7 @@
     <p-table
       styleClass="admin-prime-table"
       [value]="departments()"
+      [loading]="isLoading()"
       [paginator]="true"
       [rows]="10"
       [rowsPerPageOptions]="[10, 20, 50]"
@@ -190,7 +191,7 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="6" class="empty-table">Không có phòng ban phù hợp.</td>
+          <td colspan="6" class="empty-table">{{ isLoading() ? 'Đang tải phòng ban...' : 'Không có phòng ban phù hợp.' }}</td>
         </tr>
       </ng-template>
     </p-table>

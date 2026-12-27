@@ -21,7 +21,7 @@
     </div>
   </section>
 
-  <section class="summary-grid">
+  <section class="summary-grid" [class.is-loading]="list.empty()">
     <article class="summary-card surface-card-muted" *ngFor="let item of summaryCards()">
       <span>{{ item.label }}</span>
       <strong>{{ item.value }}</strong>
@@ -29,7 +29,7 @@
     </article>
   </section>
 
-  <section class="status-strip">
+  <section class="status-strip" [class.is-loading]="list.empty()">
     <article class="status-card" *ngFor="let bucket of statusBuckets()" [ngClass]="'tone-' + bucket.tone">
       <span>{{ bucket.label }}</span>
       <strong>{{ bucket.count }}</strong>
@@ -70,12 +70,13 @@
     </label>
 
     <div class="filter-actions">
-      <span class="ui-pill ui-pill-info">{{ list.total() }} kết quả</span>
+      <span class="ui-pill ui-pill-info">{{ list.empty() ? 'Đang tải...' : list.total() + ' kết quả' }}</span>
       <button class="ui-button-ghost" type="button" (click)="clearFilters()">Xóa lọc</button>
     </div>
   </section>
 
   <section class="request-list">
+    <app-skeleton *ngIf="list.empty()" [height]="210" />
     <article class="request-card surface-card" *ngFor="let request of filteredRequests()">
       <div class="card-head">
         <div class="title-block">
@@ -256,7 +257,7 @@
 
     <div class="modal-actions">
       <button class="ui-button-ghost" type="button" (click)="closeCreateModal()">Đóng</button>
-      <button class="ui-button-primary" type="button" [disabled]="saving()" (click)="createRequest()">{{ saving() ? 'Đang lưu...' : 'Lưu phiếu' }}</button>
+      <button class="ui-button-primary" type="button" [disabled]="saving()" [attr.aria-busy]="saving() || null" (click)="createRequest()">{{ saving() ? 'Đang lưu...' : 'Lưu phiếu' }}</button>
     </div>
   </section>
 </div>
@@ -286,7 +287,7 @@
 
     <div class="modal-actions">
       <button class="ui-button-ghost" type="button" (click)="closeAssignModal()">Đóng</button>
-      <button class="ui-button-primary" type="button" [disabled]="saving()" (click)="assignOwner()">{{ saving() ? 'Đang lưu...' : 'Lưu phân công' }}</button>
+      <button class="ui-button-primary" type="button" [disabled]="saving()" [attr.aria-busy]="saving() || null" (click)="assignOwner()">{{ saving() ? 'Đang lưu...' : 'Lưu phân công' }}</button>
     </div>
   </section>
 </div>
@@ -416,7 +417,7 @@
 
     <div class="modal-actions">
       <button class="ui-button-ghost" type="button" (click)="closeStatusModal()">Đóng</button>
-      <button class="ui-button-primary" type="button" [disabled]="saving()" (click)="saveStatusUpdate()">{{ saving() ? 'Đang lưu...' : 'Lưu trạng thái' }}</button>
+      <button class="ui-button-primary" type="button" [disabled]="saving()" [attr.aria-busy]="saving() || null" (click)="saveStatusUpdate()">{{ saving() ? 'Đang lưu...' : 'Lưu trạng thái' }}</button>
     </div>
   </section>
 </div>

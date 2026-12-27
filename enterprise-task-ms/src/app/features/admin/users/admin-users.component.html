@@ -9,11 +9,11 @@
     </div>
 
     <div class="ds-action-row">
-      <button class="ds-action primary" type="button" (click)="reloadUsers()" [disabled]="isLoading()">Tải lại</button>
+      <button class="ds-action primary" type="button" (click)="reloadUsers()" [disabled]="isLoading()" [attr.aria-busy]="isLoading() || null">Tải lại</button>
     </div>
   </section>
 
-  <section class="summary-strip">
+  <section class="summary-strip" [class.is-loading]="isLoading() && !users().length">
     <article class="ds-metric-card surface-card-muted">
       <span>Tổng người dùng</span>
       <strong>{{ totalItems() }}</strong>
@@ -185,7 +185,7 @@
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="5" class="empty-table">Không có người dùng phù hợp với bộ lọc hiện tại.</td>
+          <td colspan="5" class="empty-table">{{ isLoading() ? 'Đang tải người dùng...' : 'Không có người dùng phù hợp với bộ lọc hiện tại.' }}</td>
         </tr>
       </ng-template>
     </p-table>

@@ -14,6 +14,7 @@ import { getTaskDueLabel, getTaskDueState } from '../../../../core/utils/task-du
 export class TaskCardComponent {
   @Input() task!: Task;
   @Input() canEdit = true;
+  @Input() opening = false;
   @Input() assigneeLabel = 'Chưa phân công';
 
   @Output() open = new EventEmitter<Task>();

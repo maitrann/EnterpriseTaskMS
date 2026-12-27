@@ -5,6 +5,10 @@
     <p class="audit-error" role="alert">{{ error() }}</p>
   }
 
+  @if (loading() && groups().length === 0) {
+    <p class="audit-empty loading-note" role="status">Đang tải lịch sử…</p>
+  }
+
   @if (!loading() && !error() && groups().length === 0) {
     <p class="audit-empty">Chưa có thay đổi nào được ghi nhận.</p>
   }
@@ -31,7 +35,7 @@
   </ol>
 
   @if (hasMore()) {
-    <button type="button" class="audit-more" (click)="loadMore()" [disabled]="loading()">
+    <button type="button" class="audit-more" (click)="loadMore()" [disabled]="loading()" [attr.aria-busy]="loading() || null">
       {{ loading() ? 'Đang tải…' : 'Xem thêm' }}
     </button>
   }

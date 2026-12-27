@@ -8,7 +8,7 @@
       </p>
     </div>
 
-    <div class="hero-summary ds-grid-3">
+    <div class="hero-summary ds-grid-3" [class.is-loading]="list.empty()">
       <article class="ds-metric-card surface-card-muted" *ngFor="let card of summaryCards()">
         <span>{{ card.label }}</span>
         <strong>{{ card.value }}</strong>
@@ -41,9 +41,11 @@
         <strong>{{ project.name }}</strong>
         <small>{{ project.taskCount ? project.taskCount + ' công việc' : 'Chưa có công việc' }}{{ project.progress === null ? '' : ' · ' + project.progress + '%' }}</small>
       </button>
+      <div class="skeleton-stack" *ngIf="list.empty()"><app-skeleton [count]="5" [height]="72" /></div>
       <app-server-list-pager [state]="list" />
     </aside>
 
+    <div class="project-detail" *ngIf="list.empty()"><app-skeleton [count]="3" [height]="140" /></div>
     <main class="project-detail" *ngIf="selectedProject() as project">
       <section class="detail-header surface-card">
         <div class="detail-title">
@@ -100,7 +102,7 @@
         </header>
 
         <div aria-live="polite">
-          <p class="ds-muted-text" *ngIf="tasksLoading()">Đang tải công việc của dự án...</p>
+          <p class="ds-muted-text loading-note" *ngIf="tasksLoading()">Đang tải công việc của dự án...</p>
           <div class="ds-load-error" role="alert" *ngIf="tasksError()">
             <span>{{ tasksError() }}</span>
             <button class="ds-action" type="button" (click)="loadTasks(project.id)">Thử lại</button>
@@ -108,6 +110,7 @@
           <div class="ds-load-error" role="alert" *ngIf="openError()">{{ openError() }}</div>
         </div>
 
+        <div class="skeleton-stack" *ngIf="tasksLoading() && !projectTasks().length"><app-skeleton [count]="4" [height]="48" /></div>
         <div class="task-table" *ngIf="projectTasks().length">
           <button class="task-row" type="button" *ngFor="let task of projectTasks()" (click)="openTask(task)">
             <span class="task-code">{{ task.code }}</span>

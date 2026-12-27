@@ -1,4 +1,4 @@
-<article class="card" [class.card-overdue]="isOverdueHighlight" (click)="openDetail()">
+<article class="card" [class.card-overdue]="isOverdueHighlight" [class.is-opening]="opening" [attr.aria-busy]="opening || null" (click)="openDetail()">
   <div class="card-topline">
     <span class="priority" [ngClass]="'priority-' + task.priorityId">{{ priorityLabel }}</span>
     <span class="task-code" [title]="task.code || ('#' + task.id)">{{ task.code || ('#' + task.id) }}</span>

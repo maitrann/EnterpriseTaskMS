@@ -80,7 +80,7 @@
       </tr>
     </ng-template>
     <ng-template pTemplate="emptymessage">
-      <tr><td colspan="6">Không có bản ghi nào trong khoảng thời gian đã chọn.</td></tr>
+      <tr><td colspan="6">{{ loading() ? 'Đang tải nhật ký...' : 'Không có bản ghi nào trong khoảng thời gian đã chọn.' }}</td></tr>
     </ng-template>
   </p-table>
   </div>

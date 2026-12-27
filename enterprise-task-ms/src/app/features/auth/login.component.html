@@ -41,7 +41,7 @@
 
       <div class="error-box" role="alert" *ngIf="errorMessage()">{{ errorMessage() }}</div>
 
-      <button class="primary-btn" type="submit" [disabled]="isSubmitting()">{{ isSubmitting() ? 'Đang đăng nhập...' : 'Đăng nhập vào dashboard' }}</button>
+      <button class="primary-btn" type="submit" [disabled]="isSubmitting()" [attr.aria-busy]="isSubmitting() || null">{{ isSubmitting() ? 'Đang đăng nhập...' : 'Đăng nhập vào dashboard' }}</button>
     </form>
   </section>
 </div>

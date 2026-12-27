@@ -1,7 +1,7 @@
 <section aria-label="Bình luận công việc" class="comments">
   <h3>Phản hồi xử lý</h3>
   <p>Bình luận công khai chỉ dành cho người có quyền xem công việc. Ghi chú nội bộ có phạm vi hẹp hơn.</p>
-  <p *ngIf="loading()" role="status">Đang tải bình luận…</p>
+  <p class="loading-note" *ngIf="loading()" role="status">Đang tải bình luận…</p>
   <p *ngIf="notice()" role="status">{{ notice() }}</p>
   <p *ngIf="error()" role="alert">{{ error() }} <button type="button" (click)="load()">Tải lại bình luận</button></p>
   <ng-container *ngIf="page() as result">
@@ -36,7 +36,7 @@
         <label for="task-comment-mention-search">Tìm người được nhắc</label>
         <input id="task-comment-mention-search" type="search" maxlength="100" [ngModel]="search()" (ngModelChange)="search.set($event)" />
         <button type="button" (click)="findCandidates()" [disabled]="candidateLoading()">Tìm người</button>
-        <p *ngIf="candidateLoading()" role="status">Đang tìm người…</p>
+        <p class="loading-note" *ngIf="candidateLoading()" role="status">Đang tìm người…</p>
         <p *ngIf="candidateError()" role="alert">{{ candidateError() }}</p>
         <p *ngIf="!candidateLoading() && !candidates().length">Chưa có kết quả. Chọn “Tìm người” để tải danh sách.</p>
         <label *ngFor="let user of candidates()" class="candidate"><input type="checkbox" [checked]="isSelected(user.id)" (change)="select(user)" />{{ user.name ?? 'Người dùng' }}</label>
@@ -45,7 +45,7 @@
         <div><button *ngFor="let user of selected()" type="button" (click)="select(user)">Bỏ nhắc {{ user.name ?? 'Người dùng' }}</button></div>
       </details>
       <p>{{ draft().length }}/10000 ký tự · Không hỗ trợ định dạng HTML.</p>
-      <button type="button" [disabled]="posting() || !draft().trim() || draft().length > 10000" (click)="send()">{{ posting() ? 'Đang gửi…' : 'Gửi phản hồi' }}</button>
+      <button type="button" [attr.aria-busy]="posting() || null" [disabled]="posting() || !draft().trim() || draft().length > 10000" (click)="send()">{{ posting() ? 'Đang gửi…' : 'Gửi phản hồi' }}</button>
     </fieldset>
   </ng-container>
 </section>
