@@ -15,7 +15,7 @@
     <button class="close-btn" type="button" (click)="closeDrawer()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
   </header>
 
-  <p role="status" *ngIf="busy()">Đang lưu thao tác...</p>
+  <p class="saving-note" role="status" *ngIf="busy()">Đang lưu thao tác...</p>
   <div class="drawer-body" [attr.inert]="busy() ? '' : null">
     <section class="detail-section surface-card-muted" *ngIf="canArchive()">
       <button type="button" class="ui-button-ghost" *ngIf="task.statusId === 6" (click)="reopenTask()">Mở lại công việc</button>
@@ -347,7 +347,7 @@
         </div>
       </div>
 
-      <app-task-activity-timeline [activities]="taskActivities()"></app-task-activity-timeline>
+      <app-task-activity-timeline [activities]="taskActivities()" [people]="knownUsers()"></app-task-activity-timeline>
       <app-task-audit-timeline #auditTimeline [taskId]="task.id"></app-task-audit-timeline>
     </section>
   </div>

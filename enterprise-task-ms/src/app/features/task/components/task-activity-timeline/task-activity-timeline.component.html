@@ -5,13 +5,13 @@
 
       <div class="activity-content">
         <div class="activity-main">
-          <strong>Người dùng {{ activity.userId }}</strong>
+          <strong>{{ actorName(activity) }}</strong>
           <span>{{ getActionText(activity) }}</span>
         </div>
 
         <div class="activity-change" *ngIf="activity.oldValue || activity.newValue">
           <span>{{ displayValue(activity, activity.oldValue) || 'Trước đó' }}</span>
-          <span class="change-arrow">-></span>
+          <span class="change-arrow">→</span>
           <span>{{ displayValue(activity, activity.newValue) || 'Giá trị mới' }}</span>
         </div>
 

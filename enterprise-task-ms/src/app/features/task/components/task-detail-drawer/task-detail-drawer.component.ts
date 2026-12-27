@@ -89,7 +89,7 @@ export class TaskDetailDrawerComponent {
   async refreshCommentActivities() { await this.taskService.refreshActivities(this.task.id); await this.auditTimeline?.refresh(); }
   readonly taskActivities = () => this.taskService.getActivitiesByTaskId(this.task.id);
   /** The staff list may hold only the reader, so add the people already on the task. */
-  private readonly knownUsers = computed(() => {
+  readonly knownUsers = computed(() => {
     const users = this.options()?.users ?? [];
     return [...users, ...(this.current()?.people ?? []).filter((person) => !users.some((user) => user.id === person.id))];
   });

@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, Input, signal } from '@angular/core';
 
+import { TaskMemberOption } from '../../../../core/models/task-form.model';
 import { TaskActivity } from '../../../../core/models/task-activity.model';
 
 @Component({
@@ -15,6 +16,8 @@ export class TaskActivityTimelineComponent {
     this._activities.set(value ?? []);
   }
 
+  @Input() people: TaskMemberOption[] = [];
+
   private readonly _activities = signal<TaskActivity[]>([]);
 
   readonly activitiesSorted = computed(() =>
@@ -23,6 +26,11 @@ export class TaskActivityTimelineComponent {
         new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime()
     )
   );
+
+  actorName(activity: TaskActivity) {
+    if (!activity.userId) return 'Hệ thống';
+    return this.people.find((person) => person.id === activity.userId)?.label ?? 'Người khác';
+  }
 
   getActionText(activity: TaskActivity) {
     switch (activity.actionType) {
@@ -85,12 +93,16 @@ export class TaskActivityTimelineComponent {
     const hours = Math.floor(diff / 3600000);
     const days = Math.floor(diff / 86400000);
 
+    if (minutes < 1) {
+      return 'vừa xong';
+    }
+
     if (minutes < 60) {
-      return `${minutes}m trước`;
+      return `${minutes} phút trước`;
     }
 
     if (hours < 24) {
-      return `${hours}h trước`;
+      return `${hours} giờ trước`;
     }
 
     return `${days} ngày trước`;
