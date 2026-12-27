@@ -25,7 +25,7 @@ import {
   CustomSelectOption
 } from '../../../../shared/ui/custom-select/custom-select.component';
 import { TaskCardComponent } from '../task-card/task-card.component';
-import { SkeletonComponent } from '../../../../shared/ui/skeleton/skeleton.component';
+import { LoadingPanelComponent } from '../../../../shared/ui/loading-panel/loading-panel.component';
 import { TaskCreateModalComponent } from '../task-create-modal/task-create-modal.component';
 import { TaskDetailDrawerComponent } from '../task-detail-drawer/task-detail-drawer.component';
 import { TaskEditModalComponent } from '../task-edit-modal/task-edit-modal.component';
@@ -41,7 +41,7 @@ import { TaskEditModalComponent } from '../task-edit-modal/task-edit-modal.compo
     TaskCreateModalComponent,
     TaskDetailDrawerComponent,
     TaskEditModalComponent,
-    SkeletonComponent
+    LoadingPanelComponent
   ],
   templateUrl: './task-board.component.html',
   styleUrl: './task-board.component.scss'

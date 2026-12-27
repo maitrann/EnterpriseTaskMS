@@ -427,9 +427,9 @@
   position: fixed;
   inset: 0 0 auto;
   z-index: 2000;
-  height: 3px;
+  height: 4px;
   overflow: hidden;
-  background: var(--etms-primary-soft);
+  background: var(--etms-track);
   pointer-events: none;
 }
 
@@ -443,33 +443,16 @@
   animation: etms-bar 1.1s ease-in-out infinite;
 }
 
-.ds-skeleton,
+/* Figures that are not known yet: dots instead of a misleading 0. */
 .is-loading strong {
-  background: linear-gradient(90deg, var(--etms-track) 25%, var(--etms-surface-muted) 50%, var(--etms-track) 75%);
-  background-size: 200% 100%;
-  animation: etms-shimmer 1.4s linear infinite;
+  font-size: 0 !important;
 }
 
-.ds-skeleton {
-  display: block;
-  width: 100%;
-  border-radius: var(--etms-radius-md);
-  opacity: 0.6;
-}
-
-.skeleton-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* Figures that are not known yet: a block instead of a misleading 0. */
-.is-loading strong {
-  align-self: flex-start;
-  min-width: 48px;
-  border-radius: 8px;
-  color: transparent !important;
-  user-select: none;
+.is-loading strong::after {
+  content: '…';
+  color: var(--etms-text-muted);
+  font-size: 1.3rem;
+  line-height: 1;
 }
 
 .loading-note {
@@ -483,8 +466,8 @@ button[aria-busy='true']::before {
   content: '';
   flex: 0 0 auto;
   display: inline-block;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
@@ -497,11 +480,9 @@ button[aria-busy='true']::before {
 }
 
 @keyframes etms-bar { from { left: -40%; } to { left: 100%; } }
-@keyframes etms-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes etms-spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
   .app-loading-bar::before { width: 100%; animation: none; }
-  .ds-skeleton, .is-loading strong { animation: none; }
   .loading-note::before, button[aria-busy='true']::before { animation-duration: 2.4s; }
 }

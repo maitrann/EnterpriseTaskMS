@@ -1,4 +1,4 @@
-import { SkeletonComponent } from '../../shared/ui/skeleton/skeleton.component';
+import { LoadingPanelComponent } from '../../shared/ui/loading-panel/loading-panel.component';
 import { CommonModule, DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
@@ -10,7 +10,7 @@ import { DepartmentService } from '../../core/services/department.service';
 @Component({
   standalone: true,
   selector: 'app-dashboard',
-  imports: [CommonModule, RouterModule, DatePipe, SkeletonComponent],
+  imports: [CommonModule, RouterModule, DatePipe, LoadingPanelComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss'
 })

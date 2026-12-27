@@ -21,7 +21,7 @@
     </div>
   </section>
 
-  <section class="summary-grid" [class.is-loading]="list.empty()">
+  <section class="summary-grid" *ngIf="!list.empty()">
     <article class="summary-card surface-card-muted" *ngFor="let item of summaryCards()">
       <span>{{ item.label }}</span>
       <strong>{{ item.value }}</strong>
@@ -29,7 +29,7 @@
     </article>
   </section>
 
-  <section class="status-strip" [class.is-loading]="list.empty()">
+  <section class="status-strip" *ngIf="!list.empty()">
     <article class="status-card" *ngFor="let bucket of statusBuckets()" [ngClass]="'tone-' + bucket.tone">
       <span>{{ bucket.label }}</span>
       <strong>{{ bucket.count }}</strong>
@@ -76,7 +76,7 @@
   </section>
 
   <section class="request-list">
-    <app-skeleton *ngIf="list.empty()" [height]="210" />
+    <app-loading-panel class="surface-card" *ngIf="list.empty()" label="Đang tải yêu cầu..." />
     <article class="request-card surface-card" *ngFor="let request of filteredRequests()">
       <div class="card-head">
         <div class="title-block">
