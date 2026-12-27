@@ -3,13 +3,14 @@ import { Component } from '@angular/core';
 import { RouterModule } from '@angular/router';
 
 import { AuthService } from '../../core/services/auth.service';
+import { canReadReports } from '../../core/guards/report-reader.guard';
 import { canReadAuditLog } from '../../core/guards/audit-reader.guard';
 
 interface MenuGroup {
   title: string;
   adminOnly?: boolean;
   auditOnly?: boolean;
-  items: { label: string; icon: string; route: string }[];
+  items: { label: string; icon: string; route: string; reportOnly?: boolean }[];
 }
 
 @Component({
@@ -25,6 +26,7 @@ interface MenuGroup {
 export class SidebarComponent {
   constructor(public readonly authService: AuthService) {}
 
+  canReport(): boolean { return canReadReports(this.authService); }
   canAudit(): boolean { return canReadAuditLog(this.authService); }
 
   readonly menuGroups: MenuGroup[] = [
@@ -33,7 +35,8 @@ export class SidebarComponent {
       items: [
         { label: 'Tổng quan', icon: 'pi-chart-bar', route: '/dashboard' },
         { label: 'Dự án', icon: 'pi-folder', route: '/projects' },
-        { label: 'Công việc', icon: 'pi-check-square', route: '/tasks' }
+        { label: 'Công việc', icon: 'pi-check-square', route: '/tasks' },
+        { label: 'Báo cáo', icon: 'pi-chart-line', route: '/reports', reportOnly: true }
       ]
     },
     {

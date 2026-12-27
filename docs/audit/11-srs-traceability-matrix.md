@@ -1,5 +1,7 @@
 > P2-01 update (2026-10-28): authorized paged plain-text comments, internal visibility, same-visibility replies and eligible deduped mentions with atomic DB events are implemented. See [verification and deployment limits](../progress/P2-01.md). Migration 0007 passed local empty/upgrade checks and is applied to the existing Supabase DB (last 0007, pending []); live backend read smoke passes.
 
+> **Current status is in [docs/STATUS.md](../STATUS.md)** (updated 2026-12-27). Status notes below are historical; goals and acceptance criteria still apply.
+
 # Prompt 11 - SRS Traceability Matrix and Gap Report
 
 > P1-06 update (2026-10-21): DB-owned checklist integrity, parent rollup/suggestion, manual/auto mode and rollback/concurrency evidence now exist. See [P1-06 contracts and limits](../progress/P1-06.md). Older missing-aggregate findings are superseded.

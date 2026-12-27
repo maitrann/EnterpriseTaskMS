@@ -3,8 +3,9 @@
     <section class="menu-group" *ngFor="let group of menuGroups" [hidden]="(group.adminOnly && !authService.isAdmin()) || (group.auditOnly && !canAudit())">
       <p class="group-title">{{ group.title }}</p>
 
+      <ng-container *ngFor="let item of group.items">
       <a
-        *ngFor="let item of group.items"
+        *ngIf="!item.reportOnly || canReport()"
         class="menu-item"
         [routerLink]="item.route"
         routerLinkActive="active"
@@ -13,6 +14,7 @@
         <i class="pi" [ngClass]="item.icon" aria-hidden="true"></i>
         <span>{{ item.label }}</span>
       </a>
+      </ng-container>
     </section>
   </nav>
 </aside>

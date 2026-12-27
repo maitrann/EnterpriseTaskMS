@@ -1,0 +1,92 @@
+<div class="ds-page report">
+  <section class="ds-hero surface-card hero">
+    <div>
+      <p class="ds-hero-kicker">Báo cáo</p>
+      <h2 class="ds-hero-title">Công việc theo thời gian, phòng ban và người xử lý</h2>
+      <p class="ds-muted-text">Chỉ gồm công việc bạn được phép xem, không gồm công việc đã lưu trữ.</p>
+    </div>
+    <button class="ui-button-primary" type="button" [disabled]="exporting() || !!invalid() || !report()" [attr.aria-busy]="exporting() || null" (click)="download()">
+      {{ exporting() ? 'Đang tạo tệp...' : 'Xuất Excel' }}
+    </button>
+  </section>
+
+  <section class="surface-card filters" aria-label="Phạm vi báo cáo">
+    <div class="presets" role="group" aria-label="Chọn nhanh khoảng thời gian">
+      @for (item of presets; track item.key) {
+        <button type="button" [class.active]="activePreset() === item.key" [attr.aria-pressed]="activePreset() === item.key" (click)="usePreset(item.key)">{{ item.label }}</button>
+      }
+    </div>
+    <div class="filter-row">
+      <label>Từ ngày<input type="date" [value]="query().from" (change)="change({ from: $any($event.target).value })" /></label>
+      <label>Đến ngày<input type="date" [value]="query().to" (change)="change({ to: $any($event.target).value })" /></label>
+      <label>Phòng ban
+        <select (change)="change({ departmentId: $any($event.target).value || null })">
+          <option value="" [selected]="!query().departmentId">Tất cả</option>
+          @for (item of departments(); track item.id) { <option [value]="item.id" [selected]="query().departmentId === '' + item.id">{{ item.label }}</option> }
+        </select>
+      </label>
+    </div>
+  </section>
+
+  @if (invalid() || exportError()) { <p class="ds-load-error" role="alert">{{ invalid() || exportError() }}</p> }
+  @if (error()) { <p class="ds-load-error" role="alert">{{ error() }} <button class="ds-action" type="button" (click)="load()">Thử lại</button></p> }
+  @if (loading() && !report()) { <app-loading-panel class="surface-card" label="Đang tổng hợp báo cáo..." /> }
+
+  @if (report(); as data) {
+    <div class="results" [class.stale]="loading()" [attr.aria-busy]="loading() || null">
+      <section class="cards">
+        @for (card of cards(); track card.label) {
+          <article class="stat-card">
+            <span class="stat-icon" [class]="'stat-icon stat-' + card.tone" aria-hidden="true"><i [class]="'pi ' + card.icon"></i></span>
+            <div class="stat-copy"><span>{{ card.label }}</span><strong>{{ card.value }}</strong><small>{{ card.helper }}</small></div>
+          </article>
+        }
+      </section>
+
+      @if (nothing()) {
+        <p class="ds-empty-state">Không có công việc nào trong phạm vi này. Hãy thử khoảng thời gian dài hơn hoặc phòng ban khác.</p>
+      } @else {
+        <section class="surface-card panel">
+          <div class="ds-panel-head">
+            <div><h3>{{ data.interval === 'month' ? 'Tạo mới và hoàn thành theo tháng' : 'Tạo mới và hoàn thành theo tuần' }}</h3>
+              <p>Cột hoàn thành thấp hơn cột tạo mới nghĩa là việc đang dồn lại.</p></div>
+            <div class="legend" aria-hidden="true"><span class="created">Tạo mới</span><span class="completed">Hoàn thành</span></div>
+          </div>
+          <ol class="chart">
+            @for (item of data.trend; track item.start) {
+              <li [title]="periodLabel(item) + ': tạo ' + item.created + ', hoàn thành ' + item.completed">
+                <span class="sr-only">{{ periodLabel(item) }}: tạo mới {{ item.created }}, hoàn thành {{ item.completed }}</span>
+                <div class="bars" aria-hidden="true">
+                  <span class="bar created" [style.height.%]="height(item.created)"><b>{{ item.created || '' }}</b></span>
+                  <span class="bar completed" [style.height.%]="height(item.completed)"><b>{{ item.completed || '' }}</b></span>
+                </div>
+                <small aria-hidden="true">{{ axisLabel(item) }}</small>
+              </li>
+            }
+          </ol>
+        </section>
+
+        @for (table of [{ title: 'Theo phòng ban', first: 'Phòng ban', rows: data.departments, people: false }, { title: 'Theo người xử lý', first: 'Người xử lý', rows: data.people, people: true }]; track table.title) {
+          <section class="surface-card panel">
+            <div class="ds-panel-head"><div><h3>{{ table.title }}</h3><p>Đang mở và đang trễ tính đến hôm nay; các cột khác tính trong khoảng đã chọn.@if (!table.people && partial()) { Với phòng ban bạn không phụ trách, chỉ tính những việc có bạn tham gia. }</p></div></div>
+            <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="table.title">
+              <table>
+                <thead><tr><th scope="col">{{ table.first }}</th><th scope="col">Tạo mới</th><th scope="col">Hoàn thành</th><th scope="col">Đúng hạn</th><th scope="col">Trễ hạn</th><th scope="col">Tỷ lệ đúng hạn</th><th scope="col">Đang mở</th><th scope="col">Đang trễ</th></tr></thead>
+                <tbody>
+                  @for (row of table.rows; track row.id) {
+                    <tr>
+                      <th scope="row">{{ row.name }}@if (table.people && row.departmentName) { <small>{{ row.departmentName }}</small> }</th>
+                      <td>{{ row.figures.created }}</td><td>{{ row.figures.completed }}</td><td>{{ row.figures.onTime }}</td><td>{{ row.figures.late }}</td>
+                      <td><span class="rate" [class.none]="row.figures.onTimeRate === null">{{ rate(row.figures) }}</span></td>
+                      <td>{{ row.figures.open }}</td><td [class.bad]="row.figures.overdue">{{ row.figures.overdue }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+      }
+    </div>
+  }
+</div>

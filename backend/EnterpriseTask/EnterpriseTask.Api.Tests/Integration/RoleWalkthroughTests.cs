@@ -284,6 +284,7 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
                 await Assertions.Expect(Card(title)).ToContainTextAsync("Sửa bởi " + current);
             }
             string[] everyone = ["/dashboard", "/projects", "/tasks", "/departments", "/inter-department-requests"];
+            string[] leaders = ["/dashboard", "/projects", "/tasks", "/reports", "/departments", "/inter-department-requests"];
 
             page = await SignInAsync("watcher");
             await VisitMenuAsync("watcher", everyone);
@@ -326,7 +327,7 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
             await Assertions.Expect(drawer.Locator("h2")).ToContainTextAsync("bản sao");
 
             page = await SignInAsync("manager");
-            await VisitMenuAsync("manager", [.. everyone, "/admin/audit"]);
+            await VisitMenuAsync("manager", [.. leaders, "/admin/audit"]);
             await page.GotoAsync(frontOrigin + "/tasks?view=all");
             await SaveEditAsync("Việc phòng Kế toán"); // a department granted on top of the manager's own
             drawer = await OpenAsync("Việc phòng CNTT");
@@ -334,14 +335,14 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
             await Assertions.Expect(drawer.Locator(".extension-status").First).ToHaveTextAsync("Đã duyệt");
 
             page = await SignInAsync("director");
-            await VisitMenuAsync("director", everyone);
+            await VisitMenuAsync("director", leaders);
             await page.GotoAsync(frontOrigin + "/tasks?view=all");
             drawer = await OpenAsync("Việc đã xong");
             await Button(drawer, "Xác nhận").ClickAsync();
             await Assertions.Expect(drawer.Locator(".header-topline")).ToContainTextAsync("Đã đóng");
 
             page = await SignInAsync("admin");
-            await VisitMenuAsync("admin", [.. everyone, "/admin/users", "/admin/departments", "/admin/audit"]);
+            await VisitMenuAsync("admin", [.. leaders, "/admin/users", "/admin/departments", "/admin/audit"]);
             await page.GotoAsync(frontOrigin + "/tasks?view=all");
             drawer = await OpenAsync("Việc đã đóng");
             await Button(drawer, "Mở lại công việc").ClickAsync();
