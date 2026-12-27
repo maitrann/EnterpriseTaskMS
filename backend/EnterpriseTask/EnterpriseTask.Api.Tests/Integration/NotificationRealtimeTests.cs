@@ -67,6 +67,10 @@ public sealed class NotificationRealtimeTests(PostgresFixture postgres)
         var ownerInbox = new ConcurrentQueue<Guid>();
         var employeeInbox = new ConcurrentQueue<Guid>();
         await using var owner = Connect(factory, TestDatabase.Owner, ownerInbox);
+        var boardSignals = 0;
+        await using var bystander = Connect(factory, TestDatabase.Manager, new());
+        bystander.On("TasksChanged", () => { Interlocked.Increment(ref boardSignals); });
+        await bystander.StartAsync();
         await using var employee = Connect(factory, TestDatabase.Employee, employeeInbox);
         await owner.StartAsync();
         await employee.StartAsync();
@@ -76,6 +80,8 @@ public sealed class NotificationRealtimeTests(PostgresFixture postgres)
         var ownerRow = await db.ScalarAsync<Guid>($"SELECT id FROM notifications WHERE user_id = '{TestDatabase.Owner}';");
         var employeeRow = await db.ScalarAsync<Guid>($"SELECT id FROM notifications WHERE user_id = '{TestDatabase.Employee}';");
         await WaitUntilAsync(() => System.Threading.Tasks.Task.FromResult(ownerInbox.Contains(ownerRow) && employeeInbox.Contains(employeeRow)), TimeSpan.FromSeconds(15));
+        // P3-03: open boards hear that something changed, also people who are not on the task. It carries nothing else.
+        await WaitUntilAsync(() => System.Threading.Tasks.Task.FromResult(Volatile.Read(ref boardSignals) > 0), TimeSpan.FromSeconds(15));
         Assert.DoesNotContain(employeeRow, ownerInbox);
         Assert.DoesNotContain(ownerRow, employeeInbox);
 
@@ -88,10 +94,13 @@ public sealed class NotificationRealtimeTests(PostgresFixture postgres)
         Assert.Equal(before, employeeInbox.Count);
 
         // A rolled-back change sends nothing.
+        await System.Threading.Tasks.Task.Delay(500);
         var ownerBefore = ownerInbox.Count;
+        var signalsBefore = Volatile.Read(ref boardSignals);
         await db.ExecuteAsync($"BEGIN; UPDATE tasks SET status_id = 3 WHERE id = '{Task}'; ROLLBACK;");
         await System.Threading.Tasks.Task.Delay(1500);
         Assert.Equal(ownerBefore, ownerInbox.Count);
+        Assert.Equal(signalsBefore, Volatile.Read(ref boardSignals));
     }
 
     [Fact]

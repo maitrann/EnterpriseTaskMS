@@ -19,6 +19,8 @@ public sealed class NotificationListener(
     ILogger<NotificationListener> logger) : BackgroundService
 {
     public const string Channel = "etms_notifications";
+    /// <summary>Migration 0012 signals here, without content, when a task changes.</summary>
+    public const string TasksChannel = "etms_tasks";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -43,9 +45,9 @@ public sealed class NotificationListener(
             try
             {
                 await using var connection = new NpgsqlConnection(builder.ConnectionString);
-                connection.Notification += (_, e) => Forward(e.Payload);
+                connection.Notification += (_, e) => { if (e.Channel == TasksChannel) ForwardTasksChanged(); else Forward(e.Payload); };
                 await connection.OpenAsync(stoppingToken);
-                await using (var listen = new NpgsqlCommand($"LISTEN {Channel};", connection))
+                await using (var listen = new NpgsqlCommand($"LISTEN {Channel}; LISTEN {TasksChannel};", connection))
                 {
                     await listen.ExecuteNonQueryAsync(stoppingToken);
                 }
@@ -69,6 +71,9 @@ public sealed class NotificationListener(
             }
         }
     }
+
+    private void ForwardTasksChanged() => _ = hub.Clients.All.TasksChanged()
+        .ContinueWith(t => logger.LogWarning(t.Exception, "Could not push a task change signal."), TaskContinuationOptions.OnlyOnFaulted);
 
     private void Forward(string payload)
     {

@@ -88,6 +88,7 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
         AND (@priority::bigint IS NULL OR t.priority_id=@priority)
         AND (cardinality(@statuses::bigint[])=0 OR t.status_id=ANY(@statuses))
         AND (@assignee::uuid IS NULL OR EXISTS(SELECT 1 FROM task_assignments a WHERE a.task_id=t.id AND a.assignment_type='assignee' AND a.user_id=@assignee))
+        AND (@tag::text IS NULL OR EXISTS(SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id=tt.tag_id WHERE tt.task_id=t.id AND tg.name=@tag))
         AND (@dueFrom::date IS NULL OR t.due_date>=@dueFrom)
         AND (@dueTo::date IS NULL OR t.due_date<=@dueTo)
         """;
@@ -103,7 +104,7 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
         var search=string.IsNullOrWhiteSpace(q.Search)?null:"%"+q.Search.Trim().ToLowerInvariant().Replace("\\","\\\\").Replace("%","\\%").Replace("_","\\_")+"%";
         return [("@actorUserId",actor),("@taskId",id),("@search",search),("@department",q.DepartmentId),
             ("@project",q.ProjectId),("@priority",q.PriorityId),("@statuses",q.StatusIds),("@assignee",q.AssigneeId),
-            ("@dueFrom",q.DueFrom),("@dueTo",q.DueTo),("@take",q.PageSize),("@skip",((long)q.Page-1)*q.PageSize)];
+            ("@tag",string.IsNullOrWhiteSpace(q.Tag)?null:q.Tag.Trim()),("@dueFrom",q.DueFrom),("@dueTo",q.DueTo),("@take",q.PageSize),("@skip",((long)q.Page-1)*q.PageSize)];
     }
     public async Task<ListPage<TaskDto>> GetTaskPageAsync(Guid actorUserId, TaskListQuery query, CancellationToken cancellationToken)
     {
@@ -142,6 +143,7 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
               ({HasPermissionSql(PermissionCodes.TaskUpdate)} AND {UsableDepartmentSql}) AS can_edit,
               ({HasPermissionSql(PermissionCodes.TaskUpdate)} AND (COALESCE(t.created_by = @actorUserId, FALSE) OR COALESCE(t.reporter_id = @actorUserId, FALSE)
                 OR {HasPermissionSql(PermissionCodes.TaskAssign)})) AS can_change_deadline,
+              (SELECT count(*)::int FROM task_dependencies dep JOIN tasks p ON p.id = dep.depends_on_id WHERE dep.task_id = t.id AND NOT ({FinishedSql("p")})) AS blocked_by_count,
               (SELECT user_id FROM task_assignments WHERE task_id = t.id AND assignment_type = 'assignee' ORDER BY assigned_at LIMIT 1) AS assignee_id,
               COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'co_assignee'), ARRAY[]::uuid[]) AS collaborator_ids,
               COALESCE((SELECT array_agg(user_id ORDER BY user_id) FROM task_assignments WHERE task_id = t.id AND assignment_type = 'watcher'), ARRAY[]::uuid[]) AS watcher_ids,
@@ -190,7 +192,8 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
             reader.GetNullableDecimal("actual_hours"),
             reader.GetDateTimeOffsetValue("created_at"),
             reader.GetNullableDateTimeOffset("updated_at"), reader.GetInt64Value("revision"),
-            reader.GetBooleanValue("can_update"), reader.GetBooleanValue("can_edit"), reader.GetBooleanValue("can_change_deadline")),
+            reader.GetBooleanValue("can_update"), reader.GetBooleanValue("can_edit"), reader.GetBooleanValue("can_change_deadline"),
+            BlockedByCount: reader.GetInt32Value("blocked_by_count")),
             Parameters(actorUserId, taskId, query),
             cancellationToken)).ToList();
 
@@ -355,6 +358,11 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
             [("@actorUserId", actorUserId)],
             cancellationToken)).Single();
 
+        // Only labels in use on work this reader can see.
+        var tags = await QueryAsync(
+            $"SELECT DISTINCT tg.name FROM tags tg JOIN task_tags tt ON tt.tag_id = tg.id JOIN tasks t ON t.id = tt.task_id WHERE {ScopeSql} ORDER BY tg.name LIMIT 200;",
+            reader => reader.GetStringValue("name"), [("@actorUserId", actorUserId)], cancellationToken);
+
         return new TaskFormOptionsDto(
             [
                 new("operations", "Vận hành"),
@@ -381,7 +389,8 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
                 new("project", "Từ dự án"),
                 new("inter-request", "Từ yêu cầu liên phòng ban")
             ],
-            permissions);
+            permissions,
+            tags);
     }
 
     private Task<IReadOnlyList<(Guid TaskId, TaskMemberOptionDto Person)>> GetPeopleAsync(Guid[] taskIds, CancellationToken cancellationToken)

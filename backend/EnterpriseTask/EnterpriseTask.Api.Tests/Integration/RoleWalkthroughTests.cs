@@ -15,14 +15,16 @@ namespace EnterpriseTask.Api.Tests.Integration;
 [Collection(PostgresCollection.Name)]
 public sealed class RoleWalkthroughTests(PostgresFixture postgres)
 {
-    private static readonly Guid Director = Guid.Parse("55555555-5555-5555-5555-555555555555");
-    private static readonly Guid Watcher = Guid.Parse("66666666-6666-6666-6666-666666666666");
-    private static readonly Guid ItTask = Guid.Parse("a0000000-0000-0000-0000-000000000001");
-    private static readonly Guid AccountingTask = Guid.Parse("a0000000-0000-0000-0000-000000000002");
+    internal static readonly Guid Director = Guid.Parse("55555555-5555-5555-5555-555555555555");
+    internal static readonly Guid Watcher = Guid.Parse("66666666-6666-6666-6666-666666666666");
+    internal static readonly Guid ItTask = Guid.Parse("a0000000-0000-0000-0000-000000000001");
+    internal static readonly Guid AccountingTask = Guid.Parse("a0000000-0000-0000-0000-000000000002");
     private static readonly Guid ClosedTask = Guid.Parse("a0000000-0000-0000-0000-000000000003");
     private static readonly Guid CompletedTask = Guid.Parse("a0000000-0000-0000-0000-000000000004");
 
-    private async Task<TestDatabase> PrepareAsync()
+    private Task<TestDatabase> PrepareAsync() => PrepareAsync(postgres);
+
+    internal static async Task<TestDatabase> PrepareAsync(PostgresFixture postgres)
     {
         var db = await postgres.CreateDatabaseAsync();
         var initial = TestDatabase.ReadMigration("0001_initial_schema.sql");

@@ -14,6 +14,8 @@ public interface ITaskQueries
 
     Task<IReadOnlyList<TaskActivityDto>> GetActivitiesAsync(Guid actorUserId, CancellationToken cancellationToken, Guid? taskId = null);
 
+    Task<TaskDependenciesDto?> GetDependenciesAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken);
+
     Task<TaskFormOptionsDto> GetFormOptionsAsync(Guid actorUserId, CancellationToken cancellationToken);
 }
 
@@ -40,6 +42,10 @@ public interface ITaskCommands
     Task<TaskCreateResult> CreateSubTaskAsync(Guid actorUserId, Guid taskId, CreateSubTaskRequest request, CancellationToken cancellationToken);
 
     Task<TaskCommandResult> UpdateSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, UpdateSubTaskRequest request, CancellationToken cancellationToken);
+
+    Task<TaskCommandResult> AddDependencyAsync(Guid actorUserId, Guid taskId, Guid dependsOnId, CancellationToken cancellationToken);
+
+    Task<TaskCommandResult> RemoveDependencyAsync(Guid actorUserId, Guid taskId, Guid dependsOnId, CancellationToken cancellationToken);
 
     Task<TaskCommandResult> DeleteSubTaskAsync(Guid actorUserId, Guid taskId, Guid subTaskId, CancellationToken cancellationToken);
 }
