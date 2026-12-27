@@ -71,5 +71,6 @@ describe('TaskBoard edit lifecycle', () => {
     complete({ success: true, task: saved }); await first;
     expect(board.editingTask()).toBeNull(); expect(board.selectedTask()).toEqual(saved);
     expect(board.transitionMessage()).toBe('Đã lưu thay đổi.');
+    expect(board.transitionOk()).toBe(true);
   });
 });

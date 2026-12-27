@@ -146,21 +146,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .due {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-height: 34px;
-  padding: 0 12px;
+  padding: 0 8px;
   border-radius: 999px;
 }
 
 .due-label {
   white-space: nowrap;
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   font-weight: 700;
 }
 
@@ -187,7 +188,7 @@
   flex: 0 0 auto;
   white-space: nowrap;
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0 10px;
   border: 0;
   border-radius: 999px;
   background: var(--etms-action);

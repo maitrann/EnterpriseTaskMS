@@ -143,6 +143,7 @@ export class TaskBoardComponent {
   readonly editingTask = signal<Task | null>(null);
   readonly isCreateModalOpen = signal(false);
   readonly transitionMessage = signal('');
+  readonly transitionOk = signal(false);
   readonly creating = signal(false);
   readonly createError = signal('');
   readonly savingEdit = signal(false);
@@ -253,7 +254,7 @@ export class TaskBoardComponent {
 
   async openTaskById(taskId: Task['id']) {
     try { this.selectedTask.set(await this.taskService.loadTaskDetail(taskId)); }
-    catch { this.transitionMessage.set('Không thể tải chi tiết công việc. Vui lòng thử lại.'); }
+    catch { this.showNote('Không thể tải chi tiết công việc. Vui lòng thử lại.'); }
   }
 
   closeDrawer() {
@@ -266,18 +267,18 @@ export class TaskBoardComponent {
   async openEdit(task: Task) {
     if (this.loadingEdit() || this.savingEdit()) return;
     if (!task.canEdit) {
-      this.transitionMessage.set('Bạn không có quyền sửa công việc này.');
+      this.showNote('Bạn không có quyền sửa công việc này.');
       return;
     }
 
     this.loadingEdit.set(true);
     this.editError.set('');
-    this.transitionMessage.set('Đang tải thông tin công việc...');
+    this.showNote('Đang tải thông tin công việc...', true);
     try {
       this.editingTask.set(await this.taskService.loadTaskDetail(task.id));
       this.transitionMessage.set('');
     } catch {
-      this.transitionMessage.set('Không thể tải công việc. Công việc có thể đã bị xóa hoặc bạn không còn quyền truy cập.');
+      this.showNote('Không thể tải công việc. Công việc có thể đã bị xóa hoặc bạn không còn quyền truy cập.');
     } finally { this.loadingEdit.set(false); }
   }
 
@@ -297,7 +298,7 @@ export class TaskBoardComponent {
       if (!result.success) { this.createError.set(result.message ?? 'Không thể tạo công việc.'); return; }
       this.isCreateModalOpen.set(false);
       if (result.task) this.selectedTask.set(result.task);
-      this.transitionMessage.set(result.message ?? 'Đã tạo công việc.');
+      this.showNote(result.message ?? 'Đã tạo công việc.', true);
     } finally { this.creating.set(false); }
   }
 
@@ -319,7 +320,7 @@ export class TaskBoardComponent {
       }
       if (this.selectedTask()?.id === result.task?.id) this.selectedTask.set(result.task!);
       this.editingTask.set(null);
-      this.transitionMessage.set(result.message ?? 'Đã lưu thay đổi.');
+      this.showNote(result.message ?? 'Đã lưu thay đổi.', true);
     } catch {
       this.editError.set('Không thể cập nhật công việc. Vui lòng thử lại.');
     } finally {
@@ -357,20 +358,25 @@ export class TaskBoardComponent {
 
     const movedTask = event.previousContainer.data[event.previousIndex];
     if (!movedTask.canUpdate) {
-      this.transitionMessage.set('Bạn không có quyền chuyển trạng thái công việc này.');
+      this.showNote('Bạn không có quyền chuyển trạng thái công việc này.');
       return;
     }
 
     if (!canTransitionTaskStatus(movedTask?.statusId, newStatus, this.canManageClosedTasks(), this.permissions().canClose)) {
-      this.transitionMessage.set(
+      this.showNote(
         `Không thể chuyển từ "${this.getStatusLabel(movedTask?.statusId)}" sang "${this.getStatusLabel(newStatus)}".`
       );
       return;
     }
 
     const result = await this.taskService.changeStatus(movedTask.id, newStatus);
-    this.transitionMessage.set(result.message ?? (result.success ? 'Đã chuyển trạng thái.' : 'Không thể chuyển trạng thái.'));
+    this.showNote(result.message ?? (result.success ? 'Đã chuyển trạng thái.' : 'Không thể chuyển trạng thái.'), result.success);
     if (result.success && result.task && this.selectedTask()?.id === result.task.id) this.selectedTask.set(result.task);
+  }
+
+  private showNote(message: string, ok = false) {
+    this.transitionOk.set(ok);
+    this.transitionMessage.set(message);
   }
 
   getStatusLabel(statusId?: number) {
