@@ -1,0 +1,28 @@
+<section class="views" aria-label="Bộ lọc nhanh">
+  <span class="title">Lọc nhanh</span>
+  @for (view of standard(); track view.name) {
+    <button type="button" class="chip" [class.active]="isActive(view.filters)" [attr.aria-pressed]="isActive(view.filters)" (click)="toggle(view.filters)">
+      <i [class]="'pi ' + view.icon" aria-hidden="true"></i>{{ view.name }}</button>
+  }
+  @for (view of saved(); track view.id) {
+    <span class="chip saved" [class.active]="isActive(view.filters)">
+      <button type="button" [attr.aria-pressed]="isActive(view.filters)" (click)="toggle(view.filters)"><i class="pi pi-bookmark" aria-hidden="true"></i>{{ view.name }}</button>
+      <button type="button" class="remove" [attr.aria-label]="'Xóa bộ lọc ' + view.name" (click)="removing.set(view)"><i class="pi pi-times" aria-hidden="true"></i></button>
+    </span>
+  }
+
+  @if (removing(); as view) {
+    <span class="ask" role="group" aria-label="Xác nhận xóa bộ lọc">Xóa bộ lọc “{{ view.name }}”?
+      <button type="button" class="plain danger" [disabled]="busy()" (click)="remove()">Xóa</button>
+      <button type="button" class="plain" [disabled]="busy()" (click)="removing.set(null)">Giữ lại</button></span>
+  } @else if (naming()) {
+    <form class="ask" (submit)="$event.preventDefault(); save()">
+      <input #nameBox type="text" maxlength="60" aria-label="Tên bộ lọc" placeholder="Đặt tên, ví dụ: Việc trễ phòng tôi" [value]="name()" (input)="name.set(nameBox.value)" (keydown.escape)="naming.set(false)" />
+      <button type="submit" class="plain" [disabled]="busy() || !name().trim()" [attr.aria-busy]="busy() || null">{{ replaces() ? 'Ghi đè' : 'Lưu' }}</button>
+      <button type="button" class="plain muted" (click)="naming.set(false)">Hủy</button>
+    </form>
+  } @else if (canSave()) {
+    <button type="button" class="plain" (click)="startNaming()"><i class="pi pi-plus" aria-hidden="true"></i> Lưu bộ lọc này</button>
+  }
+  @if (error()) { <span class="problem" role="alert">{{ error() }}</span> }
+</section>

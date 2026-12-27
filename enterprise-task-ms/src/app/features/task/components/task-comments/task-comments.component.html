@@ -1,51 +1,97 @@
 <section aria-label="Bình luận công việc" class="comments">
-  <h3>Phản hồi xử lý</h3>
-  <p>Bình luận công khai chỉ dành cho người có quyền xem công việc. Ghi chú nội bộ có phạm vi hẹp hơn.</p>
-  <p class="loading-note" *ngIf="loading()" role="status">Đang tải bình luận…</p>
-  <p *ngIf="notice()" role="status">{{ notice() }}</p>
-  <p *ngIf="error()" role="alert">{{ error() }} <button type="button" (click)="load()">Tải lại bình luận</button></p>
-  <ng-container *ngIf="page() as result">
-    <p *ngIf="!loading() && !result.items.length">Chưa có bình luận trong trang này.</p>
-    <article *ngFor="let comment of result.items" class="comment" [attr.data-comment-id]="comment.id">
-      <header><strong>{{ comment.authorName ?? 'Người dùng đã ngừng hoạt động' }}</strong>
-        <time>{{ comment.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
-        <span *ngIf="comment.isInternal" class="badge">Nội bộ</span>
-      </header>
-      <small *ngIf="comment.parentCommentId">Trả lời bình luận trước đó</small>
-      <p class="comment-content">{{ comment.content }}</p>
-      <div *ngIf="comment.mentionedUsers.length" aria-label="Người được nhắc">
-        <span *ngFor="let person of comment.mentionedUsers" class="badge">@{{ person.name ?? 'Người dùng' }}</span>
+  <header class="head">
+    <h3>Trao đổi @if (page(); as result) { <span class="total">{{ result.total }}</span> }</h3>
+    <p>Mọi người xem được công việc này đều đọc được, trừ ghi chú nội bộ.</p>
+  </header>
+
+  @if (page()?.canWrite) {
+    <fieldset class="composer" [class.internal]="isInternal()" [disabled]="posting()">
+      <legend class="sr-only">Viết bình luận</legend>
+      @if (replyTo(); as parent) {
+        <div class="quote">
+          <div><strong>Trả lời {{ parent.authorName ?? 'Người dùng' }}</strong><span>{{ parent.content }}</span></div>
+          <button type="button" class="icon" aria-label="Hủy trả lời" (click)="cancelReply()"><i class="pi pi-times" aria-hidden="true"></i></button>
+        </div>
+      }
+      <label class="sr-only" for="task-comment-content">Nội dung phản hồi</label>
+      <textarea #editor id="task-comment-content" maxlength="10000" rows="3" [ngModel]="draft()"
+        [placeholder]="isInternal() ? 'Viết ghi chú nội bộ...' : 'Viết bình luận, gõ @ để nhắc tên...'"
+        role="combobox" aria-autocomplete="list" aria-controls="mention-list" [attr.aria-expanded]="mentionStart() !== null"
+        [attr.aria-activedescendant]="mentionStart() !== null && suggestions().length ? 'mention-' + activeCandidate() : null"
+        (input)="onType(editor.value, editor.selectionStart)" (keydown)="onKey($event)" (blur)="closeMentions()"></textarea>
+
+      @if (mentionStart() !== null) {
+        <ul id="mention-list" class="mention-list" role="listbox" aria-label="Người có thể nhắc">
+          @for (user of suggestions(); track user.id; let index = $index) {
+            <li role="option" class="candidate" [id]="'mention-' + index" [class.active]="index === activeCandidate()" [attr.aria-selected]="index === activeCandidate()"
+              (mousedown)="$event.preventDefault(); mention(user)" (mouseenter)="activeCandidate.set(index)">
+              <span [class]="'avatar small ' + labelClass(user.name ?? '')" aria-hidden="true">{{ initials(user.name) }}</span>{{ user.name ?? 'Người dùng' }}</li>
+          } @empty {
+            <li class="hint">{{ candidateLoading() ? 'Đang tìm...' : candidateError() || 'Không có ai phù hợp trong số người xem được.' }}</li>
+          }
+        </ul>
+      }
+
+      @if (selected().length) {
+        <div class="selected" role="group" aria-label="Sẽ nhắc">
+          <span>Sẽ báo cho</span>
+          @for (user of selected(); track user.id) {
+            <button type="button" [attr.aria-label]="'Bỏ nhắc ' + user.name" (click)="dropMention(user)">{{ user.name ?? 'Người dùng' }} <i class="pi pi-times" aria-hidden="true"></i></button>
+          }
+        </div>
+      }
+
+      <div class="tools">
+        <button type="button" class="icon" aria-label="Nhắc tên" title="Nhắc tên" (mousedown)="$event.preventDefault()" (click)="startMention()">&#64;</button>
+        @if (page()?.canWriteInternal) {
+          <label class="switch" title="Phạm vi đọc hẹp hơn bình luận thường; người chỉ theo dõi không thấy">
+            <input type="checkbox" [ngModel]="isInternal()" (ngModelChange)="setVisibility($event)" [disabled]="!!replyTo()" /><span class="track" aria-hidden="true"></span>Ghi chú nội bộ</label>
+        }
+        <span class="grow"></span>
+        @if (draft().length > 9000) { <small [class.full]="draft().length >= 10000">{{ draft().length }}/10000</small> }
+        <small class="shortcut" aria-hidden="true">Ctrl + Enter</small>
+        <button type="button" class="ui-button-primary" aria-label="Gửi phản hồi" [attr.aria-busy]="posting() || null" [disabled]="posting() || !draft().trim() || draft().length > 10000" (click)="send()">{{ posting() ? 'Đang gửi...' : 'Gửi' }}</button>
       </div>
-      <button type="button" *ngIf="result.canWrite && (!comment.isInternal || result.canWriteInternal)" [disabled]="posting()" (click)="reply(comment)">Trả lời</button>
-    </article>
-    <nav aria-label="Phân trang bình luận">
-      <button type="button" [disabled]="loading() || result.page <= 1" (click)="load(result.page - 1)">Trang trước</button>
-      <span>Trang {{ result.page }} · {{ result.total }} bình luận</span>
-      <button type="button" [disabled]="loading() || result.page * result.pageSize >= result.total" (click)="load(result.page + 1)">Trang sau</button>
-    </nav>
-    <fieldset *ngIf="result.canWrite" [disabled]="posting()">
-      <legend>Gửi bình luận</legend>
-      <p *ngIf="replyTo() as parent">Đang trả lời {{ parent.authorName ?? 'Người dùng' }}
-        <button type="button" (click)="cancelReply()">Hủy trả lời</button></p>
-      <label><input type="checkbox" [ngModel]="isInternal()" (ngModelChange)="setVisibility($event)"
-        [disabled]="!result.canWriteInternal || !!replyTo()" />Ghi chú nội bộ</label>
-      <label for="task-comment-content">Nội dung phản hồi</label>
-      <textarea id="task-comment-content" maxlength="10000" rows="4" [ngModel]="draft()" (ngModelChange)="draft.set($event)" placeholder="Nhập nội dung phản hồi"></textarea>
-      <details>
-        <summary>Nhắc người có quyền xem ({{ selected().length }}/50)</summary>
-        <label for="task-comment-mention-search">Tìm người được nhắc</label>
-        <input id="task-comment-mention-search" type="search" maxlength="100" [ngModel]="search()" (ngModelChange)="search.set($event)" />
-        <button type="button" (click)="findCandidates()" [disabled]="candidateLoading()">Tìm người</button>
-        <p class="loading-note" *ngIf="candidateLoading()" role="status">Đang tìm người…</p>
-        <p *ngIf="candidateError()" role="alert">{{ candidateError() }}</p>
-        <p *ngIf="!candidateLoading() && !candidates().length">Chưa có kết quả. Chọn “Tìm người” để tải danh sách.</p>
-        <label *ngFor="let user of candidates()" class="candidate"><input type="checkbox" [checked]="isSelected(user.id)" (change)="select(user)" />{{ user.name ?? 'Người dùng' }}</label>
-        <button type="button" [disabled]="candidateLoading() || candidatePage() <= 1" (click)="findCandidates(candidatePage()-1)">Người trước</button>
-        <button type="button" [disabled]="candidateLoading() || candidatePage()*25 >= candidateTotal()" (click)="findCandidates(candidatePage()+1)">Người sau</button>
-        <div><button *ngFor="let user of selected()" type="button" (click)="select(user)">Bỏ nhắc {{ user.name ?? 'Người dùng' }}</button></div>
-      </details>
-      <p>{{ draft().length }}/10000 ký tự · Không hỗ trợ định dạng HTML.</p>
-      <button type="button" [attr.aria-busy]="posting() || null" [disabled]="posting() || !draft().trim() || draft().length > 10000" (click)="send()">{{ posting() ? 'Đang gửi…' : 'Gửi phản hồi' }}</button>
     </fieldset>
-  </ng-container>
+  }
+
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="problem" role="alert">{{ error() }} <button type="button" class="text" (click)="load()">Tải lại</button></p> }
+  @if (loading() && !page()) { <p class="loading-note" role="status">Đang tải bình luận...</p> }
+
+  @if (page(); as result) {
+    @if (!loading() && !result.items.length) {
+      <div class="empty"><i class="pi pi-comments" aria-hidden="true"></i><strong>Chưa có trao đổi nào</strong>
+        <span>{{ result.canWrite ? 'Hãy viết bình luận đầu tiên.' : 'Bình luận sẽ hiện ở đây.' }}</span></div>
+    }
+    <ol class="list">
+      @for (comment of result.items; track comment.id) {
+        <li>
+          <article class="comment" [class.internal]="comment.isInternal" [attr.data-comment-id]="comment.id">
+            <span [class]="'avatar ' + labelClass(comment.authorName ?? '')" aria-hidden="true">{{ initials(comment.authorName) }}</span>
+            <div class="body">
+              <header><strong>{{ comment.authorName ?? 'Người dùng đã ngừng hoạt động' }}</strong>
+                <time [attr.datetime]="comment.createdAt" [title]="comment.createdAt | date:'dd/MM/yyyy HH:mm'">{{ timeAgo(comment.createdAt) }}</time>
+                @if (comment.isInternal) { <span class="badge"><i class="pi pi-lock" aria-hidden="true"></i>Nội bộ</span> }
+              </header>
+              @if (comment.parentCommentId) {
+                <small class="answered">@if (parentOf(comment); as parent) { Trả lời bình luận của {{ parent.authorName ?? 'Người dùng' }}: “{{ parent.content }}” } @else { Trả lời bình luận trước đó }</small>
+              }
+              <p class="comment-content">@for (part of parts(comment); track $index) {@if (part.mention) {<span class="mention">{{ part.text }}</span>} @else {<ng-container>{{ part.text }}</ng-container>}}</p>
+              @if (unnamed(comment).length) {
+                <div class="tagged" role="group" aria-label="Người được nhắc">@for (person of unnamed(comment); track person.id) { <span class="mention">&#64;{{ person.name ?? 'Người dùng' }}</span> }</div>
+              }
+              @if (result.canWrite && (!comment.isInternal || result.canWriteInternal)) {
+                <button type="button" class="text" [disabled]="posting()" (click)="reply(comment)">Trả lời</button>
+              }
+            </div>
+          </article>
+        </li>
+      }
+    </ol>
+    @if (olderError()) { <p class="problem" role="alert">{{ olderError() }}</p> }
+    @if (hasOlder()) {
+      <button type="button" class="ui-button-ghost older" [disabled]="loadingOlder()" [attr.aria-busy]="loadingOlder() || null" (click)="loadOlder()">Xem bình luận cũ hơn ({{ result.total - result.items.length }})</button>
+    }
+  }
 </section>

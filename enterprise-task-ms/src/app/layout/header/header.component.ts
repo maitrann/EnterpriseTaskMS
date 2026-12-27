@@ -5,6 +5,7 @@ import { Router, RouterModule } from '@angular/router';
 import { primaryRoleLabel } from '../../core/constants/role.constants';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { initials } from '../../core/utils/mention';
 import { NotificationBellComponent } from '../notification-bell/notification-bell.component';
 
 @Component({
@@ -28,17 +29,10 @@ export class HeaderComponent {
   readonly userProfile = computed(() => {
     const user = this.authService.user();
     const displayName = user?.fullName || user?.username || 'Người dùng';
-    const initials = displayName
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('');
-
     return {
       name: displayName,
       role: primaryRoleLabel(user?.role),
-      initials: initials || 'ND'
+      initials: initials(displayName)
     };
   });
 

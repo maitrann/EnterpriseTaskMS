@@ -62,6 +62,31 @@ describe('P2-01 task comments', () => {
     expect(fixture.nativeElement.querySelector('fieldset')).toBeNull();
     expect(api.getComments).toHaveBeenLastCalledWith('task-b', 1);
   });
+  it('completes a name typed after @ and forgets it when the text is deleted', async () => {
+    const fixture = await setup(); const c = fixture.componentInstance;
+    vi.useFakeTimers();
+    try { c.onType('Nhờ @Bì', 7); await vi.advanceTimersByTimeAsync(250); } finally { vi.useRealTimers(); }
+    expect(api.getMentionCandidates).toHaveBeenLastCalledWith('task-a', false, 'Bì', 1);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.candidate')).toHaveLength(1);
+    c.onKey(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect([c.draft(), c.selected().map((user) => user.id), c.mentionStart()]).toEqual(['Nhờ @Trần Bình ', ['eligible'], null]);
+    // The box itself must have the name already, or fast typing would overwrite it.
+    const box = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect([box.value, box.selectionStart]).toEqual(['Nhờ @Trần Bình ', 15]);
+    c.onType('Nhờ @Trần Bìn', 13);
+    expect(c.selected()).toEqual([]);
+  });
+  it('adds older comments below, without repeating the ones already shown', async () => {
+    api.getComments.mockResolvedValueOnce({ ...page, total: 2, pageSize: 1 });
+    const fixture = await setup(); const c = fixture.componentInstance;
+    expect(c.hasOlder()).toBe(true);
+    api.getComments.mockResolvedValueOnce({ ...page, total: 2, pageSize: 1, page: 2, items: [comment, { ...comment, id: 'older', content: 'Cũ hơn' }] });
+    await c.loadOlder();
+    expect(api.getComments).toHaveBeenLastCalledWith('task-a', 2);
+    expect(c.page()?.items.map((item) => item.id)).toEqual(['comment-id', 'older']);
+    expect(c.hasOlder()).toBe(false);
+  });
   it('limits the picker to server candidates, dedupes selections and clears them when visibility changes', async () => {
     const fixture = await setup(); const c = fixture.componentInstance;
     c.search.set('Bình'); await c.findCandidates();

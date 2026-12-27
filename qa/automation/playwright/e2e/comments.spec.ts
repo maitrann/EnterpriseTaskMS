@@ -89,11 +89,8 @@ test.describe('TC-UI-COMMENTS (P2-01)', () => {
     await openDrawer(page, task.title);
     // Ghi chu noi bo (tao o CMT-02) KHONG duoc hien voi watcher.
     await expect(page.locator('app-task-comments .comment .badge', { hasText: 'Nội bộ' })).toHaveCount(0);
-    // Neu watcher co composer (comment.create) thi toggle internal PHAI bi disable.
-    const composer = page.locator('app-task-comments fieldset');
-    if (await composer.count() > 0) {
-      await expect(page.locator('label').filter({ hasText: 'Ghi chú nội bộ' }).locator('input[type="checkbox"]')).toBeDisabled();
-    }
+    // Watcher van binh luan duoc nhung khong co lua chon ghi chu noi bo.
+    await expect(page.locator('label').filter({ hasText: 'Ghi chú nội bộ' })).toHaveCount(0);
     await shot(page, 'TC-UI-CMT-04');
   });
 
@@ -101,15 +98,12 @@ test.describe('TC-UI-COMMENTS (P2-01)', () => {
     await loginAs(page, 'mgrIt');
     await openDrawer(page, task.title);
     await page.locator('#task-comment-content').fill('Mention test ' + Date.now());
-    await page.locator('app-task-comments details summary').click();
-    await page.getByRole('button', { name: 'Tìm người' }).click();
-    const firstCandidate = page.locator('app-task-comments label.candidate').first();
-    await expect(firstCandidate).toBeVisible();
-    await firstCandidate.locator('input[type="checkbox"]').check();
+    await page.getByRole('button', { name: 'Nhắc tên' }).click();
+    await page.locator('app-task-comments .candidate').first().click();
     await page.getByRole('button', { name: 'Gửi phản hồi' }).click();
     await expect(page.getByText('Đã gửi bình luận.')).toBeVisible();
     // Binh luan moi nhat (tren cung) phai co @badge nhac nguoi.
-    await expect(page.locator('app-task-comments .comment').first().locator('.badge', { hasText: '@' })).toBeVisible();
+    await expect(page.locator('app-task-comments .comment').first().locator('.mention', { hasText: '@' })).toBeVisible();
     await shot(page, 'TC-UI-CMT-05');
   });
 });

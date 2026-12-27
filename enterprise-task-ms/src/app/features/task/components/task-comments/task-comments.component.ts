@@ -1,16 +1,18 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnDestroy, Output, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { EntityId } from '../../../../core/models/common-id.model';
 import { TaskComment, TaskCommentPage, TaskCommentUser } from '../../../../core/models/task-comment.model';
+import { initials, mentionAt, mentionParts, timeAgo } from '../../../../core/utils/mention';
+import { labelClass } from '../../../../core/utils/task-label';
 import { TaskApiClient } from '../../../../core/services/task-api.client';
 
 @Component({
   selector: 'app-task-comments', standalone: true, imports: [CommonModule, FormsModule],
   templateUrl: './task-comments.component.html', styleUrl: './task-comments.component.scss'
 })
-export class TaskCommentsComponent {
+export class TaskCommentsComponent implements OnDestroy {
   private readonly api = inject(TaskApiClient);
   private id: EntityId | null = null;
   private loadVersion = 0;
@@ -22,6 +24,7 @@ export class TaskCommentsComponent {
     this.posting.set(false); this.error.set(''); this.notice.set('');
     this.candidateVersion++; this.candidatePage.set(1); this.candidateTotal.set(0);
     this.candidateLoading.set(false); this.candidateError.set('');
+    this.closeMentions(); this.loadingOlder.set(false); this.olderError.set('');
     void this.load(1);
   }
   @Output() saved = new EventEmitter<void>();
@@ -41,7 +44,110 @@ export class TaskCommentsComponent {
   readonly candidateError = signal('');
   readonly search = signal('');
 
-  async load(page = this.page()?.page ?? 1) {
+  private readonly editor = viewChild<ElementRef<HTMLTextAreaElement>>('editor');
+  readonly loadingOlder = signal(false);
+  readonly olderError = signal('');
+  readonly hasOlder = computed(() => { const page = this.page(); return !!page && page.items.length < page.total; });
+  /** Where the "@" being completed starts; null while no list is open. */
+  readonly mentionStart = signal<number | null>(null);
+  readonly activeCandidate = signal(0);
+  readonly suggestions = computed(() => this.candidates().filter((user) => !this.isSelected(user.id)).slice(0, 6));
+  private searchTimer?: ReturnType<typeof setTimeout>;
+
+  readonly initials = initials;
+  readonly timeAgo = timeAgo;
+  readonly labelClass = labelClass;
+  parts(comment: TaskComment) { return mentionParts(comment.content, comment.mentionedUsers.map((user) => user.name ?? '')); }
+  /** Older comments may mention people without writing their names. */
+  unnamed(comment: TaskComment) { return comment.mentionedUsers.filter((user) => !comment.content.includes(`@${user.name}`)); }
+  parentOf(comment: TaskComment) { return this.page()?.items.find((item) => item.id === comment.parentCommentId); }
+
+  onType(value: string, caret: number) {
+    const before = this.draft();
+    this.draft.set(value);
+    // Deleting a name from the text also takes the person off the list.
+    this.selected.update((users) => users.filter((user) => !before.includes(`@${user.name}`) || value.includes(`@${user.name}`)));
+    const mention = mentionAt(value, caret);
+    if (!mention || this.selected().some((user) => value.startsWith(`@${user.name}`, mention.start))) { this.closeMentions(); return; }
+    clearTimeout(this.searchTimer);
+    this.mentionStart.set(mention.start);
+    this.activeCandidate.set(0);
+    this.search.set(mention.query);
+    this.searchTimer = setTimeout(() => void this.findCandidates(1), 200);
+  }
+  onKey(event: KeyboardEvent) {
+    if (event.isComposing) return;
+    const options = this.suggestions();
+    if (this.mentionStart() !== null) {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.closeMentions(); return; }
+      if (options.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+        this.activeCandidate.update((index) => (index + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length);
+        return;
+      }
+      if (options.length && (event.key === 'Enter' || event.key === 'Tab') && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        this.mention(options[this.activeCandidate()] ?? options[0]);
+        return;
+      }
+    }
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void this.send(); }
+  }
+  /** The @ button does what typing "@" does. */
+  startMention() {
+    const text = this.draft();
+    const element = this.editor()?.nativeElement;
+    const caret = element && document.activeElement === element ? element.selectionStart : text.length;
+    const insert = !caret || /\s$/.test(text.slice(0, caret)) ? '@' : ' @';
+    this.onType(text.slice(0, caret) + insert + text.slice(caret), caret + insert.length);
+    this.focusEditor(caret + insert.length);
+  }
+  mention(user: TaskCommentUser) {
+    const start = this.mentionStart();
+    if (start === null) return;
+    const text = this.draft();
+    const name = `@${user.name ?? 'Người dùng'} `;
+    const end = start + 1 + this.search().length;
+    this.draft.set(text.slice(0, start) + name + text.slice(end).replace(/^ /, ''));
+    if (!this.isSelected(user.id)) this.select(user);
+    this.closeMentions();
+    this.focusEditor(start + name.length);
+  }
+  /** Takes the person off the list and out of the text. */
+  dropMention(user: TaskCommentUser) {
+    this.selected.update((users) => users.filter((item) => item.id !== user.id));
+    this.draft.update((text) => text.split(`@${user.name} `).join('').split(`@${user.name}`).join(''));
+    this.focusEditor();
+  }
+  closeMentions() { clearTimeout(this.searchTimer); this.mentionStart.set(null); }
+  private focusEditor(caret?: number) {
+    const element = this.editor()?.nativeElement;
+    if (!element) return;
+    // Written at once: waiting for the next render would lose the keys typed right after choosing a name.
+    element.value = this.draft();
+    element.focus();
+    if (caret !== undefined) element.setSelectionRange(caret, caret);
+  }
+  ngOnDestroy() { this.id = null; clearTimeout(this.searchTimer); }
+
+  async loadOlder() {
+    const id = this.id; const current = this.page();
+    if (id == null || !current || this.loadingOlder()) return;
+    const version = this.loadVersion;
+    this.loadingOlder.set(true); this.olderError.set('');
+    try {
+      // New comments shift the pages, so the next page is worked out from what is shown and repeats are dropped.
+      const next = await this.api.getComments(id, Math.floor(current.items.length / current.pageSize) + 1);
+      if (id !== this.id || version !== this.loadVersion) return;
+      const known = new Set(current.items.map((item) => item.id));
+      const added = next.items.filter((item) => !known.has(item.id));
+      this.page.set({ ...current, total: added.length ? next.total : current.items.length, items: [...current.items, ...added] });
+    } catch {
+      if (id === this.id) this.olderError.set('Không tải được bình luận cũ hơn. Vui lòng thử lại.');
+    } finally { if (id === this.id) this.loadingOlder.set(false); }
+  }
+
+  async load(page = 1) {
     const id = this.id; if (id == null) return;
     const version = ++this.loadVersion; this.loading.set(true); this.error.set('');
     try {
@@ -61,7 +167,9 @@ export class TaskCommentsComponent {
   }
   reply(comment: TaskComment) {
     this.replyTo.set(comment); this.isInternal.set(comment.isInternal);
-    this.selected.set([]); this.candidates.set([]); void this.findCandidates(1);
+    this.selected.set([]); this.candidates.set([]); this.closeMentions();
+    this.focusEditor();
+    this.editor()?.nativeElement.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }
   cancelReply() { this.replyTo.set(null); }
   async findCandidates(page = 1) {
@@ -85,6 +193,7 @@ export class TaskCommentsComponent {
   async send() {
     const id = this.id; const content = this.draft();
     if (id == null || this.posting() || !content.trim() || content.length > 10000) return;
+    this.closeMentions();
     this.posting.set(true); this.error.set(''); this.notice.set('');
     try {
       await this.api.addComment(id, { content, isInternal: this.isInternal(), parentCommentId: this.replyTo()?.id ?? null,

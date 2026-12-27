@@ -46,6 +46,8 @@
     </div>
   </section>
 
+  <app-task-views [filters]="filters()" (apply)="applyView($event)"></app-task-views>
+
   <section class="board-filters surface-card" aria-label="Bộ lọc công việc">
     <div class="view-tabs mode-tabs" role="group" aria-label="Kiểu xem">
       <button type="button" class="view-tab" [class.active]="!calendarMonth()" [attr.aria-pressed]="!calendarMonth()" (click)="showBoard()"><i class="pi pi-th-large" aria-hidden="true"></i> Bảng</button>
@@ -67,6 +69,7 @@
     <label>Phòng ban<select [value]="query().departmentId ?? ''" (change)="applyQuery({ departmentId: $any($event.target).value || null })"><option value="">Tất cả phòng ban</option><option *ngFor="let d of formOptions().departments" [value]="d.id">{{ d.label }}</option></select></label>
     <label>Dự án<select [value]="query().projectId ?? ''" (change)="applyQuery({ projectId: $any($event.target).value || null })"><option value="">Tất cả dự án</option><option *ngFor="let p of projectOptions()" [value]="p.value">{{ p.label }}</option></select></label>
     <label>Người xử lý<select [value]="query().assigneeId ?? ''" (change)="applyQuery({ assigneeId: $any($event.target).value || null })"><option value="">Tất cả người xử lý</option><option *ngFor="let u of formOptions().users" [value]="u.id">{{ u.label }}</option></select></label>
+    <label>Thời hạn<select (change)="applyQuery({ due: $any($event.target).value || null })"><option value="" [selected]="!query().due">Tất cả</option><option value="overdue" [selected]="query().due === 'overdue'">Đang trễ hạn</option><option value="soon" [selected]="query().due === 'soon'">Sắp đến hạn</option></select></label>
     <label>Nhãn<select [value]="query().tag ?? ''" (change)="applyQuery({ tag: $any($event.target).value || null })"><option value="">Tất cả nhãn</option><option *ngFor="let tag of tagOptions()" [value]="tag" [selected]="tag === query().tag">{{ tag }}</option></select></label>
     <label *ngIf="!calendarMonth()">Hạn từ<input type="date" [value]="query().dueFrom ?? ''" (change)="applyQuery({ dueFrom: $any($event.target).value || null })" /></label>
     <label *ngIf="!calendarMonth()">Hạn đến<input type="date" [value]="query().dueTo ?? ''" (change)="applyQuery({ dueTo: $any($event.target).value || null })" /></label>
@@ -89,6 +92,8 @@
     (monthChange)="showCalendar($event)" (open)="openTask($event)"></app-task-calendar>
   <p class="list-feedback" *ngIf="calendarMonth() && tasks().length < total()">Đang hiện {{ tasks().length }} trên {{ total() }} công việc. Dùng bộ lọc để thu hẹp.</p>
 
+  <p class="limit-hint" *ngIf="!calendarMonth() && !boardDepartment() && permissions().canAssign && formOptions().departments.length">Chọn một phòng ban trong Bộ lọc để xem hoặc đặt giới hạn số việc của từng cột.</p>
+
   <section class="board" *ngIf="!calendarMonth() && !firstLoad()">
     <article class="column" *ngFor="let status of visibleStatuses()">
       <header
@@ -102,6 +107,8 @@
           </div>
 
           <p>{{ status.hint }}</p>
+          <app-column-limit *ngIf="columnLimits() && limitedStatusIds.includes(status.id) && (columnLimits()!.canEdit || limitOf(status.id))"
+            [column]="status.label" [limit]="limitOf(status.id)" [canEdit]="columnLimits()!.canEdit" (save)="saveLimit(status.id, $event)"></app-column-limit>
         </div>
       </header>
 

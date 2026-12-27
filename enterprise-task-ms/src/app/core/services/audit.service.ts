@@ -74,6 +74,7 @@ const ACTION_LABELS: Record<string, string> = {
   'department.created': 'tạo phòng ban',
   'department.updated': 'cập nhật phòng ban',
   'department.manager_assigned': 'đổi trưởng phòng',
+  'department.column_limit_changed': 'đổi giới hạn số việc của cột',
   'department.deactivated': 'ngừng hoạt động phòng ban',
   'inter_request.created': 'tạo phiếu liên phòng ban',
   'inter_request.status_changed': 'đổi trạng thái phiếu',
@@ -100,7 +101,7 @@ const FIELD_LABELS: Record<string, string> = {
   code: 'Mã', title: 'Tiêu đề', descriptionLength: 'Mô tả (số ký tự)', department_id: 'Phòng ban', project_id: 'Dự án',
   security_level: 'Mức bảo mật', is_confidential: 'Bảo mật', estimated_hours: 'Giờ ước tính', start_date: 'Ngày bắt đầu',
   status_id: 'Trạng thái', priority_id: 'Ưu tiên', priority: 'Ưu tiên', due_date: 'Hạn chót', dueDate: 'Hạn chót',
-  requestedDueDate: 'Hạn đề nghị', progress: 'Tiến độ', status: 'Trạng thái', ownerId: 'Người xử lý',
+  requestedDueDate: 'Hạn đề nghị', progress: 'Tiến độ', status: 'Trạng thái', maxTasks: 'Số việc tối đa', ownerId: 'Người xử lý',
   assignmentType: 'Vai trò', roleCode: 'Vai trò', isActive: 'Đang hoạt động', reviewStatus: 'Kết quả duyệt'
 };
 

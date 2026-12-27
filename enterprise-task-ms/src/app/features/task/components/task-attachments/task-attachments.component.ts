@@ -45,9 +45,21 @@ export class TaskAttachmentsComponent implements OnDestroy {
       }
     } finally { if (id === this.id && version === this.version && !this.destroyed) this.loading.set(false); }
   }
+  readonly dragOver = signal(false);
+  onDrop(event: DragEvent) {
+    event.preventDefault(); this.dragOver.set(false);
+    if (this.page()?.canUpload && !this.uploading()) this.accept(event.dataTransfer?.files[0] ?? null);
+  }
+  icon(name: string) {
+    const extension = name.split('.').pop()?.toLowerCase() ?? '';
+    return extension === 'pdf' ? 'pi-file-pdf' : ['png', 'jpg', 'jpeg'].includes(extension) ? 'pi-image' : 'pi-file';
+  }
   choose(event: Event) {
-    const input = event.target as HTMLInputElement; const selected = input.files?.[0] ?? null;
-    this.file.set(null); this.error.set(''); this.notice.set(''); input.value = '';
+    const input = event.target as HTMLInputElement; const selected = input.files?.[0] ?? null; input.value = '';
+    this.accept(selected);
+  }
+  private accept(selected: File | null) {
+    this.file.set(null); this.error.set(''); this.notice.set('');
     if (!selected) return;
     if (!selected.size || selected.size > (this.page()?.maxBytes ?? 0)) { this.error.set('Tệp rỗng hoặc vượt quá dung lượng cho phép.'); return; }
     const ext = '.' + selected.name.split('.').pop()?.toLowerCase();

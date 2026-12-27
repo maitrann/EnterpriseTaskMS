@@ -24,6 +24,7 @@ Cập nhật: **27/12/2026**. Người mới vào dự án nên đọc trang nà
 | P2-02 | Tệp đính kèm riêng tư | [P2-02](progress/P2-02.md) |
 | P2-03 | Nhật ký thay đổi chỉ ghi thêm | [P2-03](progress/P2-03.md) |
 | P3-03 | Báo cáo theo thời gian, phòng ban, người xử lý; xuất Excel | [P3-03](progress/P3-03.md) |
+| P3-05 | Lọc nhanh, bộ lọc tự lưu, giới hạn số việc mỗi cột (ngoài roadmap gốc) | [P3-05](progress/P3-05.md) |
 | P3-04 | Nhãn màu, lịch theo hạn, thứ tự công việc, bảng tự cập nhật (ngoài roadmap gốc) | [P3-04](progress/P3-04.md) |
 | Giao diện | Nền sáng/tối, điện thoại, dấu đang tải, tiếng Việt thống nhất | |
 | CI | Mỗi lần push đều build và chạy test với PostgreSQL tạm, không cần khóa bí mật | [ci.yml](../.github/workflows/ci.yml) |
@@ -51,19 +52,17 @@ Cập nhật: **27/12/2026**. Người mới vào dự án nên đọc trang nà
 
 Thứ tự đề xuất, có thể đổi:
 
-1. Lưu bộ lọc hay dùng, ví dụ "việc trễ của phòng tôi".
-2. Giới hạn số việc mỗi cột trên bảng, cảnh báo khi quá tải.
-3. Mẫu công việc và công việc lặp lại, ví dụ báo cáo tháng.
-4. Kéo công việc sang ngày khác trên lịch.
-5. Cảnh báo SLA cho yêu cầu liên phòng.
-6. Quay video giới thiệu, khi các tính năng trên đã ổn.
-7. Đưa app lên mạng, nếu cần cho người khác dùng thử.
+1. Mẫu công việc và công việc lặp lại, ví dụ báo cáo tháng.
+2. Kéo công việc sang ngày khác trên lịch.
+3. Cảnh báo SLA cho yêu cầu liên phòng.
+4. Quay video giới thiệu, khi các tính năng trên đã ổn.
+5. Đưa app lên mạng, nếu cần cho người khác dùng thử.
 
 **Đã cân nhắc và không làm:** sprint, story point và burndown (không hợp với công việc văn phòng); tự tạo cột và quy trình riêng (đụng vào phân quyền, nhắc hạn và số liệu hiện có).
 
 ## Những điểm cần biết trước khi sửa code
 
-- **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0012`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
+- **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0013`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
 - **Quyền do máy chủ quyết định.** Giao diện chỉ ẩn những gì máy chủ sẽ từ chối. Mọi số liệu dùng chung `PostgresTaskQueries.ScopeSql` và `TaskMetricSql`; không viết định nghĩa "trễ hạn" thứ hai.
 - **Ngày tính theo giờ Việt Nam**, dùng `BusinessDate`.
 - **Đừng đọc signal khi gọi API bên trong `effect()`** của Angular nếu không bọc `untracked()`: trang sẽ tải lại không dừng. Lỗi này đã xảy ra một lần.
