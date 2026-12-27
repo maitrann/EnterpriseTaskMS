@@ -83,6 +83,14 @@
   cursor: pointer;
 }
 
+.saving-note {
+  margin: 0;
+  padding: 10px 24px;
+  background: var(--etms-tone-blue-bg);
+  color: var(--etms-primary);
+  font-size: 0.82rem;
+}
+
 .drawer-body {
   display: flex;
   flex-direction: column;
