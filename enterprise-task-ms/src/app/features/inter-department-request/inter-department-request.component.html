@@ -22,28 +22,31 @@
   </section>
 
   <section class="summary-grid" *ngIf="!list.empty()">
-    <article class="summary-card surface-card-muted" *ngFor="let item of summaryCards()">
-      <span>{{ item.label }}</span>
-      <strong>{{ item.value }}</strong>
-      <small>{{ item.helper }}</small>
+    <article class="stat-card" *ngFor="let item of summaryCards()">
+      <span class="stat-icon" [ngClass]="'stat-' + item.tone" aria-hidden="true"><i class="pi" [ngClass]="item.icon"></i></span>
+      <div class="stat-copy">
+        <span>{{ item.label }}</span>
+        <strong>{{ item.value }}</strong>
+        <small>{{ item.helper }}</small>
+      </div>
     </article>
   </section>
 
-  <section class="status-strip" *ngIf="!list.empty()">
+  <section class="status-strip surface-card" aria-label="Số phiếu theo trạng thái" *ngIf="!list.empty()">
     <article class="status-card" *ngFor="let bucket of statusBuckets()" [ngClass]="'tone-' + bucket.tone">
       <span>{{ bucket.label }}</span>
       <strong>{{ bucket.count }}</strong>
     </article>
   </section>
 
-  <app-server-list-controls [state]="list" />
-
-  <section class="filter-bar surface-card">
+  <app-server-list-controls [state]="list">
+    <div class="filter-bar">
     <label class="form-field-stack filter-field">
       <span>Loại yêu cầu</span>
       <app-custom-select
         [options]="requestTypeSelectOptions()"
         [value]="filters().type"
+        size="compact"
         placeholder="Tất cả"
         searchPlaceholder="Tìm loại yêu cầu..."
         (valueChange)="updateFilter('type', $any($event) ?? '')"></app-custom-select>
@@ -54,6 +57,7 @@
       <app-custom-select
         [options]="departmentSelectOptions()"
         [value]="filters().targetDepartmentId"
+        size="compact"
         placeholder="Tất cả"
         searchPlaceholder="Tìm bên nhận..."
         (valueChange)="updateFilter('targetDepartmentId', $any($event) ?? '')"></app-custom-select>
@@ -64,16 +68,17 @@
       <app-custom-select
         [options]="filterStatusOptions()"
         [value]="filters().status"
+        size="compact"
         placeholder="Tất cả"
         searchPlaceholder="Tìm trạng thái..."
         (valueChange)="updateFilter('status', $any($event) ?? '')"></app-custom-select>
     </label>
-
     <div class="filter-actions">
       <span class="ui-pill ui-pill-info">{{ list.empty() ? 'Đang tải...' : list.total() + ' kết quả' }}</span>
       <button class="ui-button-ghost" type="button" (click)="clearFilters()">Xóa lọc</button>
     </div>
-  </section>
+    </div>
+  </app-server-list-controls>
 
   <section class="request-list">
     <app-loading-panel class="surface-card" *ngIf="list.empty()" label="Đang tải yêu cầu..." />

@@ -133,21 +133,22 @@ export class InterDepartmentRequestService {
   }
 
   readonly summaryFactory = (items: InterDepartmentRequest[]) => [
-    { label: 'Tổng yêu cầu', value: items.length, helper: 'Số phiếu sau khi áp dụng phạm vi xem hiện tại' },
+    { label: 'Tổng yêu cầu', value: items.length, helper: 'Phiếu đang hiển thị', icon: 'pi-inbox', tone: 'blue' },
     {
-      label: 'Mới tiếp nhận',
+      label: 'Chờ tiếp nhận',
       value: items.filter((request) => request.status === 'new').length,
-      helper: 'Danh sách chờ bộ phận tiếp nhận xử lý'
+      helper: 'Bên nhận chưa xác nhận', icon: 'pi-clock', tone: 'amber'
     },
     {
       label: 'Đang mở',
       value: items.filter((request) => !['closed', 'rejected'].includes(request.status)).length,
-      helper: 'Bao gồm tiếp nhận, xử lý, chờ phản hồi và đã hoàn thành'
+      helper: 'Chưa đóng hoặc từ chối', icon: 'pi-sync', tone: 'violet'
     },
     {
       label: 'Quá SLA',
       value: items.filter((request) => request.sla.breached).length,
-      helper: 'Cần xử lý sát do đã vượt ngưỡng cam kết'
+      helper: 'Vượt thời gian cam kết', icon: 'pi-exclamation-triangle',
+      tone: items.some((request) => request.sla.breached) ? 'red' : 'green'
     }
   ];
 

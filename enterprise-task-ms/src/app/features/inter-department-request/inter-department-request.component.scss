@@ -70,7 +70,6 @@
 }
 
 .summary-card span,
-.status-card span,
 .meta-item span,
 .title-block p,
 .template-item span,
@@ -99,54 +98,69 @@
   gap: 12px;
 }
 
+/* The page's own filters join the shared row: one card, one search area. */
 .filter-bar {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  gap: 12px;
-  padding: 16px;
+  display: contents;
 }
 
 .filter-field {
+  flex: 1 1 170px;
   min-width: 0;
 }
 
 .filter-actions {
   display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
+  align-items: center;
   gap: 10px;
+  order: 1;
+  min-height: 40px;
+  margin-left: auto;
+}
+
+.status-strip {
+  gap: 0;
+  overflow: hidden;
 }
 
 .status-card {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 16px;
-  border-radius: 18px;
+  gap: 10px;
+  padding: 14px 18px;
+  border-left: 1px solid var(--etms-border);
+}
+
+.status-card:first-child {
+  border-left: 0;
+}
+
+.status-card::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .status-card strong {
-  font-size: 1.25rem;
+  margin-left: auto;
+  font-size: 1.2rem;
 }
 
 .tone-blue {
-  background: var(--etms-tone-blue-bg);
-  color: var(--etms-tone-blue-fg);
+  color: var(--etms-primary);
 }
 
 .tone-amber {
-  background: var(--etms-tone-amber-bg);
   color: var(--etms-tone-amber-fg);
 }
 
 .tone-slate {
-  background: var(--etms-tone-slate-bg);
-  color: var(--etms-text-primary);
+  color: var(--etms-text-secondary);
 }
 
 .tone-emerald {
-  background: var(--etms-tone-green-bg);
   color: var(--etms-tone-green-fg);
 }
 
@@ -473,10 +487,6 @@
   .session-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .filter-bar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 768px) {
@@ -490,7 +500,6 @@
   }
 
   .hero,
-  .status-strip,
   .request-card,
   .create-modal,
   .detail-modal,
@@ -502,7 +511,6 @@
   .status-strip,
   .department-strip,
   .session-bar,
-  .filter-bar,
   .meta-grid,
   .detail-grid,
   .template-grid,
@@ -512,8 +520,7 @@
   }
 
   .card-actions,
-  .modal-actions,
-  .filter-actions {
+  .modal-actions {
     flex-direction: column;
     align-items: stretch;
   }
@@ -524,5 +531,40 @@
   .status-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .status-card:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .status-card:nth-child(n + 3) {
+    border-top: 1px solid var(--etms-border);
+  }
+}
+
+.status-card span {
+  color: var(--etms-text-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.request-shell .status-strip {
+  gap: 0;
+}
+
+.session-bar:empty {
+  display: none;
+}
+
+.filter-field app-custom-select {
+  min-height: 40px;
+}
+
+@media (min-width: 769px) {
+  .status-stack {
+    flex: 0 0 auto;
+    align-items: flex-end;
   }
 }

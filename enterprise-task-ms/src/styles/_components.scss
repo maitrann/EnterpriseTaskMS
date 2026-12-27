@@ -486,3 +486,51 @@ button[aria-busy='true']::before {
   .app-loading-bar::before { width: 100%; animation: none; }
   .loading-note::before, button[aria-busy='true']::before { animation-duration: 2.4s; }
 }
+/* Figures that sit straight on the page: raised cards, not a tint of the background. */
+.summary-strip > .ds-metric-card,
+.stat-card {
+  background: var(--etms-surface);
+  box-shadow: var(--etms-shadow-card);
+}
+
+.stat-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--etms-border);
+  border-radius: var(--etms-radius-lg);
+}
+
+.stat-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  font-size: 1.2rem;
+}
+
+.stat-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.stat-copy span { color: var(--etms-text-muted); font-size: 0.84rem; font-weight: 600; }
+.stat-copy strong { color: var(--etms-text-primary); font-size: 1.6rem; line-height: 1.1; }
+.stat-copy small { color: var(--etms-text-secondary); font-size: 0.76rem; line-height: 1.4; }
+
+.stat-blue { background: var(--etms-tone-blue-bg); color: var(--etms-tone-blue-fg); }
+.stat-amber { background: var(--etms-tone-amber-bg); color: var(--etms-tone-amber-fg); }
+.stat-violet { background: var(--etms-tone-violet-bg); color: var(--etms-tone-violet-fg); }
+.stat-green { background: var(--etms-tone-green-bg); color: var(--etms-tone-green-fg); }
+.stat-red { background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); }
+
+@media (max-width: 820px) {
+  .stat-card { gap: 10px; padding: 12px; }
+  .stat-icon { width: 36px; height: 36px; font-size: 1rem; }
+  .stat-copy strong { font-size: 1.3rem; }
+}
