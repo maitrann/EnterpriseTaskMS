@@ -1,0 +1,36 @@
+<section class="calendar surface-card" aria-label="Lịch công việc theo hạn">
+  <header class="calendar-head">
+    <h3 aria-live="polite">{{ title() }}</h3>
+    <div class="legend" aria-hidden="true">
+      <span class="overdue">Trễ hạn</span><span class="warning">Sắp đến hạn</span><span class="normal">Còn thời gian</span>
+    </div>
+    <div class="month-buttons">
+      <button class="ui-button-ghost" type="button" aria-label="Tháng trước" (click)="move(-1)"><i class="pi pi-chevron-left" aria-hidden="true"></i></button>
+      <button class="ui-button-ghost" type="button" (click)="goToday()">Hôm nay</button>
+      <button class="ui-button-ghost" type="button" aria-label="Tháng sau" (click)="move(1)"><i class="pi pi-chevron-right" aria-hidden="true"></i></button>
+    </div>
+  </header>
+
+  <div class="weekdays" aria-hidden="true">
+    @for (day of weekdays; track day) { <span>{{ day }}</span> }
+  </div>
+
+  <ol class="days">
+    @for (day of days(); track day.key) {
+      <li class="day" [class.outside]="!day.inMonth" [class.today]="day.isToday" [class.empty]="!day.tasks.length">
+        <span class="day-number"><span class="day-name">{{ day.weekday }}, </span>{{ day.number }}</span>
+        @for (task of shown(day); track task.id) {
+          <button type="button" class="entry" [class]="'entry ' + tone(task)" [title]="hint(task)" [attr.aria-label]="hint(task)"
+            [attr.aria-busy]="openingId() === task.id || null" (click)="open.emit(task)">{{ task.title }}</button>
+        }
+        @if (shown(day).length < day.tasks.length) {
+          <button type="button" class="more" (click)="expand(day.key)">+{{ day.tasks.length - shown(day).length }} việc nữa</button>
+        }
+      </li>
+    }
+  </ol>
+
+  @if (isEmpty()) {
+    <p class="none">Không có công việc nào đến hạn trong tháng này theo bộ lọc hiện tại.</p>
+  }
+</section>

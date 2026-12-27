@@ -2,6 +2,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
 import { Task } from '../../../../core/models/task.model';
+import { labelClass } from '../../../../core/utils/task-label';
 import { getTaskDueLabel, getTaskDueState } from '../../../../core/utils/task-due';
 
 @Component({
@@ -19,6 +20,9 @@ export class TaskCardComponent {
 
   @Output() open = new EventEmitter<Task>();
   @Output() edit = new EventEmitter<void>();
+  @Output() label = new EventEmitter<string>();
+
+  readonly labelClass = labelClass;
 
   openDetail() {
     this.open.emit(this.task);

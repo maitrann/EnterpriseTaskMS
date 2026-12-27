@@ -7,7 +7,8 @@ import { Task } from '../../../../core/models/task.model';
 import { TaskActionResult } from '../../../../core/services/task.service';
 import { TaskBoardComponent } from './task-board.component';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
+import { RealtimeNotificationService } from '../../../../core/services/realtime-notification.service';
 
 const task: Task = { id: 'id', code: 'CV', title: 'Bản nháp', progress: 0, createdAt: new Date() };
 describe('TaskBoard edit lifecycle', () => {
@@ -15,15 +16,18 @@ describe('TaskBoard edit lifecycle', () => {
   const updateTask = vi.fn();
   const navigate = vi.fn();
   const getPage = vi.fn();
+  let tasksChanged$: Subject<void>;
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   beforeEach(() => {
     vi.resetAllMocks();
+    tasksChanged$ = new Subject();
     params = new BehaviorSubject(convertToParamMap({}));
     getPage.mockResolvedValue({ items: [task], total: 61, page: 1, pageSize: 25 });
     TestBed.configureTestingModule({ imports: [TaskBoardComponent], providers: [
       { provide: TaskService, useValue: { tasks: signal([task]), formOptions: signal({}), updateTask, listRevision: signal(0), getPage, cachePage: vi.fn() } },
       { provide: ActivatedRoute, useValue: { queryParamMap: params } },
       { provide: Router, useValue: { navigate } },
+      { provide: RealtimeNotificationService, useValue: { tasksChanged$ } },
       { provide: ProjectService, useValue: { getProjectOptions: () => [] } }
     ] }).overrideComponent(TaskBoardComponent, { set: { template: '', imports: [] } });
     board = TestBed.createComponent(TaskBoardComponent).componentInstance;
@@ -34,11 +38,36 @@ describe('TaskBoard edit lifecycle', () => {
     params.next(convertToParamMap({ page: '2', pageSize: '10', search: 'Có dấu', view: 'all', sort: 'dueDate', direction: 'asc' }));
     TestBed.tick(); await Promise.resolve();
     expect(getPage).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, pageSize: 10, search: 'Có dấu', statusIds: [], sort: 'dueDate', direction: 'asc' }));
-    expect(board.total()).toBe(61);
+    await vi.waitFor(() => expect(board.total()).toBe(61));
     board.onPriorityChange(3);
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: 1, priorityId: 3 }, queryParamsHandling: 'merge' }));
     board.changePage(1);
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: 3 } }));
+  });
+
+  it('asks for the weeks of the month in calendar mode and gathers every page', async () => {
+    getPage.mockImplementation(async (query: { page: number }) => ({ items: [{ ...task, id: 'p' + query.page }], total: 2, page: query.page, pageSize: 100 }));
+    params.next(convertToParamMap({ mode: 'calendar', month: '2026-12', dueFrom: '2020-01-01' }));
+    TestBed.tick(); await vi.waitFor(() => expect(board.tasks()).toHaveLength(2));
+    expect(getPage).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: 100, dueFrom: '2026-11-30', dueTo: '2027-01-03', sort: 'dueDate' }));
+  });
+
+  it('refreshes once in the background when others change tasks, and waits while a card is dragged', async () => {
+    vi.useFakeTimers();
+    try {
+      TestBed.tick(); await vi.advanceTimersByTimeAsync(1000);
+      const before = getPage.mock.calls.length;
+      tasksChanged$.next(); tasksChanged$.next(); await vi.advanceTimersByTimeAsync(5000);
+      expect(getPage.mock.calls.length).toBe(before + 1);
+      expect(getPage).toHaveBeenLastCalledWith(expect.anything(), true);
+      board.startDrag(); tasksChanged$.next(); await vi.advanceTimersByTimeAsync(5000);
+      expect(getPage.mock.calls.length).toBe(before + 1);
+      board.endDrag(); await vi.advanceTimersByTimeAsync(10);
+      expect(getPage.mock.calls.length).toBe(before + 2);
+      getPage.mockRejectedValueOnce(new Error('offline'));
+      tasksChanged$.next(); await vi.advanceTimersByTimeAsync(2000);
+      expect(board.tasks()).toHaveLength(1); expect(board.listError()).toBe('');
+    } finally { vi.useRealTimers(); }
   });
 
   it('ignores late results and clears rows on the current request failure', async () => {

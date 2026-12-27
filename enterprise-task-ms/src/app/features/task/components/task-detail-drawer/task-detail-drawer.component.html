@@ -10,6 +10,7 @@
 
       <h2>{{ task.title }}</h2>
       <p>{{ task.description || 'Công việc này chưa có mô tả chi tiết.' }}</p>
+      <div class="labels" *ngIf="task.tags?.length"><span class="label-chip" *ngFor="let tag of task.tags" [ngClass]="labelClass(tag)">{{ tag }}</span></div>
     </div>
 
     <button class="close-btn" type="button" (click)="closeDrawer()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
@@ -138,6 +139,7 @@
           <div>
             <strong>Kết thúc</strong>
             <span>Hoàn thành, xác nhận hoàn thành hoặc hủy công việc.</span>
+            <span class="blocked-note" *ngIf="task.blockedByCount">Chưa hoàn thành được: còn {{ task.blockedByCount }} việc phải xong trước.</span>
           </div>
           <textarea
             class="action-input"
@@ -198,6 +200,10 @@
           <strong>{{ task.updatedAt ? (task.updatedAt | date:'dd/MM/yyyy') : 'Mới tạo' }}</strong>
         </div>
       </div>
+    </section>
+
+    <section class="detail-section surface-card-muted">
+      <app-task-dependencies [task]="task" (add)="addDependency($event)" (remove)="removeDependency($event)" (open)="openLinked.emit($event)"></app-task-dependencies>
     </section>
 
     <section class="detail-section surface-card-muted">

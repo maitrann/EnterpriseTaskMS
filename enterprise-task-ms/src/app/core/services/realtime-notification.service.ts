@@ -18,6 +18,10 @@ export class RealtimeNotificationService {
   /** The connection came back after a drop: counts may be stale. */
   readonly reconnected$ = new Subject<void>();
 
+  /** Some task changed, by anyone. Says nothing more: ask the API what this user may see now. */
+  readonly tasksChanged$ = new Subject<void>();
+
+  private wasConnected = false;
   private connection: HubConnection | null = null;
   private restartTimer?: ReturnType<typeof setTimeout>;
   private users = 0;
@@ -33,7 +37,8 @@ export class RealtimeNotificationService {
       .configureLogging(LogLevel.Warning)
       .build();
     connection.on('NotificationCreated', (event: { id: string }) => this.created$.next(event.id));
-    connection.onreconnected(() => this.reconnected$.next());
+    connection.on('TasksChanged', () => this.tasksChanged$.next());
+    connection.onreconnected(() => { this.reconnected$.next(); this.tasksChanged$.next(); });
     connection.onclose(() => this.scheduleRestart());
     this.connection = connection;
     void this.connect();
@@ -55,6 +60,8 @@ export class RealtimeNotificationService {
     try {
       await connection.start();
       this.reconnected$.next();
+      if (this.wasConnected) this.tasksChanged$.next();
+      this.wasConnected = true;
     } catch {
       this.scheduleRestart();
     }

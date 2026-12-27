@@ -380,3 +380,16 @@
   padding: 0 4px;
   color: var(--etms-text-secondary);
 }
+
+/* The filter that is on stays visible without opening the panel. */
+.active-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--etms-text-secondary);
+  font-size: 0.84rem;
+}
+
+.active-label button {
+  cursor: pointer;
+}

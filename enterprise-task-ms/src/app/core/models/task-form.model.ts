@@ -15,6 +15,8 @@ export interface TaskFormOptions {
   sources: TaskFormSelectOption<string>[];
   /** Decided by the server from the permissions of the signed-in user. */
   permissions: TaskPermissions;
+  /** Labels in use on work this user can see. */
+  tags?: string[];
 }
 
 export interface CreateTaskInput {

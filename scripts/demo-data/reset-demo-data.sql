@@ -50,6 +50,7 @@ DELETE FROM public.task_activities;       DELETE FROM public.task_comment_mentio
 DELETE FROM public.task_comments;         DELETE FROM public.task_extension_requests;
 DELETE FROM public.attachments;           DELETE FROM public.subtasks;
 DELETE FROM public.task_assignments;      DELETE FROM public.task_tags;
+DELETE FROM public.task_dependencies;
 DELETE FROM public.tasks;                 DELETE FROM public.tags;
 DELETE FROM public.project_members;       DELETE FROM public.projects;
 DELETE FROM public.inter_request_messages; DELETE FROM public.inter_department_requests;
@@ -264,6 +265,25 @@ UPDATE public.task_extension_requests SET status = 'approved', reviewed_by_user_
 WHERE requested_by_user_id = pg_temp.u('anh');
 SELECT pg_temp.stamp(pg_temp.at(6, 4));
 
+-- ---------- 5b. Labels and order of work (needs migration 0012) ----------
+INSERT INTO public.tags(name) SELECT v FROM unnest(ARRAY['Khách hàng','Hạ tầng','Bảo mật','Tuyển dụng','Cuối năm','Nội dung','Chính sách']) v ON CONFLICT (name) DO NOTHING;
+INSERT INTO public.task_tags(task_id, tag_id)
+SELECT t.id, g.id FROM (VALUES
+  ('Khách hàng', ARRAY[1,2,3,4,24]), ('Hạ tầng', ARRAY[5,6,7,9,10]), ('Bảo mật', ARRAY[3,8,9,10]), ('Tuyển dụng', ARRAY[15,16,36]),
+  ('Cuối năm', ARRAY[17,20,22,23,26,28,29,30,31,33]), ('Nội dung', ARRAY[16,27,30,32,34,36]), ('Chính sách', ARRAY[13,14,18])
+) v(tag, numbers) CROSS JOIN unnest(v.numbers) n JOIN public.tags g ON g.name = v.tag JOIN public.tasks t ON t.code = 'CV-' || lpad(n::text, 6, '0')
+ON CONFLICT DO NOTHING;-- task | waits for | set by | days ago. CV-000017 is confidential: the accountant sees that something is open, not what.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES (3, 2, 'tran', 13), (4, 3, 'tran', 8), (22, 17, 'ha', 11), (23, 22, 'linh', 6), (29, 28, 'quan', 9), (32, 33, 'quan', 5)) v(n, before, who, ago) LOOP
+    PERFORM pg_temp.act(r.who);
+    INSERT INTO public.task_dependencies(task_id, depends_on_id, created_by, created_at)
+    SELECT a.id, b.id, pg_temp.u(r.who), pg_temp.at(r.ago, r.n) FROM public.tasks a, public.tasks b
+    WHERE a.code = 'CV-' || lpad(r.n::text, 6, '0') AND b.code = 'CV-' || lpad(r.before::text, 6, '0');
+    PERFORM pg_temp.stamp(pg_temp.at(r.ago, r.n));
+  END LOOP;
+END $$;
 -- ---------- 6. Inter-department requests ----------
 -- messages: 'person|role|text'
 CREATE FUNCTION pg_temp.request(n int, p_type text, p_title text, p_descr text, p_from text, p_by text, p_to text, p_owner text, p_prio text,

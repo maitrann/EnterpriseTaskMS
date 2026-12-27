@@ -1,0 +1,41 @@
+:host { display: block; }
+
+.section-head p, .none { color: var(--etms-text-secondary); font-size: 0.84rem; }
+h3 { color: var(--etms-text-primary); font-size: 1rem; }
+h4 { margin: 14px 0 8px; color: var(--etms-text-muted); font-size: 0.84rem; }
+
+ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--etms-border);
+  border-radius: 12px;
+  background: var(--etms-surface);
+  color: var(--etms-text-muted);
+  font-size: 0.86rem;
+}
+
+li > .pi { color: var(--etms-tone-amber-fg); }
+li > .pi-arrow-right { color: var(--etms-primary); }
+li.finished > .pi { color: var(--etms-tone-green-fg); }
+li.finished strong { color: var(--etms-text-secondary); text-decoration: line-through; }
+
+.link { flex: 1 1 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; background: transparent; text-align: left; cursor: pointer; }
+.link strong { color: var(--etms-text-primary); }
+.link:hover strong { color: var(--etms-primary); }
+small { color: var(--etms-text-secondary); }
+.remove { width: 32px; height: 32px; border-radius: 8px; background: transparent; color: var(--etms-text-secondary); cursor: pointer; }
+.remove:hover { background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); }
+.later { flex: 1 0 100%; margin: 0; color: var(--etms-tone-amber-fg); font-size: 0.78rem; }
+
+.finder { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; color: var(--etms-text-secondary); font-size: 0.78rem; font-weight: 600; }
+.finder input { min-height: 40px; padding: 0 12px; border: 1px solid var(--etms-border-strong); border-radius: 10px; background: var(--etms-surface); color: var(--etms-text-primary); font-size: 0.88rem; }
+.found { display: flex; flex-direction: column; margin-top: 6px; border: 1px solid var(--etms-border-strong); border-radius: 10px; overflow: hidden; }
+.found button { padding: 10px 12px; background: var(--etms-surface); color: var(--etms-text-primary); font-size: 0.86rem; text-align: left; cursor: pointer; }
+.found button:hover { background: var(--etms-tone-blue-bg); }
+.loading-note, .none { margin-top: 8px; }
+li.none { margin-top: 0; border-style: dashed; }

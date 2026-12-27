@@ -1,4 +1,5 @@
 import { TaskAttachmentsComponent } from '../task-attachments/task-attachments.component';
+import { TaskDependenciesComponent } from '../task-dependencies/task-dependencies.component';
 import { TaskCommentsComponent } from '../task-comments/task-comments.component';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
@@ -23,12 +24,13 @@ import {
 import { TaskActivityTimelineComponent } from '../task-activity-timeline/task-activity-timeline.component';
 import { TaskAuditTimelineComponent } from '../task-audit-timeline/task-audit-timeline.component';
 
+import { labelClass } from '../../../../core/utils/task-label';
 import { getTaskDueLabel, getTaskDueState } from '../../../../core/utils/task-due';
 
 @Component({
   selector: 'app-task-detail-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskAuditTimelineComponent, TaskCommentsComponent, TaskAttachmentsComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskAuditTimelineComponent, TaskCommentsComponent, TaskAttachmentsComponent, TaskDependenciesComponent],
   templateUrl: './task-detail-drawer.component.html',
   styleUrl: './task-detail-drawer.component.scss'
 })
@@ -55,6 +57,10 @@ export class TaskDetailDrawerComponent {
   @Output() taskCreated = new EventEmitter<Task>();
 
   @Output() archived = new EventEmitter<void>();
+  @Output() openLinked = new EventEmitter<EntityId>();
+  addDependency(id: EntityId) { return this.run(this.taskService.addDependency(this.task.id, id), 'Đã thêm việc phải chờ.'); }
+  removeDependency(id: EntityId) { return this.run(this.taskService.removeDependency(this.task.id, id), 'Đã bỏ việc phải chờ.'); }
+  readonly labelClass = labelClass;
   readonly archivePrompt = signal(false);
   readonly busy = computed(() => this.taskService.busy());
   readonly permissions = computed(() => this.options()?.permissions ?? NO_TASK_PERMISSIONS);
@@ -203,7 +209,7 @@ export class TaskDetailDrawerComponent {
   }
 
   canComplete() {
-    return canTransitionTaskStatus(this.task.statusId, TASK_STATUS_IDS.HOAN_THANH);
+    return !this.task.blockedByCount && canTransitionTaskStatus(this.task.statusId, TASK_STATUS_IDS.HOAN_THANH);
   }
 
   canConfirmCompletion() {

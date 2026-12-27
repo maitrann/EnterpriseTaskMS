@@ -52,6 +52,8 @@ const ACTION_LABELS: Record<string, string> = {
   'task.due_date_changed': 'đổi hạn chót',
   'task.progress_changed': 'cập nhật tiến độ',
   'task.archived': 'lưu trữ công việc',
+  'task.dependency_added': 'thêm việc phải chờ',
+  'task.dependency_removed': 'bỏ việc phải chờ',
   'task.assignment_added': 'thêm người tham gia',
   'task.assignment_removed': 'bỏ người tham gia',
   'task.extension_requested': 'xin gia hạn',
@@ -87,7 +89,7 @@ export function actionLabel(action: string): string {
 
 const ENTITY_LABELS: Record<string, string> = {
   task: 'Công việc', subtask: 'Nhiệm vụ con', task_comment: 'Bình luận', attachment: 'Tệp đính kèm',
-  task_extension_request: 'Yêu cầu gia hạn', user: 'Người dùng', department: 'Phòng ban', inter_request: 'Phiếu liên phòng ban'
+  task_extension_request: 'Yêu cầu gia hạn', task_dependency: 'Thứ tự công việc', user: 'Người dùng', department: 'Phòng ban', inter_request: 'Phiếu liên phòng ban'
 };
 
 export function entityLabel(entityName: string): string {

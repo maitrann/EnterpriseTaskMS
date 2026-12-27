@@ -272,3 +272,23 @@
 @keyframes etms-spin {
   to { transform: rotate(360deg); }
 }
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.labels button {
+  cursor: pointer;
+}
+
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--etms-tone-amber-fg);
+  font-size: 0.78rem;
+  font-weight: 700;
+}

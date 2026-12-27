@@ -537,3 +537,14 @@ textarea.action-input {
     flex-direction: column;
   }
 }
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.action-box .blocked-note {
+  color: var(--etms-tone-amber-fg);
+  font-weight: 600;
+}

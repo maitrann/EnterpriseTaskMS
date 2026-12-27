@@ -97,7 +97,7 @@ export class ProjectComponent {
     this.openError.set('');
   }
 
-  async openTask(task: Task) {
+  async openTask(task: Pick<Task, 'id'>) {
     this.openError.set('');
     try {
       this.selectedTask.set(await this.taskService.loadTaskDetail(task.id));
