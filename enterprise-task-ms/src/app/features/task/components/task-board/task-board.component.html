@@ -74,7 +74,7 @@
     <p *ngIf="!loading() && !listError() && total() === 0">Không có công việc phù hợp với bộ lọc.</p>
   </div>
 
-  <p class="transition-note" *ngIf="transitionMessage()">{{ transitionMessage() }}</p>
+  <p class="transition-note" role="status" [class.ok]="transitionOk()" *ngIf="transitionMessage()">{{ transitionMessage() }}</p>
 
   <section class="board">
     <article class="column" *ngFor="let status of visibleStatuses()">

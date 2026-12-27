@@ -144,6 +144,12 @@
   line-height: 1.5;
 }
 
+.transition-note.ok {
+  background: var(--etms-tone-green-bg);
+  border-color: var(--etms-tone-green-line);
+  color: var(--etms-tone-green-fg);
+}
+
 .board-filters {
   display: flex;
   flex-wrap: wrap;
