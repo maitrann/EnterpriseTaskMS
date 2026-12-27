@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TaskListQuery } from '../../../../core/models/list-page.model';
-import { Component, computed, inject, signal, effect, DestroyRef } from '@angular/core';
+import { Component, computed, inject, signal, effect, DestroyRef, untracked } from '@angular/core';
 import {
   CdkDragDrop,
   DragDropModule,
@@ -113,7 +113,7 @@ export class TaskBoardComponent {
         statusIds: this.statusView() === 'all' ? [] : [...this.statusPresets[this.statusView() as 'focus' | 'active' | 'closing']]
       });
     });
-    effect(() => { const query = this.query(); this.taskService.listRevision(); void this.loadPage(query); });
+    effect(() => { const query = this.query(); this.taskService.listRevision(); untracked(() => void this.loadPage(query)); });
   }
   async loadPage(query = this.query()) {
     const ticket = ++this.sequence;

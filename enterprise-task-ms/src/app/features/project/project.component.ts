@@ -3,7 +3,7 @@ import { ServerListControlsComponent, ServerListPagerComponent } from '../../sha
 import { LoadingPanelComponent } from '../../shared/ui/loading-panel/loading-panel.component';
 import { Project } from '../../core/models/project.model';
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterModule } from '@angular/router';
 
 import { getTaskStatusLabel } from '../../core/constants/task-status.constants';
@@ -59,14 +59,14 @@ export class ProjectComponent {
   constructor() {
     effect(() => {
       const project = this.selectedProject();
-      if (project) void this.loadTasks(project.id);
+      if (project) untracked(() => void this.loadTasks(project.id));
     });
     // A change saved in the drawer also moves the project figures.
     effect(() => {
       const revision = this.taskService.listRevision();
       if (revision === this.seenRevision) return;
       this.seenRevision = revision;
-      void this.list.reload();
+      untracked(() => void this.list.reload());
     });
   }
 
