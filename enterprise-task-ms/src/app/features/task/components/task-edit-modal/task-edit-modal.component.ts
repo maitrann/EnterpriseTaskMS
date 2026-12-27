@@ -7,6 +7,7 @@ import {
   getAllowedNextStatusIds,
   getAllowedStatusOptions,
   getTaskStatusLabel,
+  TASK_COMPLETED_STATUS_IDS,
   TASK_STATUS_OPTIONS
 } from '../../../../core/constants/task-status.constants';
 import { EntityId } from '../../../../core/models/common-id.model';
@@ -162,6 +163,9 @@ export class TaskEditModalComponent {
     ) {
       return `Không thể chuyển từ "${getTaskStatusLabel(this.originalStatusId())}" sang "${getTaskStatusLabel(this.task.statusId)}".`;
     }
+
+    if (this.task.blockedByCount && this.task.statusId !== this.originalStatusId() && TASK_COMPLETED_STATUS_IDS.includes(this.task.statusId ?? 0))
+      return `Chưa hoàn thành được: còn ${this.task.blockedByCount} việc phải xong trước.`;
 
     return '';
   }

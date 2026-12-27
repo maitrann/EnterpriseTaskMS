@@ -228,6 +228,8 @@ public sealed class TestDatabase(string connectionString, string adminConnection
         // P2-03: every database test runs with the central audit migration, so the whole
         // existing suite doubles as a regression check of the normalising/append-only triggers.
         await ExecuteAsync(ReadMigration("0009_central_audit.sql"));
+        // Every task read counts unfinished predecessors, so all databases need the table.
+        await ExecuteAsync(ReadMigration("0012_task_dependencies.sql"));
         // P2-04: notification producers need the 0007 comment-visibility helpers; the full
         // schema (default) gets them, so the whole suite also runs with the notification triggers.
         if (includeSubtaskIntegrity && includeComments) await ExecuteAsync(ReadMigration("0010_notifications.sql") + ReadMigration("0011_deadline_reminders.sql"));

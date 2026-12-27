@@ -12,6 +12,7 @@ public sealed class TaskListQuery : IValidatableObject
     public Guid? AssigneeId { get; set; }
     [Range(1, long.MaxValue)] public long? PriorityId { get; set; }
     public long[] StatusIds { get; set; } = [];
+    [StringLength(120)] public string? Tag { get; set; }
     public DateOnly? DueFrom { get; set; }
     public DateOnly? DueTo { get; set; }
     public string Sort { get; set; } = "createdAt";

@@ -1,8 +1,10 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { API_BASE_URL } from '../constants/app.constants';
+import { BACKGROUND_REQUEST } from '../interceptors/loading.interceptor';
+import { TaskDependencies } from '../models/task.model';
 import { EntityId } from '../models/common-id.model';
 import { TaskComment, TaskCommentPage, TaskCommentUser } from '../models/task-comment.model';
 import { TaskFormOptions } from '../models/task-form.model';
@@ -19,14 +21,14 @@ import {
 export class TaskApiClient {
   constructor(private readonly http: HttpClient) {}
 
-  async getPage(query: TaskListQuery) {
+  async getPage(query: TaskListQuery, background = false) {
     let params = new HttpParams();
     for (const [key, value] of Object.entries(query)) {
       if (value == null || value === '') continue;
       if (Array.isArray(value)) { for (const id of value) params = params.append(key, id); }
       else params = params.set(key, value);
     }
-    const page = await firstValueFrom(this.http.get<ListPage<TaskDto>>(`${API_BASE_URL}/tasks`, { params }));
+    const page = await firstValueFrom(this.http.get<ListPage<TaskDto>>(`${API_BASE_URL}/tasks`, { params, context: new HttpContext().set(BACKGROUND_REQUEST, background) }));
     return { ...page, items: page.items.map(taskFromDto) };
   }
 
@@ -94,6 +96,16 @@ export class TaskApiClient {
 
   reviewExtension(taskId: EntityId, requestId: EntityId, payload: ReviewTaskExtensionRequest) {
     return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/extension-requests/${requestId}/review`, payload));
+  }
+
+  getDependencies(taskId: EntityId) {
+    return firstValueFrom(this.http.get<TaskDependencies>(`${API_BASE_URL}/tasks/${taskId}/dependencies`));
+  }
+  addDependency(taskId: EntityId, dependsOnId: EntityId) {
+    return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/dependencies`, { dependsOnId }));
+  }
+  removeDependency(taskId: EntityId, dependsOnId: EntityId) {
+    return firstValueFrom(this.http.delete<void>(`${API_BASE_URL}/tasks/${taskId}/dependencies/${dependsOnId}`));
   }
 
   createSubtask(taskId: EntityId, payload: CreateSubTaskRequest) {

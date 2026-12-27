@@ -24,6 +24,9 @@ export interface TaskExtensionRequest {
   reviewNote?: string;
 }
 
+export interface TaskDependency { id: EntityId; code: string; title: string; statusId?: BigIntId | null; dueDate?: string | null; finished: boolean; }
+export interface TaskDependencies { waitsFor: TaskDependency[]; blocks: TaskDependency[]; hiddenUnfinished: number; canChange: boolean; }
+
 export interface Task {
   id: EntityId;
   code: string;
@@ -63,6 +66,8 @@ export interface Task {
   canUpdate?: boolean;
   canEdit?: boolean;
   canChangeDeadline?: boolean;
+  /** Unfinished work this task waits for, including work the reader cannot open. */
+  blockedByCount?: number;
   /** People on this task, named even when the reader may not browse the staff list. */
   people?: TaskMemberOption[];
   createdAt: Date;

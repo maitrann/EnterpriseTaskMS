@@ -2,9 +2,9 @@
   <section class="board-hero surface-card">
     <div class="hero-copy">
       <p class="hero-kicker">Trung tâm điều phối</p>
-      <h2>Công việc theo trạng thái</h2>
+      <h2>{{ calendarMonth() ? 'Công việc theo hạn' : 'Công việc theo trạng thái' }}</h2>
       <p class="hero-desc">
-        Kéo thẻ sang cột khác để đổi trạng thái. Bấm vào thẻ để xem chi tiết.
+        {{ calendarMonth() ? 'Mỗi việc nằm ở ngày đến hạn. Bấm vào để xem chi tiết.' : 'Kéo thẻ sang cột khác để đổi trạng thái. Bấm vào thẻ để xem chi tiết.' }}
       </p>
     </div>
 
@@ -47,14 +47,18 @@
   </section>
 
   <section class="board-filters surface-card" aria-label="Bộ lọc công việc">
+    <div class="view-tabs mode-tabs" role="group" aria-label="Kiểu xem">
+      <button type="button" class="view-tab" [class.active]="!calendarMonth()" [attr.aria-pressed]="!calendarMonth()" (click)="showBoard()"><i class="pi pi-th-large" aria-hidden="true"></i> Bảng</button>
+      <button type="button" class="view-tab" [class.active]="!!calendarMonth()" [attr.aria-pressed]="!!calendarMonth()" (click)="calendarMonth() || showCalendar()"><i class="pi pi-calendar" aria-hidden="true"></i> Lịch</button>
+    </div>
     <div class="view-tabs" role="group" aria-label="Nhóm trạng thái">
       <button type="button" class="view-tab" *ngFor="let option of statusViewOptions" [title]="option.helper"
         [class.active]="statusView() === option.value" [attr.aria-pressed]="statusView() === option.value"
         (click)="setStatusView(option.value)">{{ option.label }}</button>
     </div>
     <div class="filter-row">
-    <label>Sắp xếp<select [value]="query().sort" (change)="applyQuery({ sort: $any($event.target).value })"><option value="createdAt">Ngày tạo</option><option value="updatedAt">Ngày cập nhật</option><option value="dueDate">Hạn xử lý</option><option value="title">Tên công việc</option><option value="priority">Mức ưu tiên</option><option value="progress">Tiến độ</option></select></label>
-    <label>Thứ tự<select [value]="query().direction" (change)="applyQuery({ direction: $any($event.target).value })"><option value="desc">Giảm dần</option><option value="asc">Tăng dần</option></select></label>
+    <label *ngIf="!calendarMonth()">Sắp xếp<select [value]="query().sort" (change)="applyQuery({ sort: $any($event.target).value })"><option value="createdAt">Ngày tạo</option><option value="updatedAt">Ngày cập nhật</option><option value="dueDate">Hạn xử lý</option><option value="title">Tên công việc</option><option value="priority">Mức ưu tiên</option><option value="progress">Tiến độ</option></select></label>
+    <label *ngIf="!calendarMonth()">Thứ tự<select [value]="query().direction" (change)="applyQuery({ direction: $any($event.target).value })"><option value="desc">Giảm dần</option><option value="asc">Tăng dần</option></select></label>
       <button class="ui-button-ghost" type="button" aria-controls="more-filters" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
         <i class="pi pi-filter" aria-hidden="true"></i> Bộ lọc{{ activeFilterCount() ? ' (' + activeFilterCount() + ')' : '' }}
       </button>
@@ -63,22 +67,29 @@
     <label>Phòng ban<select [value]="query().departmentId ?? ''" (change)="applyQuery({ departmentId: $any($event.target).value || null })"><option value="">Tất cả phòng ban</option><option *ngFor="let d of formOptions().departments" [value]="d.id">{{ d.label }}</option></select></label>
     <label>Dự án<select [value]="query().projectId ?? ''" (change)="applyQuery({ projectId: $any($event.target).value || null })"><option value="">Tất cả dự án</option><option *ngFor="let p of projectOptions()" [value]="p.value">{{ p.label }}</option></select></label>
     <label>Người xử lý<select [value]="query().assigneeId ?? ''" (change)="applyQuery({ assigneeId: $any($event.target).value || null })"><option value="">Tất cả người xử lý</option><option *ngFor="let u of formOptions().users" [value]="u.id">{{ u.label }}</option></select></label>
-    <label>Hạn từ<input type="date" [value]="query().dueFrom ?? ''" (change)="applyQuery({ dueFrom: $any($event.target).value || null })" /></label>
-    <label>Hạn đến<input type="date" [value]="query().dueTo ?? ''" (change)="applyQuery({ dueTo: $any($event.target).value || null })" /></label>
+    <label>Nhãn<select [value]="query().tag ?? ''" (change)="applyQuery({ tag: $any($event.target).value || null })"><option value="">Tất cả nhãn</option><option *ngFor="let tag of tagOptions()" [value]="tag" [selected]="tag === query().tag">{{ tag }}</option></select></label>
+    <label *ngIf="!calendarMonth()">Hạn từ<input type="date" [value]="query().dueFrom ?? ''" (change)="applyQuery({ dueFrom: $any($event.target).value || null })" /></label>
+    <label *ngIf="!calendarMonth()">Hạn đến<input type="date" [value]="query().dueTo ?? ''" (change)="applyQuery({ dueTo: $any($event.target).value || null })" /></label>
     </div>
   </section>
+  <p class="active-label" *ngIf="query().tag as tag">Đang lọc theo nhãn
+    <button type="button" class="label-chip" [ngClass]="labelClass(tag)" [attr.aria-label]="'Bỏ lọc nhãn ' + tag" (click)="applyQuery({ tag: null })">{{ tag }} ×</button></p>
   <div class="list-feedback" aria-live="polite">
     <p class="loading-note" *ngIf="loading() && !firstLoad()">Đang cập nhật danh sách...</p>
     <p role="alert" *ngIf="optionsError()">{{ optionsError() }} <button type="button" (click)="reloadOptions()">Thử lại</button></p>
     <p role="alert" *ngIf="listError()">{{ listError() }} <button type="button" (click)="loadPage()">Thử lại</button></p>
-    <p *ngIf="!loading() && !listError() && total() === 0">Không có công việc phù hợp với bộ lọc.</p>
+    <p *ngIf="!loading() && !listError() && total() === 0 && !calendarMonth()">Không có công việc phù hợp với bộ lọc.</p>
   </div>
 
   <p class="transition-note" role="status" [class.ok]="transitionOk()" *ngIf="transitionMessage()">{{ transitionMessage() }}</p>
 
   <app-loading-panel class="surface-card" *ngIf="firstLoad()" label="Đang tải công việc..." />
 
-  <section class="board" *ngIf="!firstLoad()">
+  <app-task-calendar *ngIf="calendarMonth() && !firstLoad() && !listError()" [month]="calendarMonth()!" [tasks]="tasks()" [openingId]="openingTaskId()"
+    (monthChange)="showCalendar($event)" (open)="openTask($event)"></app-task-calendar>
+  <p class="list-feedback" *ngIf="calendarMonth() && tasks().length < total()">Đang hiện {{ tasks().length }} trên {{ total() }} công việc. Dùng bộ lọc để thu hẹp.</p>
+
+  <section class="board" *ngIf="!calendarMonth() && !firstLoad()">
     <article class="column" *ngFor="let status of visibleStatuses()">
       <header
         class="column-header"
@@ -106,13 +117,16 @@
             class="task-item"
             *ngFor="let task of getTasks(status.id); trackBy: getTrackByTaskId"
             cdkDrag
-            [cdkDragDisabled]="!task.canUpdate">
+            [cdkDragDisabled]="!task.canUpdate"
+            (cdkDragStarted)="startDrag()"
+            (cdkDragEnded)="endDrag()">
             <app-task-card
               [task]="task"
               [canEdit]="!!task.canEdit"
               [opening]="openingTaskId() === task.id"
               [assigneeLabel]="getAssigneeLabel(task)"
               (open)="openTask($event)"
+              (label)="applyQuery({ tag: $event })"
               (edit)="openEdit(task)"></app-task-card>
           </div>
         </ng-container>
@@ -127,7 +141,7 @@
     </article>
   </section>
 
-  <nav class="page-controls pager" aria-label="Phân trang công việc">
+  <nav class="page-controls pager" *ngIf="!calendarMonth()" aria-label="Phân trang công việc">
     <label>Số dòng<select [value]="query().pageSize" (change)="applyQuery({ pageSize: $any($event.target).value })"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
     <span>Trang {{ query().page }} / {{ pageCount() || 1 }} · {{ firstLoad() ? 'Đang tải...' : total() + ' công việc' }}</span>
     <button type="button" [disabled]="loading() || query().page <= 1" (click)="changePage(-1)">Trang trước</button>
@@ -142,6 +156,7 @@
   (taskChanged)="handleTaskChanged($event)"
   (taskCreated)="handleTaskCreated($event)"
   (archived)="closeDrawer()"
+  (openLinked)="openTaskById($event)"
   (close)="closeDrawer()"></app-task-detail-drawer>
 
 <app-task-edit-modal

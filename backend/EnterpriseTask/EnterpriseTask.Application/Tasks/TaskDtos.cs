@@ -40,7 +40,9 @@ public sealed record TaskDto(
     bool CanEdit = false,
     bool CanChangeDeadline = false,
     // Names of the people on this task, also for readers who may not browse the staff list.
-    IReadOnlyList<TaskMemberOptionDto>? People = null);
+    IReadOnlyList<TaskMemberOptionDto>? People = null,
+    // Unfinished work this task waits for, including work the reader cannot open.
+    int BlockedByCount = 0);
 
 public sealed record SubTaskDto(
     Guid Id,
@@ -89,6 +91,14 @@ public sealed record TaskFormOptionsDto(
     IReadOnlyList<OptionDto<string>> UrgencyLevels,
     IReadOnlyList<OptionDto<string>> SecurityLevels,
     IReadOnlyList<OptionDto<string>> Sources,
-    TaskPermissionsDto Permissions);
+    TaskPermissionsDto Permissions,
+    IReadOnlyList<string> Tags);
+
+public sealed record TaskDependencyDto(Guid Id, string Code, string Title, long? StatusId, DateOnly? DueDate, bool Finished);
+
+/// <summary>What a task waits for and what waits for it. Hidden = unfinished predecessors the reader may not open: counted, never named.</summary>
+public sealed record TaskDependenciesDto(IReadOnlyList<TaskDependencyDto> WaitsFor, IReadOnlyList<TaskDependencyDto> Blocks, int HiddenUnfinished, bool CanChange);
+
+public sealed record AddTaskDependencyRequest([System.ComponentModel.DataAnnotations.Required] Guid? DependsOnId);
 
 public sealed record TaskPermissionsDto(bool CanCreate, bool CanAssign, bool CanClose, bool CanReopen);

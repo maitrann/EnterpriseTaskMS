@@ -9,6 +9,13 @@
     <p class="desc">{{ task.description || 'Chưa có mô tả cho công việc này.' }}</p>
   </div>
 
+  <div class="labels" *ngIf="task.tags?.length">
+    <button type="button" class="label-chip" *ngFor="let tag of task.tags" [ngClass]="labelClass(tag)" [title]="'Lọc theo nhãn ' + tag"
+      (click)="label.emit(tag); $event.stopPropagation()">{{ tag }}</button>
+  </div>
+
+  <p class="waiting" *ngIf="task.blockedByCount"><i class="pi pi-lock" aria-hidden="true"></i> Chờ {{ task.blockedByCount }} việc xong trước</p>
+
   <div class="meta-grid">
     <div class="meta-item">
       <span class="meta-label">Phụ trách</span>

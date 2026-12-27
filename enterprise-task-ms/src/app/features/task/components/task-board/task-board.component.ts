@@ -12,23 +12,34 @@ import {
 import {
   canTransitionTaskStatus,
   getAllowedNextStatusIds,
+  TASK_COMPLETED_STATUS_IDS,
   TASK_STATUS_IDS,
   TASK_STATUS_DEFINITIONS
 } from '../../../../core/constants/task-status.constants';
 import { CreateTaskInput, NO_TASK_PERMISSIONS } from '../../../../core/models/task-form.model';
 import { Task } from '../../../../core/models/task.model';
+import { auditTime } from 'rxjs';
+import { isMonth, isoDay, monthDays } from '../../../../core/utils/calendar';
+import { labelClass } from '../../../../core/utils/task-label';
 import { getTaskDueState } from '../../../../core/utils/task-due';
 import { ProjectService } from '../../../../core/services/project.service';
+import { RealtimeNotificationService } from '../../../../core/services/realtime-notification.service';
 import { TaskService } from '../../../../core/services/task.service';
 import {
   CustomSelectComponent,
   CustomSelectOption
 } from '../../../../shared/ui/custom-select/custom-select.component';
+import { TaskCalendarComponent } from '../task-calendar/task-calendar.component';
 import { TaskCardComponent } from '../task-card/task-card.component';
 import { LoadingPanelComponent } from '../../../../shared/ui/loading-panel/loading-panel.component';
 import { TaskCreateModalComponent } from '../task-create-modal/task-create-modal.component';
 import { TaskDetailDrawerComponent } from '../task-detail-drawer/task-detail-drawer.component';
 import { TaskEditModalComponent } from '../task-edit-modal/task-edit-modal.component';
+
+/** Changes close together cause one refresh. */
+const LIVE_REFRESH_MS = 800;
+/** The API returns at most 100 tasks at a time; a month stops at five such pages. */
+const CALENDAR_PAGES = 5;
 
 @Component({
   selector: 'app-task-board',
@@ -37,6 +48,7 @@ import { TaskEditModalComponent } from '../task-edit-modal/task-edit-modal.compo
     CommonModule,
     DragDropModule,
     CustomSelectComponent,
+    TaskCalendarComponent,
     TaskCardComponent,
     TaskCreateModalComponent,
     TaskDetailDrawerComponent,
@@ -70,6 +82,7 @@ export class TaskBoardComponent {
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly realtime = inject(RealtimeNotificationService);
   private readonly destroyRef = inject(DestroyRef);
   readonly tasks = signal<Task[]>([]);
   readonly total = signal(0);
@@ -81,9 +94,17 @@ export class TaskBoardComponent {
   readonly query = signal<TaskListQuery>({ page: 1, pageSize: 25, sort: 'createdAt', direction: 'desc' });
   readonly activeFilterCount = computed(() => {
     const query = this.query();
-    return [query.departmentId, query.projectId, query.assigneeId, query.dueFrom, query.dueTo].filter(Boolean).length;
+    const dates = this.calendarMonth() ? [] : [query.dueFrom, query.dueTo];
+    return [query.departmentId, query.projectId, query.assigneeId, query.tag, ...dates].filter(Boolean).length;
   });
   readonly filtersOpen = signal(false);
+  /** yyyy-MM while the calendar is shown, null for the board. */
+  readonly calendarMonth = signal<string | null>(null);
+  readonly tagOptions = computed(() => [...new Set([...(this.formOptions().tags ?? []), ...this.tasks().flatMap((task) => task.tags ?? []), ...(this.query().tag ? [this.query().tag!] : [])])]
+    .sort((first, second) => first.localeCompare(second, 'vi')));
+  private dragging = false;
+  private stale = false;
+  private loadStartedAt = 0;
   readonly pageCount = computed(() => Math.ceil(this.total() / this.query().pageSize));
   private sequence = 0;
   private searchTimer?: ReturnType<typeof setTimeout>;
@@ -103,6 +124,10 @@ export class TaskBoardComponent {
       this.search.set(params.get('search') ?? '');
       this.filterPriority.set(params.has('priorityId') ? integer('priorityId', 0, 4) || null : null);
       const sort = params.get('sort'); const direction = params.get('direction');
+      const month = params.get('month');
+      const calendar = params.get('mode') === 'calendar' ? (isMonth(month) ? month : isoDay(new Date()).slice(0, 7)) : null;
+      const days = calendar ? monthDays(calendar) : [];
+      this.calendarMonth.set(calendar);
       this.query.set({ page: integer('page', 1), pageSize: integer('pageSize', 25, 100),
         search: this.search(), priorityId: this.filterPriority() ?? undefined,
         departmentId: params.has('departmentId') ? integer('departmentId', 0) || undefined : undefined,
@@ -110,26 +135,68 @@ export class TaskBoardComponent {
         dueFrom: params.get('dueFrom') || undefined, dueTo: params.get('dueTo') || undefined,
         sort: ['createdAt','updatedAt','dueDate','title','priority','progress'].includes(sort ?? '') ? sort as TaskListQuery['sort'] : 'createdAt',
         direction: direction === 'asc' ? 'asc' : 'desc',
-        statusIds: this.statusView() === 'all' ? [] : [...this.statusPresets[this.statusView() as 'focus' | 'active' | 'closing']]
+        tag: params.get('tag') || undefined,
+        statusIds: this.statusView() === 'all' ? [] : [...this.statusPresets[this.statusView() as 'focus' | 'active' | 'closing']],
+        ...(calendar ? { page: 1, pageSize: 100, sort: 'dueDate' as const, direction: 'asc' as const, dueFrom: isoDay(days[0]), dueTo: isoDay(days.at(-1)!) } : {})
       });
     });
     effect(() => { const query = this.query(); this.taskService.listRevision(); untracked(() => void this.loadPage(query)); });
+
+    let signalAt = 0;
+    const live = this.realtime.tasksChanged$.pipe(takeUntilDestroyed());
+    live.subscribe(() => { signalAt = Date.now(); });
+    live.pipe(auditTime(LIVE_REFRESH_MS)).subscribe(() => { if (signalAt >= this.loadStartedAt) this.refreshQuietly(); });
+    const onVisible = () => { if (this.stale) this.refreshQuietly(); };
+    document.addEventListener('visibilitychange', onVisible);
+    this.destroyRef.onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
   }
-  async loadPage(query = this.query()) {
+
+  /** Someone changed a task: fetch the same page again without a spinner, but never under a card being dragged. */
+  private refreshQuietly() {
+    if (this.dragging || document.hidden || this.loading()) { this.stale = true; return; }
+    this.stale = false;
+    void this.loadPage(this.query(), true);
+  }
+  startDrag() { this.dragging = true; }
+  endDrag() {
+    this.dragging = false;
+    // The drop itself is handled first.
+    setTimeout(() => { if (this.stale && !this.destroyed) this.refreshQuietly(); });
+  }
+
+  private async fetch(query: TaskListQuery, background: boolean) {
+    const page = (number: number) => background
+      ? this.taskService.getPage({ ...query, page: number }, true) : this.taskService.getPage({ ...query, page: number });
+    const first = await page(query.page);
+    if (!this.calendarMonth()) return first;
+    const items = [...first.items];
+    for (let next = 2; next <= CALENDAR_PAGES && items.length < first.total; next++) items.push(...(await page(next)).items);
+    return { ...first, items };
+  }
+
+  async loadPage(query = this.query(), background = false) {
     const ticket = ++this.sequence;
-    this.loading.set(true); this.listError.set('');
+    this.loadStartedAt = Date.now();
+    if (!background) { this.loading.set(true); this.listError.set(''); }
     if (query !== this.loadedQuery) this.tasks.set([]);
     this.loadedQuery = query;
     try {
-      const result = await this.taskService.getPage(query);
+      const result = await this.fetch(query, background);
       if (ticket !== this.sequence || this.destroyed) return;
       if (result.total > 0 && query.page > Math.ceil(result.total / query.pageSize)) {
         this.applyQuery({ page: Math.ceil(result.total / query.pageSize) }); return;
       }
       this.total.set(result.total); this.tasks.set(result.items); this.taskService.cachePage(result.items);
     } catch {
+      // A failed background refresh leaves what is on screen; the next change tries again.
+      if (background) return;
       if (ticket === this.sequence && !this.destroyed) { this.tasks.set([]); this.total.set(0); this.listError.set('Không thể tải danh sách công việc. Vui lòng thử lại.'); }
-    } finally { if (ticket === this.sequence && !this.destroyed) this.loading.set(false); }
+    } finally {
+      if (ticket === this.sequence && !this.destroyed) {
+        this.loading.set(false);
+        if (this.stale) this.refreshQuietly();
+      }
+    }
   }
   applyQuery(changes: Record<string, string | number | null>) {
     clearTimeout(this.searchTimer);
@@ -199,9 +266,11 @@ export class TaskBoardComponent {
   });
 
   readonly filteredTasks = this.tasks;
+  readonly labelClass = labelClass;
 
   readonly summaryCards = computed(() => {
     const tasks = this.filteredTasks();
+    const scope = this.calendarMonth() ? 'Có hạn trong các tuần này' : 'Trong trang đang xem';
     const overdueCount = tasks.filter((task) => this.getDueState(task) === 'overdue').length;
     const completionRate = tasks.length
       ? Math.round(tasks.reduce((sum, task) => sum + task.progress, 0) / tasks.length)
@@ -209,19 +278,19 @@ export class TaskBoardComponent {
 
     return [
       {
-        label: 'Công việc trong trang',
+        label: this.calendarMonth() ? 'Công việc trên lịch' : 'Công việc trong trang',
         value: tasks.length,
-        helper: 'Chỉ tính trang đang xem'
+        helper: scope
       },
       {
         label: 'Trễ hạn',
         value: overdueCount,
-        helper: 'Trong trang đang xem'
+        helper: scope
       },
       {
         label: 'Tiến độ trung bình',
         value: `${completionRate}%`,
-        helper: 'Chỉ tính trang đang xem'
+        helper: scope
       }
     ];
   });
@@ -232,9 +301,11 @@ export class TaskBoardComponent {
 
   clearFilters() {
     clearTimeout(this.searchTimer);
-    void this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: this.calendarMonth() ? { mode: 'calendar', month: this.calendarMonth() } : {} });
     this.transitionMessage.set('');
   }
+  showCalendar(month = isoDay(new Date()).slice(0, 7)) { this.applyQuery({ mode: 'calendar', month }); }
+  showBoard() { this.applyQuery({ mode: null, month: null }); }
   setStatusView(view: 'focus' | 'active' | 'closing' | 'all') { this.applyQuery({ view }); }
 
   getTasks(statusId: number) {
@@ -378,6 +449,11 @@ export class TaskBoardComponent {
       this.showNote(
         `Không thể chuyển từ "${this.getStatusLabel(movedTask?.statusId)}" sang "${this.getStatusLabel(newStatus)}".`
       );
+      return;
+    }
+
+    if (movedTask.blockedByCount && TASK_COMPLETED_STATUS_IDS.includes(newStatus)) {
+      this.showNote(`Chưa hoàn thành được "${movedTask.title}": còn ${movedTask.blockedByCount} việc phải xong trước.`);
       return;
     }
 

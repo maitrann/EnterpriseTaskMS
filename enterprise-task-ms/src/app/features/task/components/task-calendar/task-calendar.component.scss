@@ -1,0 +1,78 @@
+.calendar { padding: 18px; }
+
+.calendar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-bottom: 14px;
+}
+
+h3 { color: var(--etms-text-primary); font-size: 1.15rem; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-left: auto; color: var(--etms-text-secondary); font-size: 0.78rem; }
+.legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--etms-primary); }
+.legend .overdue::before { background: var(--etms-tone-red-fg); }
+.legend .warning::before { background: var(--etms-tone-amber-fg); }
+
+.month-buttons { display: flex; gap: 8px; }
+
+.weekdays, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.weekdays { padding-bottom: 8px; color: var(--etms-text-secondary); font-size: 0.78rem; font-weight: 700; text-align: center; }
+
+.days {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--etms-border);
+  border-left: 1px solid var(--etms-border);
+  list-style: none;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 112px;
+  padding: 6px;
+  border-right: 1px solid var(--etms-border);
+  border-bottom: 1px solid var(--etms-border);
+}
+
+.day.outside { background: var(--etms-surface-inset); }
+.day.outside .day-number { opacity: 0.55; }
+.day-number { align-self: flex-start; min-width: 24px; padding: 2px 6px; color: var(--etms-text-muted); font-size: 0.8rem; font-weight: 700; text-align: center; }
+.day-name { display: none; }
+.day.today .day-number { border-radius: 999px; background: var(--etms-action); color: #ffffff; }
+
+.entry {
+  overflow: hidden;
+  padding: 4px 8px;
+  border-left: 3px solid var(--etms-primary);
+  border-radius: 6px;
+  background: var(--etms-tone-blue-bg);
+  color: var(--etms-tone-blue-fg);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.entry:hover { filter: brightness(0.96); }
+.entry.warning { border-color: var(--etms-tone-amber-fg); background: var(--etms-tone-amber-bg); color: var(--etms-tone-amber-fg); }
+.entry.overdue { border-color: var(--etms-tone-red-fg); background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); }
+.entry.finished { border-color: var(--etms-text-secondary); background: var(--etms-tone-slate-bg); color: var(--etms-text-secondary); text-decoration: line-through; }
+
+.more { padding: 2px 8px; background: transparent; color: var(--etms-primary); font-size: 0.74rem; font-weight: 700; text-align: left; cursor: pointer; }
+.none { margin-top: 14px; color: var(--etms-text-secondary); text-align: center; }
+
+/* Seven columns do not fit a phone: list only the days with work. */
+@media (max-width: 720px) {
+  .weekdays, .day.empty:not(.today), .day.outside { display: none; }
+  .days { grid-template-columns: minmax(0, 1fr); }
+  .day { min-height: 0; padding: 10px; }
+  .day-name { display: inline; }
+  .entry { padding: 8px 10px; font-size: 0.86rem; white-space: normal; }
+  .legend { margin-left: 0; }
+}

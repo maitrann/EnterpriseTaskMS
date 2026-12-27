@@ -33,6 +33,9 @@ public sealed class NotificationsHub : Hub<INotificationsClient>
 public interface INotificationsClient
 {
     Task NotificationCreated(NotificationCreatedEvent payload);
+
+    /// <summary>Some task changed. Empty on purpose, so sending it to everyone reveals nothing about hidden tasks.</summary>
+    Task TasksChanged();
 }
 
 public sealed record NotificationCreatedEvent(Guid Id);

@@ -29,7 +29,14 @@ export class TaskService {
       this.activities.update(items => [...items.filter(item => item.taskId !== id), ...rows].sort((a,b)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()).slice(0,200));
     } catch { /* A confirmed comment remains confirmed if the separate timeline read fails. */ }
   }
-  getPage(query: TaskListQuery) { return this.taskApi.getPage(query); }
+  /** background: nobody is waiting for it, so no loading bar. */
+  getPage(query: TaskListQuery, background = false) { return this.taskApi.getPage(query, background); }
+  getDependencies(id: EntityId) { return this.taskApi.getDependencies(id); }
+  addDependency(id: EntityId, dependsOnId: EntityId) {
+    return this.command(id, () => this.taskApi.addDependency(id, dependsOnId), false, true,
+      'Không thêm được: hai việc sẽ chờ lẫn nhau, hoặc công việc này đã kết thúc.');
+  }
+  removeDependency(id: EntityId, dependsOnId: EntityId) { return this.command(id, () => this.taskApi.removeDependency(id, dependsOnId)); }
   cachePage(items: Task[]) {
     // Keep a bounded cache for drawer/edit access; it is not the board result set.
     this.tasks.set(items);
@@ -66,7 +73,8 @@ export class TaskService {
     this.tasks.update(tasks => tasks.some(t => t.id === task.id)
       ? tasks.map(t => t.id === task.id ? task : t) : [task, ...tasks]);
   }
-  private async command(id: EntityId | null, operation: () => Promise<void | { id: string }>, createsTask = false, refresh = true): Promise<TaskActionResult> {
+  private async command(id: EntityId | null, operation: () => Promise<void | { id: string }>, createsTask = false, refresh = true,
+    conflict = 'Thao tác xung đột với dữ liệu hiện tại. Hãy tải lại công việc và kiểm tra.'): Promise<TaskActionResult> {
     if (this.busy()) return { success: false, message: 'Đang xử lý. Vui lòng chờ.' };
     if (id !== null && (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)))
       return { success: false, message: 'Dữ liệu mẫu chưa thể lưu. Hãy tải lại công việc từ máy chủ.' };
@@ -89,7 +97,7 @@ export class TaskService {
       const message = error instanceof HttpErrorResponse && error.status === 403
         ? 'Bạn không có quyền thực hiện thao tác này.'
         : error instanceof HttpErrorResponse && error.status === 409
-          ? 'Thao tác xung đột với dữ liệu hiện tại. Hãy tải lại công việc và kiểm tra.'
+          ? conflict
           : 'Chưa xác nhận được thao tác. Hãy kiểm tra dữ liệu, kết nối và thử lại.';
       this.mutationError.set(message); return { success: false, message };
     } finally { this.busy.set(false); }

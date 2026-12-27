@@ -1,0 +1,57 @@
+<div class="section-head">
+  <h3>Thứ tự công việc</h3>
+  <p>Việc này chỉ hoàn thành được khi những việc phải chờ đã xong.</p>
+</div>
+
+@if (error()) {
+  <p class="ds-load-error" role="alert">{{ error() }} <button class="ds-action" type="button" (click)="load()">Thử lại</button></p>
+}
+
+@if (links(); as data) {
+  <h4>Phải chờ</h4>
+  <ul>
+    @for (item of data.waitsFor; track item.id) {
+      <li [class.finished]="item.finished">
+        <i class="pi" [class.pi-check-circle]="item.finished" [class.pi-lock]="!item.finished" aria-hidden="true"></i>
+        <button type="button" class="link" (click)="open.emit(item.id)"><strong>{{ item.title }}</strong>
+          <small>{{ item.code }} · {{ statusLabel(item.statusId ?? undefined) }} · {{ dueLabel(item) }}</small></button>
+        @if (data.canChange && !finished()) {
+          <button type="button" class="remove" [attr.aria-label]="'Bỏ chờ ' + item.title" (click)="remove.emit(item.id)"><i class="pi pi-times" aria-hidden="true"></i></button>
+        }
+        @if (endsLater(item)) { <p class="later">Hạn của việc này muộn hơn công việc đang chờ nó. Nên xem lại hạn.</p> }
+      </li>
+    } @empty {
+      @if (!data.hiddenUnfinished) { <li class="none">Không phải chờ việc nào.</li> }
+    }
+    @if (data.hiddenUnfinished) {
+      <li><i class="pi pi-lock" aria-hidden="true"></i><span>{{ data.hiddenUnfinished }} việc khác chưa xong mà bạn không có quyền xem.</span></li>
+    }
+  </ul>
+
+  @if (data.canChange && !finished()) {
+    <label class="finder">Thêm việc phải chờ
+      <input type="search" maxlength="200" placeholder="Gõ tên hoặc mã công việc..." [value]="search()" (input)="onSearch($any($event.target).value)" />
+    </label>
+    @if (searching()) { <p class="loading-note" role="status">Đang tìm...</p> }
+    @else if (search().trim().length > 1 && !found().length) { <p class="none">Không tìm thấy việc nào chưa xong.</p> }
+    @if (found().length) {
+      <div class="found">
+        @for (item of found(); track item.id) {
+          <button type="button" (click)="add.emit(item.id)"><i class="pi pi-plus" aria-hidden="true"></i> {{ item.title }} <small>{{ item.code }}</small></button>
+        }
+      </div>
+    }
+  }
+
+  @if (data.blocks.length) {
+    <h4>Đang chờ việc này</h4>
+    <ul>
+      @for (item of data.blocks; track item.id) {
+        <li [class.finished]="item.finished"><i class="pi pi-arrow-right" aria-hidden="true"></i>
+          <button type="button" class="link" (click)="open.emit(item.id)"><strong>{{ item.title }}</strong><small>{{ item.code }} · {{ statusLabel(item.statusId ?? undefined) }} · {{ dueLabel(item) }}</small></button></li>
+      }
+    </ul>
+  }
+} @else if (!error()) {
+  <p class="loading-note" role="status">Đang tải thứ tự công việc...</p>
+}

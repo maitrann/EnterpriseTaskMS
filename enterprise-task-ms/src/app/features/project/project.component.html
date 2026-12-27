@@ -141,4 +141,5 @@
   [task]="selectedTask()!"
   [formOptions]="formOptions()"
   (taskChanged)="handleTaskChanged($event)"
+  (openLinked)="openTask({ id: $event })"
   (close)="closeTask()"></app-task-detail-drawer>

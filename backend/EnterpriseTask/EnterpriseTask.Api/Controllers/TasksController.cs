@@ -1,4 +1,4 @@
-﻿using EnterpriseTask.Application.Audit;
+using EnterpriseTask.Application.Audit;
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -227,6 +227,30 @@ public sealed partial class TasksController(
 
         return ToActionResult(await taskCommands.UpdateSubTaskAsync(actorUserId, id, subTaskId, request, cancellationToken));
     }
+
+    [HttpGet("{id:guid}/dependencies")]
+    public async Task<ActionResult<TaskDependenciesDto>> GetDependencies(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetActorId(out var actorUserId)) return Unauthorized();
+        var result = await taskQueries.GetDependenciesAsync(actorUserId, id, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpPost("{id:guid}/dependencies")]
+    [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> AddDependency(Guid id, AddTaskDependencyRequest request, CancellationToken cancellationToken)
+        => TryGetActorId(out var actorUserId)
+            ? ToActionResult(await taskCommands.AddDependencyAsync(actorUserId, id, request.DependsOnId!.Value, cancellationToken))
+            : Unauthorized();
+
+    [HttpDelete("{id:guid}/dependencies/{dependsOnId:guid}")]
+    [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> RemoveDependency(Guid id, Guid dependsOnId, CancellationToken cancellationToken)
+        => TryGetActorId(out var actorUserId)
+            ? ToActionResult(await taskCommands.RemoveDependencyAsync(actorUserId, id, dependsOnId, cancellationToken))
+            : Unauthorized();
 
     [HttpDelete("{id:guid}/subtasks/{subTaskId:guid}")]
     [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]
