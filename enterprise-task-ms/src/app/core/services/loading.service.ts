@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, signal, untracked } from '@angular/core';
 
 /** Shows the bar only for waits people notice, and joins calls that follow each other closely. */
 export const LOADING_SHOW_AFTER_MS = 300;
@@ -28,7 +28,8 @@ export class LoadingService {
     if (this.timer !== undefined && this.timerShows === show) return;
     clearTimeout(this.timer);
     this.timer = undefined;
-    if (this.visible() === show) return;
+    // Calls often start inside an effect. Tracking the bar there would refetch each time it appears or hides.
+    if (untracked(this.visible) === show) return;
     this.timerShows = show;
     this.timer = setTimeout(() => {
       this.timer = undefined;
