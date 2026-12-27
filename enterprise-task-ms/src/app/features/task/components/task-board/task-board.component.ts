@@ -25,6 +25,7 @@ import {
   CustomSelectOption
 } from '../../../../shared/ui/custom-select/custom-select.component';
 import { TaskCardComponent } from '../task-card/task-card.component';
+import { SkeletonComponent } from '../../../../shared/ui/skeleton/skeleton.component';
 import { TaskCreateModalComponent } from '../task-create-modal/task-create-modal.component';
 import { TaskDetailDrawerComponent } from '../task-detail-drawer/task-detail-drawer.component';
 import { TaskEditModalComponent } from '../task-edit-modal/task-edit-modal.component';
@@ -39,7 +40,8 @@ import { TaskEditModalComponent } from '../task-edit-modal/task-edit-modal.compo
     TaskCardComponent,
     TaskCreateModalComponent,
     TaskDetailDrawerComponent,
-    TaskEditModalComponent
+    TaskEditModalComponent,
+    SkeletonComponent
   ],
   templateUrl: './task-board.component.html',
   styleUrl: './task-board.component.scss'
@@ -72,6 +74,9 @@ export class TaskBoardComponent {
   readonly tasks = signal<Task[]>([]);
   readonly total = signal(0);
   readonly loading = signal(false);
+  /** Waiting with nothing to show yet; a refresh of the same page keeps its cards on screen. */
+  readonly firstLoad = computed(() => this.loading() && !this.tasks().length);
+  private loadedQuery?: TaskListQuery;
   readonly listError = signal('');
   readonly query = signal<TaskListQuery>({ page: 1, pageSize: 25, sort: 'createdAt', direction: 'desc' });
   readonly activeFilterCount = computed(() => {
@@ -112,7 +117,9 @@ export class TaskBoardComponent {
   }
   async loadPage(query = this.query()) {
     const ticket = ++this.sequence;
-    this.loading.set(true); this.listError.set(''); this.tasks.set([]);
+    this.loading.set(true); this.listError.set('');
+    if (query !== this.loadedQuery) this.tasks.set([]);
+    this.loadedQuery = query;
     try {
       const result = await this.taskService.getPage(query);
       if (ticket !== this.sequence || this.destroyed) return;
@@ -121,7 +128,7 @@ export class TaskBoardComponent {
       }
       this.total.set(result.total); this.tasks.set(result.items); this.taskService.cachePage(result.items);
     } catch {
-      if (ticket === this.sequence && !this.destroyed) { this.total.set(0); this.listError.set('Không thể tải danh sách công việc. Vui lòng thử lại.'); }
+      if (ticket === this.sequence && !this.destroyed) { this.tasks.set([]); this.total.set(0); this.listError.set('Không thể tải danh sách công việc. Vui lòng thử lại.'); }
     } finally { if (ticket === this.sequence && !this.destroyed) this.loading.set(false); }
   }
   applyQuery(changes: Record<string, string | number | null>) {
@@ -149,6 +156,8 @@ export class TaskBoardComponent {
   readonly savingEdit = signal(false);
   readonly editError = signal('');
   readonly loadingEdit = signal(false);
+  /** The card whose details are being fetched. */
+  readonly openingTaskId = signal<Task['id'] | null>(null);
 
   readonly search = signal('');
   readonly filterPriority = signal<number | null>(null);
@@ -253,8 +262,10 @@ export class TaskBoardComponent {
   }
 
   async openTaskById(taskId: Task['id']) {
+    this.openingTaskId.set(taskId);
     try { this.selectedTask.set(await this.taskService.loadTaskDetail(taskId)); }
     catch { this.showNote('Không thể tải chi tiết công việc. Vui lòng thử lại.'); }
+    finally { if (this.openingTaskId() === taskId) this.openingTaskId.set(null); }
   }
 
   closeDrawer() {
@@ -272,6 +283,7 @@ export class TaskBoardComponent {
     }
 
     this.loadingEdit.set(true);
+    this.openingTaskId.set(task.id);
     this.editError.set('');
     this.showNote('Đang tải thông tin công việc...', true);
     try {
@@ -279,7 +291,7 @@ export class TaskBoardComponent {
       this.transitionMessage.set('');
     } catch {
       this.showNote('Không thể tải công việc. Công việc có thể đã bị xóa hoặc bạn không còn quyền truy cập.');
-    } finally { this.loadingEdit.set(false); }
+    } finally { this.loadingEdit.set(false); this.openingTaskId.set(null); }
   }
 
   openCreateModal() {

@@ -2,7 +2,7 @@
   <h3>Tệp đính kèm <span *ngIf="page() as data">({{ data.total }})</span></h3>
   <p role="alert" *ngIf="error()">{{ error() }}</p>
   <p role="status" *ngIf="notice()">{{ notice() }}</p>
-  <p *ngIf="loading()" role="status">Đang tải danh sách tệp…</p>
+  <p class="loading-note" *ngIf="loading()" role="status">Đang tải danh sách tệp…</p>
   <button type="button" (click)="load()" [disabled]="loading()">Tải lại danh sách</button>
   <ng-container *ngIf="page() as data">
     <fieldset *ngIf="data.canUpload" [disabled]="uploading() || loading()">

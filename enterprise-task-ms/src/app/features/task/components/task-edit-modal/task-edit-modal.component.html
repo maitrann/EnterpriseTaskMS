@@ -299,7 +299,7 @@
       <p class="validation-message" role="status" *ngIf="validationMessage()">{{ validationMessage() }}</p>
       <div class="footer-actions">
         <button class="ui-button-ghost" type="button" [disabled]="saving" (click)="!saving && close.emit()">Đóng</button>
-        <button class="ui-button-primary" type="button" [disabled]="saving || !!validationMessage()" (click)="saveTask()">
+        <button class="ui-button-primary" type="button" [disabled]="saving || !!validationMessage()" [attr.aria-busy]="saving || null" (click)="saveTask()">
           {{ saving ? 'Đang lưu...' : 'Lưu thay đổi' }}
         </button>
       </div>

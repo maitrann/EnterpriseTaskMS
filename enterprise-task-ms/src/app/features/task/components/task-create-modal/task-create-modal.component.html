@@ -255,7 +255,7 @@
       <p class="assign-hint" *ngIf="!validationMessage() && missingToAssign().length">Thêm {{ missingToAssign().join(' và ') }} để giao việc ngay. Nếu chưa có, công việc nằm ở cột Mới tạo.</p>
       <div class="footer-actions">
         <button class="ui-button-ghost" type="button" (click)="!saving && close.emit()">Đóng</button>
-        <button class="ui-button-primary" type="button" [disabled]="saving || !!validationMessage()" (click)="createTask()">
+        <button class="ui-button-primary" type="button" [disabled]="saving || !!validationMessage()" [attr.aria-busy]="saving || null" (click)="createTask()">
           {{ saving ? 'Đang lưu...' : 'Tạo công việc' }}
         </button>
       </div>

@@ -8,7 +8,7 @@
       </p>
     </div>
 
-    <div class="hero-summary">
+    <div class="hero-summary" [class.is-loading]="firstLoad()">
       <article class="summary-card surface-card-muted" *ngFor="let card of summaryCards()">
         <span class="summary-label">{{ card.label }}</span>
         <strong class="summary-value">{{ card.value }}</strong>
@@ -40,7 +40,7 @@
     </div>
 
     <div class="toolbar-meta">
-      <span class="result-pill ui-pill ui-pill-info">{{ total() }} công việc</span>
+      <span class="result-pill ui-pill ui-pill-info">{{ firstLoad() ? 'Đang tải...' : total() + ' công việc' }}</span>
       <button class="ui-button-primary" type="button" *ngIf="permissions().canCreate" (click)="openCreateModal()">Tạo công việc</button>
       <button class="ghost-btn ui-button-ghost" type="button" (click)="clearFilters()">Xóa bộ lọc</button>
     </div>
@@ -68,7 +68,7 @@
     </div>
   </section>
   <div class="list-feedback" aria-live="polite">
-    <p *ngIf="loading()">Đang tải công việc...</p>
+    <p class="loading-note" *ngIf="loading()">Đang tải công việc...</p>
     <p role="alert" *ngIf="optionsError()">{{ optionsError() }} <button type="button" (click)="reloadOptions()">Thử lại</button></p>
     <p role="alert" *ngIf="listError()">{{ listError() }} <button type="button" (click)="loadPage()">Thử lại</button></p>
     <p *ngIf="!loading() && !listError() && total() === 0">Không có công việc phù hợp với bộ lọc.</p>
@@ -85,7 +85,7 @@
         <div class="column-title">
           <div class="title-row">
             <h3>{{ status.label }}</h3>
-            <span class="count">{{ getTasks(status.id).length }}</span>
+            <span class="count">{{ firstLoad() ? '…' : getTasks(status.id).length }}</span>
           </div>
 
           <p>{{ status.hint }}</p>
@@ -108,6 +108,7 @@
             <app-task-card
               [task]="task"
               [canEdit]="!!task.canEdit"
+              [opening]="openingTaskId() === task.id"
               [assigneeLabel]="getAssigneeLabel(task)"
               (open)="openTask($event)"
               (edit)="openEdit(task)"></app-task-card>
@@ -115,7 +116,8 @@
         </ng-container>
 
         <ng-template #emptyState>
-          <div class="empty-state">
+          <app-skeleton *ngIf="firstLoad()" [count]="2" [height]="220" />
+          <div class="empty-state" *ngIf="!firstLoad()">
             <strong>Không có công việc</strong>
             <span>Khung này đang trống theo bộ lọc hiện tại.</span>
           </div>
@@ -126,7 +128,7 @@
 
   <nav class="page-controls pager" aria-label="Phân trang công việc">
     <label>Số dòng<select [value]="query().pageSize" (change)="applyQuery({ pageSize: $any($event.target).value })"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
-    <span>Trang {{ query().page }} / {{ pageCount() || 1 }} · {{ total() }} công việc</span>
+    <span>Trang {{ query().page }} / {{ pageCount() || 1 }} · {{ firstLoad() ? 'Đang tải...' : total() + ' công việc' }}</span>
     <button type="button" [disabled]="loading() || query().page <= 1" (click)="changePage(-1)">Trang trước</button>
     <button type="button" [disabled]="loading() || query().page >= pageCount()" (click)="changePage(1)">Trang sau</button>
   </nav>

@@ -56,7 +56,7 @@
       </ul>
 
       @if (loading()) {
-        <p class="state">Đang tải...</p>
+        <p class="state loading-note" role="status">Đang tải...</p>
       } @else if (hasMore()) {
         <button type="button" class="more" (click)="loadMore()">Xem thêm</button>
       }
