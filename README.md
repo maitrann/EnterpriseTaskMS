@@ -38,7 +38,7 @@ Real screens reading a demo database; the people, companies and figures are fict
 - Dashboard totals, deadline warnings and department load computed by the server over every task the user may read; finished tasks never count as overdue and hidden confidential tasks are never counted. Project progress uses the same definitions.
 - Persistent notifications for task assigned, status changed, new comment, mention and inter-department request updates: own-only list, unread count, mark read/all read, and live delivery over SignalR (PostgreSQL LISTEN/NOTIFY to `/hubs/notifications`), with polling as a fallback.
 - Automatic deadline reminders from a background worker: 3 days before, on the day and once overdue; idempotent across restarts and several API instances ([design](docs/progress/P3-01.md)).
-- Planning tools: colour labels, a month calendar of deadlines, dependencies between tasks (no circles, no finishing out of order, hidden tasks counted but never named) and boards that refresh themselves when someone else changes a task ([design](docs/progress/P3-03.md)).
+- Planning tools: colour labels, a month calendar of deadlines, dependencies between tasks (no circles, no finishing out of order, hidden tasks counted but never named) and boards that refresh themselves when someone else changes a task ([design](docs/progress/P3-04.md)).
 
 Authorization is enforced in the backend and SQL paths. Frontend guards are for usability. Attachment keys are server-generated, credentials remain server-side and confidential attachments inherit task access rules.
 

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace EnterpriseTask.Api.Tests.Integration;
 
-/// <summary>P3-03: dependencies between tasks and labels, with the production roles.</summary>
+/// <summary>P3-04: dependencies between tasks and labels, with the production roles.</summary>
 [Collection(PostgresCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PlanningToolsTests(PostgresFixture postgres)

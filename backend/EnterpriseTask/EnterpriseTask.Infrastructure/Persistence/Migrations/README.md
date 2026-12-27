@@ -40,7 +40,7 @@ Apply `0011_deadline_reminders.sql` before running the API with `Notifications:R
 
 ## Task dependencies and change signal (0012)
 
-Apply `0012_task_dependencies.sql` before running this version of the API: every task read counts unfinished predecessors. Adds `task_dependencies` (API access only), triggers that refuse circles and early completion, audit entries, and an empty `pg_notify('etms_tasks')` after task changes. Requires 0009. Applied to the project database on 2026-12-27. See [P3-03](../../../../../docs/progress/P3-03.md).
+Apply `0012_task_dependencies.sql` before running this version of the API: every task read counts unfinished predecessors. Adds `task_dependencies` (API access only), triggers that refuse circles and early completion, audit entries, and an empty `pg_notify('etms_tasks')` after task changes. Requires 0009. Applied to the project database on 2026-12-27. See [P3-04](../../../../../docs/progress/P3-04.md).
 
 ## Central audit (0009)
 
