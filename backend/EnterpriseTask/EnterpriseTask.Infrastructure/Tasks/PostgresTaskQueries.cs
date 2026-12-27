@@ -73,12 +73,13 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
                 JOIN permissions perm ON perm.id = rp.permission_id
                 WHERE ur.user_id = @actorUserId AND perm.code = '{code}')
         """;
-    // Editing the whole form also needs the task's department, as in PostgresTaskPolicyQueries.CanUseDepartmentAsync.
+    // Editing the whole form needs the task's department, or a part in the work: see PostgresTaskCommands.CanKeepDepartmentAsync.
     private const string UsableDepartmentSql = """
         (t.department_id IS NULL
           OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = @actorUserId AND r.code IN ('admin', 'director'))
           OR EXISTS (SELECT 1 FROM profiles me WHERE me.id = @actorUserId AND me.department_id = t.department_id)
-          OR EXISTS (SELECT 1 FROM user_department_scopes uds WHERE uds.user_id = @actorUserId AND uds.department_id = t.department_id))
+          OR EXISTS (SELECT 1 FROM user_department_scopes uds WHERE uds.user_id = @actorUserId AND uds.department_id = t.department_id)
+          OR EXISTS (SELECT 1 FROM task_assignments mine WHERE mine.task_id = t.id AND mine.user_id = @actorUserId AND mine.assignment_type IN ('assignee', 'co_assignee')))
         """;
     private const string FilterSql = """
         (@search::text IS NULL OR translate(lower(t.title), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\' OR translate(lower(t.code), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\' OR translate(lower(t.description), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\')
@@ -314,9 +315,10 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
         var users = await QueryAsync(
             """
             SELECT p.id, COALESCE(p.full_name, p.email, p.employee_code, p.id::text) AS label,
-                   COALESCE(p.job_title, '') AS role, p.department_id
+                   COALESCE(p.job_title, '') AS role, p.department_id, d.name AS department_name
             FROM profiles p
-            WHERE is_active = TRUE
+            LEFT JOIN departments d ON d.id = p.department_id
+            WHERE p.is_active = TRUE
               AND (
                 p.id = @actorUserId
                 OR EXISTS (
@@ -334,7 +336,7 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
                 reader.GetGuidValue("id"),
                 reader.GetStringValue("label"),
                 reader.GetStringValue("role"),
-                reader.GetNullableInt64("department_id")),
+                reader.GetNullableInt64("department_id"), reader.GetNullableString("department_name")),
             [("@actorUserId", actorUserId)],
             cancellationToken);
 
@@ -386,14 +388,15 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
         => QueryAsync(
             """
             SELECT x.task_id, p.id, COALESCE(p.full_name, p.email, p.employee_code, p.id::text) AS label,
-                   COALESCE(p.job_title, '') AS role, p.department_id
+                   COALESCE(p.job_title, '') AS role, p.department_id, d.name AS department_name
             FROM (SELECT task_id, user_id FROM task_assignments WHERE task_id = ANY(@taskIds)
                   UNION SELECT task_id, assignee_id FROM subtasks WHERE task_id = ANY(@taskIds)) x
             JOIN profiles p ON p.id = x.user_id
+            LEFT JOIN departments d ON d.id = p.department_id
             ORDER BY label;
             """,
             reader => (reader.GetGuidValue("task_id"), new TaskMemberOptionDto(reader.GetGuidValue("id"),
-                reader.GetStringValue("label"), reader.GetStringValue("role"), reader.GetNullableInt64("department_id"))),
+                reader.GetStringValue("label"), reader.GetStringValue("role"), reader.GetNullableInt64("department_id"), reader.GetNullableString("department_name"))),
             [("@taskIds", taskIds)],
             cancellationToken);
 

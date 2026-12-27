@@ -85,6 +85,13 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
             """, [("@parent",parent),("@task",task)],token);
     }
 
+    // Someone given work by another department may save it, as long as it stays in that department.
+    private Task<bool> CanKeepDepartmentAsync(Guid actorUserId, Guid taskId, long? departmentId, CancellationToken cancellationToken)
+        => ExecuteScalarAsync<bool>("""
+            SELECT EXISTS(SELECT 1 FROM tasks t JOIN task_assignments a ON a.task_id = t.id
+                          WHERE t.id = @id AND t.department_id = @department AND a.user_id = @actor AND a.assignment_type IN ('assignee', 'co_assignee'));
+            """, [("@id", taskId), ("@department", departmentId), ("@actor", actorUserId)], cancellationToken);
+
     // Whoever gave the work, or may assign it, decides its deadline; the person who only works on it asks for more time.
     private async Task<bool> CanChangeDeadlineAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken)
         => await ExecuteScalarAsync<bool>("SELECT COALESCE(created_by=@actor,FALSE) OR COALESCE(reporter_id=@actor,FALSE) FROM tasks WHERE id=@id;",
@@ -141,14 +148,16 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
             return new TaskCreateResult(TaskCommandResult.Forbidden);
         var collaborators = NormalizeUserIds(request.CollaboratorIds);
         var watchers = NormalizeUserIds(request.WatcherIds);
+        // Work with everything the assigned state requires goes straight to its assignee; otherwise it waits as new.
+        var statusId = request.AssigneeId is not null && !string.IsNullOrWhiteSpace(request.TaskType) && request.PriorityId is not null && request.DueDate is not null
+            ? TaskStatusIds.Assigned : TaskStatusIds.New;
         var code = await NextTaskCodeAsync(cancellationToken);
         const string sql = """
             INSERT INTO tasks (code, project_id, parent_task_id, title, description, task_type, department_id,
                                status_id, priority_id, reporter_id, created_by, start_date, due_date, progress,
                                source, urgency_level, security_level, is_confidential, estimated_hours, actual_hours)
             VALUES (@code, @projectId, @parentTaskId, @title, @description, @taskType, @departmentId,
-                    COALESCE((SELECT id FROM task_statuses WHERE code = 'new'), 1),
-                    @priorityId, @actorUserId, @actorUserId, @startDate, @dueDate, 0,
+                    @statusId, @priorityId, @actorUserId, @actorUserId, @startDate, @dueDate, 0,
                     @source, @urgencyLevel, @securityLevel, @isConfidential, @estimatedHours, 0)
             RETURNING id;
             """;
@@ -164,6 +173,7 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
                     ("@description", request.Description?.Trim()),
                     ("@taskType", request.TaskType?.Trim()),
                     ("@departmentId", request.DepartmentId),
+                    ("@statusId", statusId),
                     ("@priorityId", request.PriorityId),
                     ("@actorUserId", actorUserId),
                     ("@startDate", request.StartDate),
@@ -216,11 +226,11 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
             return TaskCommandResult.Forbidden;
         }
 
-        if (!await taskAccessReader.CanUseDepartmentAsync(actorUserId, request.DepartmentId, cancellationToken))
+        if (!await taskAccessReader.CanUseDepartmentAsync(actorUserId, request.DepartmentId, cancellationToken)
+            && !await CanKeepDepartmentAsync(actorUserId, taskId, request.DepartmentId, cancellationToken))
         {
             return TaskCommandResult.Forbidden;
         }
-
 
         // A project or parent the task already has may stay, even when the editor cannot browse it.
         var current = (await QueryAsync("SELECT project_id, parent_task_id, due_date FROM tasks WHERE id=@id;",

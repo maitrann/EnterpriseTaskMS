@@ -150,7 +150,7 @@ public sealed class TaskLifecycleTests(PostgresFixture postgres)
         Assert.Equal(TestDatabase.Admin,await db.ScalarAsync<Guid>($"SELECT actor_id FROM audit_logs WHERE action='task.created' AND entity_id='{id}';"));
         await Assert.ThrowsAsync<PostgresException>(()=>AsUserScalarAsync<Guid>(db,TestDatabase.Admin,
             $"UPDATE tasks SET status_id=2,due_date=NULL WHERE id='{id}' RETURNING id;"));
-        Assert.True(await db.ScalarAsync<bool>($"SELECT due_date IS NOT NULL AND status_id=1 FROM tasks WHERE id='{id}';"));
+        Assert.True(await db.ScalarAsync<bool>($"SELECT due_date IS NOT NULL AND status_id=2 FROM tasks WHERE id='{id}';"));
         await Assert.ThrowsAsync<PostgresException>(()=>AsUserScalarAsync<Guid>(db,TestDatabase.Admin,$"DELETE FROM tasks WHERE id='{id}' RETURNING id;"));
     }
 

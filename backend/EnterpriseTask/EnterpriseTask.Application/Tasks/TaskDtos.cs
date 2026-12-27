@@ -77,7 +77,7 @@ public sealed record TaskActivityDto(
     DateTimeOffset CreatedAt,
     Guid? CommentId = null);
 
-public sealed record TaskMemberOptionDto(Guid Id, string Label, string Role, long? DepartmentId);
+public sealed record TaskMemberOptionDto(Guid Id, string Label, string Role, long? DepartmentId, string? DepartmentName = null);
 
 public sealed record TaskDepartmentOptionDto(long Id, string Label);
 
