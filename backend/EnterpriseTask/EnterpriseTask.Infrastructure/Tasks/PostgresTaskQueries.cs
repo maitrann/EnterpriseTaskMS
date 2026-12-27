@@ -81,7 +81,7 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
           OR EXISTS (SELECT 1 FROM user_department_scopes uds WHERE uds.user_id = @actorUserId AND uds.department_id = t.department_id)
           OR EXISTS (SELECT 1 FROM task_assignments mine WHERE mine.task_id = t.id AND mine.user_id = @actorUserId AND mine.assignment_type IN ('assignee', 'co_assignee')))
         """;
-    private const string FilterSql = """
+    private const string FilterSql = $"""
         (@search::text IS NULL OR translate(lower(t.title), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\' OR translate(lower(t.code), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\' OR translate(lower(t.description), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\')
         AND (@department::bigint IS NULL OR t.department_id=@department)
         AND (@project::uuid IS NULL OR t.project_id=@project)
@@ -89,6 +89,8 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
         AND (cardinality(@statuses::bigint[])=0 OR t.status_id=ANY(@statuses))
         AND (@assignee::uuid IS NULL OR EXISTS(SELECT 1 FROM task_assignments a WHERE a.task_id=t.id AND a.assignment_type='assignee' AND a.user_id=@assignee))
         AND (@tag::text IS NULL OR EXISTS(SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id=tt.tag_id WHERE tt.task_id=t.id AND tg.name=@tag))
+        AND (@due::text IS NULL OR EXISTS(SELECT 1 FROM (SELECT 1) one LEFT JOIN task_statuses ts ON ts.id=t.status_id
+          WHERE CASE @due WHEN 'overdue' THEN {TaskMetricSql.Overdue} ELSE {TaskMetricSql.DueSoon} END))
         AND (@dueFrom::date IS NULL OR t.due_date>=@dueFrom)
         AND (@dueTo::date IS NULL OR t.due_date<=@dueTo)
         """;
@@ -104,7 +106,7 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
         var search=string.IsNullOrWhiteSpace(q.Search)?null:"%"+q.Search.Trim().ToLowerInvariant().Replace("\\","\\\\").Replace("%","\\%").Replace("_","\\_")+"%";
         return [("@actorUserId",actor),("@taskId",id),("@search",search),("@department",q.DepartmentId),
             ("@project",q.ProjectId),("@priority",q.PriorityId),("@statuses",q.StatusIds),("@assignee",q.AssigneeId),
-            ("@tag",string.IsNullOrWhiteSpace(q.Tag)?null:q.Tag.Trim()),("@dueFrom",q.DueFrom),("@dueTo",q.DueTo),("@take",q.PageSize),("@skip",((long)q.Page-1)*q.PageSize)];
+            ("@tag",string.IsNullOrWhiteSpace(q.Tag)?null:q.Tag.Trim()),("@due",q.Due),("@today",BusinessDate.Today()),("@dueFrom",q.DueFrom),("@dueTo",q.DueTo),("@take",q.PageSize),("@skip",((long)q.Page-1)*q.PageSize)];
     }
     public async Task<ListPage<TaskDto>> GetTaskPageAsync(Guid actorUserId, TaskListQuery query, CancellationToken cancellationToken)
     {

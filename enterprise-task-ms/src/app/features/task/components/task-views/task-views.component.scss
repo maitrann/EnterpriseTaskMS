@@ -1,0 +1,23 @@
+.views { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 4px; }
+.title { margin-right: 2px; color: var(--etms-text-secondary); font-size: 0.8rem; font-weight: 700; }
+
+.chip { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border: 1px solid var(--etms-border-strong); border-radius: 999px; background: var(--etms-surface); color: var(--etms-text-muted); font-size: 0.84rem; font-weight: 600; cursor: pointer; transition: border-color 140ms ease, color 140ms ease; }
+.chip:hover { border-color: var(--etms-primary); color: var(--etms-primary); }
+.chip.active { border-color: var(--etms-action); background: var(--etms-action); color: #ffffff; }
+.chip .pi { font-size: 0.78rem; }
+
+.saved { gap: 0; padding: 0 4px 0 0; }
+.saved button { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 6px 0 13px; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.saved .remove { justify-content: center; width: 24px; min-height: 24px; padding: 0; opacity: 0.7; }
+.saved .remove:hover { background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); opacity: 1; }
+.saved .remove .pi { font-size: 0.62rem; }
+
+.ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--etms-text-primary); font-size: 0.86rem; }
+.ask input { width: 250px; max-width: 100%; min-height: 34px; padding: 0 12px; border: 1px solid var(--etms-border-strong); border-radius: 999px; background: var(--etms-surface); color: var(--etms-text-primary); font-size: 0.86rem; }
+.plain { min-height: 34px; padding: 0 8px; border-radius: 8px; background: transparent; color: var(--etms-primary); font-size: 0.84rem; font-weight: 700; cursor: pointer; }
+.plain:hover { background: var(--etms-tone-blue-bg); }
+.plain:disabled { opacity: 0.5; cursor: default; }
+.plain .pi { font-size: 0.7rem; }
+.muted { color: var(--etms-text-secondary); }
+.danger { color: var(--etms-tone-red-fg); }
+.problem { color: var(--etms-tone-red-fg); font-size: 0.84rem; }

@@ -393,3 +393,9 @@
 .active-label button {
   cursor: pointer;
 }
+
+.limit-hint {
+  padding: 0 4px;
+  color: var(--etms-text-secondary);
+  font-size: 0.82rem;
+}

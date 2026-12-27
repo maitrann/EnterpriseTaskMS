@@ -202,7 +202,7 @@ public sealed class TaskCommentTests(PostgresFixture postgres)
         var migrator=new PostgresDatabaseMigrator(context,DatabaseConnectionOptions.From(db.ConnectionString));
         await migrator.ApplyAsync(default);
         Assert.Empty((await migrator.GetStatusAsync(default)).PendingMigrations);
-        Assert.Equal("0012",await db.ScalarAsync<string>("SELECT max(version) FROM schema_migrations;"));
+        Assert.Equal("0013",await db.ScalarAsync<string>("SELECT max(version) FROM schema_migrations;"));
         // P2-04: notification producers are installed and clients lost the open INSERT policy.
         Assert.Equal(4L,await db.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE tgname IN ('trg_notify_task_assignment','trg_notify_task_status','trg_notify_task_comment','trg_notify_inter_request');"));
         Assert.Equal(0L,await db.ScalarAsync<long>("SELECT count(*) FROM pg_policies WHERE tablename='notifications' AND cmd='INSERT';"));

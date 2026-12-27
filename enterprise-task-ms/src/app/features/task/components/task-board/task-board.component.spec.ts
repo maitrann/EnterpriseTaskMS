@@ -5,6 +5,7 @@ import { TaskService } from '../../../../core/services/task.service';
 import { ProjectService } from '../../../../core/services/project.service';
 import { Task } from '../../../../core/models/task.model';
 import { TaskActionResult } from '../../../../core/services/task.service';
+import { TaskBoardSettingsService } from '../../../../core/services/task-board-settings.service';
 import { TaskBoardComponent } from './task-board.component';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
@@ -16,6 +17,7 @@ describe('TaskBoard edit lifecycle', () => {
   const updateTask = vi.fn();
   const navigate = vi.fn();
   const getPage = vi.fn();
+  const settings = { getLimits: vi.fn(), setLimit: vi.fn() };
   let tasksChanged$: Subject<void>;
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   beforeEach(() => {
@@ -28,6 +30,7 @@ describe('TaskBoard edit lifecycle', () => {
       { provide: ActivatedRoute, useValue: { queryParamMap: params } },
       { provide: Router, useValue: { navigate } },
       { provide: RealtimeNotificationService, useValue: { tasksChanged$ } },
+      { provide: TaskBoardSettingsService, useValue: settings },
       { provide: ProjectService, useValue: { getProjectOptions: () => [] } }
     ] }).overrideComponent(TaskBoardComponent, { set: { template: '', imports: [] } });
     board = TestBed.createComponent(TaskBoardComponent).componentInstance;
@@ -43,6 +46,38 @@ describe('TaskBoard edit lifecycle', () => {
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: 1, priorityId: 3 }, queryParamsHandling: 'merge' }));
     board.changePage(1);
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: 3 } }));
+  });
+
+  it('reads the limits of the chosen department again after each refresh, and swaps filters for a view', async () => {
+    settings.getLimits.mockResolvedValue({ canEdit: true, limits: [{ statusId: 3, maxTasks: 2, current: 3 }] });
+    TestBed.tick(); await vi.waitFor(() => expect(board.loading()).toBe(false));
+    expect(settings.getLimits).not.toHaveBeenCalled();
+    params.next(convertToParamMap({ departmentId: '4', due: 'overdue', page: '2', taskId: undefined }));
+    TestBed.tick(); await vi.waitFor(() => expect(board.limitOf(3)?.current).toBe(3));
+    expect(board.filters()).toEqual({ departmentId: '4', due: 'overdue' });
+    expect(getPage).toHaveBeenLastCalledWith(expect.objectContaining({ due: 'overdue', departmentId: 4 }));
+    const before = settings.getLimits.mock.calls.length;
+    await board.loadPage();
+    expect(settings.getLimits.mock.calls.length).toBe(before + 1);
+    board.applyView({ tag: 'Nội dung' });
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { tag: 'Nội dung' } }));
+    settings.setLimit.mockRejectedValueOnce(new Error('offline'));
+    await board.saveLimit(3, 5);
+    expect([board.transitionOk(), board.transitionMessage()]).toEqual([false, 'Chưa lưu được giới hạn của cột. Vui lòng thử lại.']);
+  });
+
+  it('moves a card into a full column, and says so', async () => {
+    settings.getLimits.mockResolvedValue({ canEdit: true, limits: [{ statusId: 3, maxTasks: 2, current: 2 }] });
+    params.next(convertToParamMap({ departmentId: '4' }));
+    TestBed.tick(); await vi.waitFor(() => expect(board.limitOf(3)).toBeDefined());
+    const changeStatus = vi.fn().mockResolvedValue({ success: true, message: 'Đã chuyển.' });
+    Object.assign(TestBed.inject(TaskService), { changeStatus });
+    const drop = (departmentId: number) => board.drop({ previousContainer: { data: [{ ...task, departmentId, statusId: 2, canUpdate: true }] }, container: { data: [] }, previousIndex: 0, currentIndex: 0 } as never, 3);
+    await drop(4);
+    expect(changeStatus).toHaveBeenCalledWith('id', 3);
+    expect(board.transitionMessage()).toContain('vượt giới hạn 2 việc');
+    await drop(5); // someone else's department has its own limits
+    expect(board.transitionMessage()).toBe('Đã chuyển.');
   });
 
   it('asks for the weeks of the month in calendar mode and gathers every page', async () => {

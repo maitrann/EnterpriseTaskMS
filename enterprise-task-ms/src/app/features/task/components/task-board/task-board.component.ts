@@ -29,6 +29,9 @@ import {
   CustomSelectComponent,
   CustomSelectOption
 } from '../../../../shared/ui/custom-select/custom-select.component';
+import { ColumnLimitComponent } from '../column-limit/column-limit.component';
+import { TaskViewsComponent } from '../task-views/task-views.component';
+import { ColumnLimits, SAVED_FILTER_KEYS, TaskBoardSettingsService, TaskFilters } from '../../../../core/services/task-board-settings.service';
 import { TaskCalendarComponent } from '../task-calendar/task-calendar.component';
 import { TaskCardComponent } from '../task-card/task-card.component';
 import { LoadingPanelComponent } from '../../../../shared/ui/loading-panel/loading-panel.component';
@@ -48,6 +51,8 @@ const CALENDAR_PAGES = 5;
     CommonModule,
     DragDropModule,
     CustomSelectComponent,
+    ColumnLimitComponent,
+    TaskViewsComponent,
     TaskCalendarComponent,
     TaskCardComponent,
     TaskCreateModalComponent,
@@ -83,6 +88,7 @@ export class TaskBoardComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly realtime = inject(RealtimeNotificationService);
+  private readonly settings = inject(TaskBoardSettingsService);
   private readonly destroyRef = inject(DestroyRef);
   readonly tasks = signal<Task[]>([]);
   readonly total = signal(0);
@@ -95,13 +101,23 @@ export class TaskBoardComponent {
   readonly activeFilterCount = computed(() => {
     const query = this.query();
     const dates = this.calendarMonth() ? [] : [query.dueFrom, query.dueTo];
-    return [query.departmentId, query.projectId, query.assigneeId, query.tag, ...dates].filter(Boolean).length;
+    return [query.departmentId, query.projectId, query.assigneeId, query.tag, query.due, ...dates].filter(Boolean).length;
   });
   readonly filtersOpen = signal(false);
   /** yyyy-MM while the calendar is shown, null for the board. */
   readonly calendarMonth = signal<string | null>(null);
   readonly tagOptions = computed(() => [...new Set([...(this.formOptions().tags ?? []), ...this.tasks().flatMap((task) => task.tags ?? []), ...(this.query().tag ? [this.query().tag!] : [])])]
     .sort((first, second) => first.localeCompare(second, 'vi')));
+  /** The filters in the address, as a saved view would keep them. */
+  readonly filters = signal<TaskFilters>({});
+  /** Limits belong to one department: the one chosen, or the only one this user has. */
+  readonly boardDepartment = computed(() => {
+    const own = this.formOptions().departments ?? [];
+    return this.query().departmentId ?? (own.length === 1 ? own[0].id : null);
+  });
+  readonly columnLimits = signal<ColumnLimits | null>(null);
+  readonly limitedStatusIds: number[] = [TASK_STATUS_IDS.CHO_TIEP_NHAN, TASK_STATUS_IDS.DANG_XU_LY, TASK_STATUS_IDS.CHO_PHE_DUYET];
+  private limitTicket = 0;
   private dragging = false;
   private stale = false;
   private loadStartedAt = 0;
@@ -120,6 +136,8 @@ export class TaskBoardComponent {
       const linkedTask = params.get('taskId');
       if (linkedTask && linkedTask !== this.selectedTask()?.id) void this.openTaskById(linkedTask);
       const view = params.get('view');
+      const due = params.get('due');
+      this.filters.set(Object.fromEntries(SAVED_FILTER_KEYS.flatMap((key) => params.get(key) ? [[key, params.get(key)!]] : [])));
       this.statusView.set(view === 'active' || view === 'closing' || view === 'all' ? view : 'focus');
       this.search.set(params.get('search') ?? '');
       this.filterPriority.set(params.has('priorityId') ? integer('priorityId', 0, 4) || null : null);
@@ -136,11 +154,14 @@ export class TaskBoardComponent {
         sort: ['createdAt','updatedAt','dueDate','title','priority','progress'].includes(sort ?? '') ? sort as TaskListQuery['sort'] : 'createdAt',
         direction: direction === 'asc' ? 'asc' : 'desc',
         tag: params.get('tag') || undefined,
+        due: due === 'overdue' || due === 'soon' ? due : undefined,
         statusIds: this.statusView() === 'all' ? [] : [...this.statusPresets[this.statusView() as 'focus' | 'active' | 'closing']],
         ...(calendar ? { page: 1, pageSize: 100, sort: 'dueDate' as const, direction: 'asc' as const, dueFrom: isoDay(days[0]), dueTo: isoDay(days.at(-1)!) } : {})
       });
     });
     effect(() => { const query = this.query(); this.taskService.listRevision(); untracked(() => void this.loadPage(query)); });
+
+    effect(() => { this.boardDepartment(); untracked(() => { this.columnLimits.set(null); void this.loadLimits(); }); });
 
     let signalAt = 0;
     const live = this.realtime.tasksChanged$.pipe(takeUntilDestroyed());
@@ -179,6 +200,8 @@ export class TaskBoardComponent {
     this.loadStartedAt = Date.now();
     if (!background) { this.loading.set(true); this.listError.set(''); }
     if (query !== this.loadedQuery) this.tasks.set([]);
+    // The counts next to the limits move with the tasks.
+    if (query === this.loadedQuery) void this.loadLimits();
     this.loadedQuery = query;
     try {
       const result = await this.fetch(query, background);
@@ -197,6 +220,30 @@ export class TaskBoardComponent {
         if (this.stale) this.refreshQuietly();
       }
     }
+  }
+  async loadLimits() {
+    const department = this.boardDepartment();
+    const ticket = ++this.limitTicket;
+    if (!department) { this.columnLimits.set(null); return; }
+    try {
+      const limits = await this.settings.getLimits(department);
+      if (ticket === this.limitTicket && !this.destroyed) this.columnLimits.set(limits);
+    } catch { /* The board works without them; the next refresh asks again. */ }
+  }
+  limitOf(statusId: number) { return this.columnLimits()?.limits.find((item) => item.statusId === statusId); }
+  async saveLimit(statusId: number, maxTasks: number | null) {
+    const department = this.boardDepartment();
+    if (!department) return;
+    try {
+      await this.settings.setLimit(department, statusId, maxTasks);
+      this.showNote(maxTasks === null ? `Đã bỏ giới hạn của cột "${this.getStatusLabel(statusId)}".` : `Cột "${this.getStatusLabel(statusId)}" giới hạn ${maxTasks} việc.`, true);
+    } catch { this.showNote('Chưa lưu được giới hạn của cột. Vui lòng thử lại.'); }
+    await this.loadLimits();
+  }
+  /** Swaps every filter for those of a view; the calendar stays a calendar. */
+  applyView(filters: TaskFilters) {
+    clearTimeout(this.searchTimer);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { ...filters, ...(this.calendarMonth() ? { mode: 'calendar', month: this.calendarMonth() } : {}) } });
   }
   applyQuery(changes: Record<string, string | number | null>) {
     clearTimeout(this.searchTimer);
@@ -457,8 +504,12 @@ export class TaskBoardComponent {
       return;
     }
 
+    const limit = movedTask.departmentId === this.boardDepartment() ? this.limitOf(newStatus) : undefined;
     const result = await this.taskService.changeStatus(movedTask.id, newStatus);
-    this.showNote(result.message ?? (result.success ? 'Đã chuyển trạng thái.' : 'Không thể chuyển trạng thái.'), result.success);
+    if (result.success && limit && limit.current >= limit.maxTasks) {
+      this.showNote(`Đã chuyển, nhưng cột "${this.getStatusLabel(newStatus)}" vượt giới hạn ${limit.maxTasks} việc. Nên hoàn thành bớt trước khi nhận thêm.`);
+    } else
+      this.showNote(result.message ?? (result.success ? 'Đã chuyển trạng thái.' : 'Không thể chuyển trạng thái.'), result.success);
     if (result.success && result.task && this.selectedTask()?.id === result.task.id) this.selectedTask.set(result.task);
   }
 

@@ -1,21 +1,32 @@
-.attachments { display: grid; gap: .75rem; }
-h3, p { margin: 0; }
-fieldset { display: grid; gap: .6rem; border: 1px solid var(--etms-border-strong); padding: .8rem; border-radius: .5rem; min-width: 0; }
-input { max-width: 100%; }
-ul { list-style: none; padding: 0; margin: 0; }
-li { display: flex; justify-content: space-between; gap: .75rem; border-bottom: 1px solid var(--etms-border-strong); padding: .8rem 0; }
-.file-name, li p, .confirm p { overflow-wrap: anywhere; }
-li > div:first-child { min-width: 0; }
-.actions, nav { display: flex; gap: .5rem; align-items: center; }
-button { cursor: pointer; padding: .4rem .65rem; border: 1px solid var(--etms-border-strong); border-radius: .4rem; background: var(--etms-surface); color: var(--etms-text-primary); }
-button:disabled { cursor: default; opacity: .55; }
-[role=alert] { color: var(--etms-tone-red-fg); }
-.confirm { padding: .8rem; background: var(--etms-tone-amber-bg); border-radius: .5rem; }
-progress { max-width: 100%; }
-@media (max-width: 600px) { li { flex-direction: column; } }
+.attachments { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.head { display: flex; align-items: center; justify-content: space-between; }
+h3 { display: flex; align-items: center; gap: 8px; color: var(--etms-text-primary); font-size: 1rem; }
+.total { padding: 1px 9px; border-radius: 999px; background: var(--etms-tone-blue-bg); color: var(--etms-tone-blue-fg); font-size: 0.76rem; font-weight: 700; }
 
-.file-picker { display: inline-flex; position: relative; width: fit-content; padding: .45rem .75rem; border: 1px solid var(--etms-border-strong); border-radius: .4rem; background: var(--etms-surface); cursor: pointer; }
-.file-picker:focus-within { outline: 2px solid var(--etms-primary); outline-offset: 2px; }
+.drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 16px; border: 1.5px dashed var(--etms-border-strong); border-radius: 14px; background: var(--etms-surface); color: var(--etms-text-muted); font-size: 0.88rem; text-align: center; cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
+.drop:hover, .drop.over, .drop:focus-within { border-color: var(--etms-primary); background: var(--etms-tone-blue-bg); }
+.drop .pi { color: var(--etms-primary); font-size: 1.4rem; }
+.drop strong { color: var(--etms-primary); }
 .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.actions { flex-shrink: 0; }
-button { white-space: nowrap; }
+
+ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--etms-border); border-radius: 12px; background: var(--etms-surface); }
+.row.pending { border-color: var(--etms-primary); }
+.file-icon { display: grid; flex: 0 0 auto; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--etms-tone-blue-bg); color: var(--etms-tone-blue-fg); }
+.info { flex: 1 1 140px; min-width: 0; }
+.info strong { display: block; color: var(--etms-text-primary); font-size: 0.88rem; overflow-wrap: anywhere; }
+small { display: block; color: var(--etms-text-secondary); font-size: 0.76rem; }
+.icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: transparent; color: var(--etms-text-muted); cursor: pointer; }
+.icon:hover:not(:disabled) { background: var(--etms-tone-blue-bg); color: var(--etms-primary); }
+.icon.danger:hover:not(:disabled) { background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); }
+button:disabled { opacity: 0.5; cursor: default; }
+
+.progress { flex: 1 0 100%; }
+progress { width: 100%; height: 8px; accent-color: var(--etms-primary); }
+.confirm { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--etms-border); }
+.confirm p { flex: 1 1 200px; color: var(--etms-text-primary); font-size: 0.86rem; overflow-wrap: anywhere; }
+.confirm .delete { border-color: var(--etms-tone-red-line); color: var(--etms-tone-red-fg); }
+.none { color: var(--etms-text-secondary); font-size: 0.86rem; }
+.notice { color: var(--etms-tone-green-fg); font-size: 0.84rem; font-weight: 600; }
+.problem { padding: 10px 12px; border-radius: 10px; background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); font-size: 0.86rem; }
+nav { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--etms-text-secondary); font-size: 0.84rem; }

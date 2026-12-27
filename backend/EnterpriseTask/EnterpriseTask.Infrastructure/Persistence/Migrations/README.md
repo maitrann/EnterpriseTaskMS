@@ -45,3 +45,7 @@ Apply `0012_task_dependencies.sql` before running this version of the API: every
 ## Central audit (0009)
 
 Apply `0009_central_audit.sql` before the P2-03 timeline and audit-log endpoints. It is additive: nullable scope/retention columns on `audit_logs`, a BEFORE INSERT trigger that fills actor, correlation id, IP, user agent, task/department scope and `retain_until` and redacts secrets and free text, an append-only guard (UPDATE/DELETE raise 42501 except the actor ON DELETE SET NULL cascade), audit triggers for assignments, extensions, user lock/role/scope and inter-department requests, and a department-scoped RLS read policy replacing the previous any-manager policy. Existing rows get task/department/retention metadata (`source='backfill'`); business tables are not modified. Test setup that must clear audit rows disables `trg_audit_logs_append_only` as table owner. See [P2-03 evidence](../../../../../docs/progress/P2-03.md).
+
+## Board settings (0013)
+
+Adds `saved_task_views` and `task_column_limits`, both reachable only through the API. Additive: an older API ignores them. Applied to the project database on 2026-12-27. See [P3-05](../../../../../docs/progress/P3-05.md).
