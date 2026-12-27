@@ -96,7 +96,7 @@ public sealed class PlanningToolsTests(PostgresFixture postgres)
             INSERT INTO tasks(id,code,title,department_id,status_id,priority_id,created_by,reporter_id,is_confidential)
             SELECT '{Hidden}','CV-90','Việc mật',id,3,2,'{TestDatabase.Admin}','{TestDatabase.Admin}',TRUE FROM departments WHERE code='HR';
             INSERT INTO tags(name) VALUES ('Khách hàng'),('Sa thải');
-            INSERT INTO task_tags(task_id,tag_id) SELECT '{It}',id FROM tags WHERE name='Khách hàng' UNION ALL SELECT '{Hidden}',id FROM tags;
+            INSERT INTO task_tags(task_id,tag_id) SELECT '{It}'::uuid,id FROM tags WHERE name='Khách hàng' UNION ALL SELECT '{Hidden}'::uuid,id FROM tags;
             """);
         await using var factory = new ApiFactory(db);
         using var admin = factory.CreateApiClient(TestDatabase.Admin, "admin");

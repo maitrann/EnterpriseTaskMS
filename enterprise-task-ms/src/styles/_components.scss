@@ -534,7 +534,7 @@ button[aria-busy='true']::before {
   .stat-icon { width: 36px; height: 36px; font-size: 1rem; }
   .stat-copy strong { font-size: 1.3rem; }
 }
-/* ---------- Labels ---------- */
+/* ---------- Labels: no red, which means overdue here ---------- */
 .label-chip {
   display: inline-block;
   max-width: 100%;
@@ -553,4 +553,4 @@ button[aria-busy='true']::before {
 .label-2 { background: var(--etms-tone-amber-bg); color: var(--etms-tone-amber-fg); }
 .label-3 { background: var(--etms-tone-violet-bg); color: var(--etms-tone-violet-fg); }
 .label-4 { background: var(--etms-tone-cyan-bg); color: var(--etms-tone-cyan-fg); }
-.label-5 { background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); }
+.label-5 { background: var(--etms-tone-slate-bg); color: var(--etms-text-muted); }

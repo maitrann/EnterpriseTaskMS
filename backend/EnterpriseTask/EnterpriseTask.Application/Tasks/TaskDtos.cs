@@ -99,6 +99,6 @@ public sealed record TaskDependencyDto(Guid Id, string Code, string Title, long?
 /// <summary>What a task waits for and what waits for it. Hidden = unfinished predecessors the reader may not open: counted, never named.</summary>
 public sealed record TaskDependenciesDto(IReadOnlyList<TaskDependencyDto> WaitsFor, IReadOnlyList<TaskDependencyDto> Blocks, int HiddenUnfinished, bool CanChange);
 
-public sealed record AddTaskDependencyRequest([property: System.ComponentModel.DataAnnotations.Required] Guid? DependsOnId);
+public sealed record AddTaskDependencyRequest([System.ComponentModel.DataAnnotations.Required] Guid? DependsOnId);
 
 public sealed record TaskPermissionsDto(bool CanCreate, bool CanAssign, bool CanClose, bool CanReopen);

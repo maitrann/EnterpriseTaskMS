@@ -14,14 +14,14 @@ public sealed class NotificationRealtimeTests(PostgresFixture postgres)
 {
     private static readonly Guid Task = TestDatabase.TaskId;
 
-    private static HubConnection Connect(ApiFactory factory, Guid user, ConcurrentQueue<Guid> inbox)
+    private static HubConnection Connect(ApiFactory factory, Guid user, ConcurrentQueue<Guid> inbox, string role = "employee")
     {
         var connection = new HubConnectionBuilder()
             .WithUrl(new Uri("https://localhost/hubs/notifications"), options =>
             {
                 options.Transports = HttpTransportType.LongPolling; // TestServer has no real sockets
                 options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
-                options.AccessTokenProvider = () => System.Threading.Tasks.Task.FromResult<string?>(ApiFactory.Token(user, "employee"));
+                options.AccessTokenProvider = () => System.Threading.Tasks.Task.FromResult<string?>(ApiFactory.Token(user, role));
             })
             .Build();
         connection.On<NotificationEvent>("NotificationCreated", e => inbox.Enqueue(e.Id));
@@ -68,7 +68,7 @@ public sealed class NotificationRealtimeTests(PostgresFixture postgres)
         var employeeInbox = new ConcurrentQueue<Guid>();
         await using var owner = Connect(factory, TestDatabase.Owner, ownerInbox);
         var boardSignals = 0;
-        await using var bystander = Connect(factory, TestDatabase.Manager, new());
+        await using var bystander = Connect(factory, TestDatabase.Manager, new(), "manager");
         bystander.On("TasksChanged", () => { Interlocked.Increment(ref boardSignals); });
         await bystander.StartAsync();
         await using var employee = Connect(factory, TestDatabase.Employee, employeeInbox);

@@ -38,6 +38,10 @@ Apply `0010_notifications.sql` before the P2-04 notification API. Additive: `not
 
 Apply `0011_deadline_reminders.sql` before running the API with `Notifications:Reminders:Enabled` (default true). Adds `emit_deadline_reminders(day, soonDays)`, called by the background worker: permanent dedupe key per recipient, task, deadline and stage; an advisory lock lets one API instance scan at a time. Also revokes EXECUTE on seven internal functions from `anon`/`authenticated`, which Supabase grants by default. Requires 0010. See [P3-01](../../../../../docs/progress/P3-01.md).
 
+## Task dependencies and change signal (0012)
+
+Apply `0012_task_dependencies.sql` before running this version of the API: every task read counts unfinished predecessors. Adds `task_dependencies` (API access only), triggers that refuse circles and early completion, audit entries, and an empty `pg_notify('etms_tasks')` after task changes. Requires 0009. Applied to the project database on 2026-12-27. See [P3-03](../../../../../docs/progress/P3-03.md).
+
 ## Central audit (0009)
 
 Apply `0009_central_audit.sql` before the P2-03 timeline and audit-log endpoints. It is additive: nullable scope/retention columns on `audit_logs`, a BEFORE INSERT trigger that fills actor, correlation id, IP, user agent, task/department scope and `retain_until` and redacts secrets and free text, an append-only guard (UPDATE/DELETE raise 42501 except the actor ON DELETE SET NULL cascade), audit triggers for assignments, extensions, user lock/role/scope and inter-department requests, and a department-scoped RLS read policy replacing the previous any-manager policy. Existing rows get task/department/retention metadata (`source='backfill'`); business tables are not modified. Test setup that must clear audit rows disables `trg_audit_logs_append_only` as table owner. See [P2-03 evidence](../../../../../docs/progress/P2-03.md).

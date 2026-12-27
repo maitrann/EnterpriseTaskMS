@@ -2,9 +2,9 @@
   <section class="board-hero surface-card">
     <div class="hero-copy">
       <p class="hero-kicker">Trung tâm điều phối</p>
-      <h2>Công việc theo trạng thái</h2>
+      <h2>{{ calendarMonth() ? 'Công việc theo hạn' : 'Công việc theo trạng thái' }}</h2>
       <p class="hero-desc">
-        Kéo thẻ sang cột khác để đổi trạng thái. Bấm vào thẻ để xem chi tiết.
+        {{ calendarMonth() ? 'Mỗi việc nằm ở ngày đến hạn. Bấm vào để xem chi tiết.' : 'Kéo thẻ sang cột khác để đổi trạng thái. Bấm vào thẻ để xem chi tiết.' }}
       </p>
     </div>
 
