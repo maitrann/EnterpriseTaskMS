@@ -111,7 +111,7 @@
           <div class="field-stack" [attr.inert]="canAssign ? null : ''">
             <label class="field-label">Người xử lý chính</label>
             <app-custom-select
-              [options]="assigneeOptions()"
+              [options]="peopleOptions()"
               [value]="task.assigneeId ?? null"
               placeholder="Chưa chọn người xử lý chính"
               searchPlaceholder="Tìm người xử lý..."
@@ -142,7 +142,7 @@
           <div class="field-stack" [attr.inert]="canAssign ? null : ''">
             <label class="field-label">Người phối hợp</label>
             <app-custom-select
-              [options]="collaboratorOptions()"
+              [options]="peopleOptions()"
               [value]="task.collaboratorIds ?? []"
               [multiple]="true"
               placeholder="Chưa chọn người phối hợp"
@@ -153,7 +153,7 @@
           <div class="field-stack" [attr.inert]="canAssign ? null : ''">
             <label class="field-label">Người theo dõi</label>
             <app-custom-select
-              [options]="watcherOptions()"
+              [options]="peopleOptions()"
               [value]="task.watcherIds ?? []"
               [multiple]="true"
               placeholder="Chưa chọn người theo dõi"

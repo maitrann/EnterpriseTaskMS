@@ -23,7 +23,7 @@
 
         <article class="hero-item">
           <span>Trạng thái khởi tạo</span>
-          <strong>Mới tạo</strong>
+          <strong>{{ missingToAssign().length ? 'Mới tạo' : 'Đã phân công' }}</strong>
         </article>
 
         <article class="hero-item">
@@ -111,7 +111,7 @@
           <div class="field-stack">
             <label class="field-label">Người xử lý chính</label>
             <app-custom-select
-              [options]="assigneeOptions()"
+              [options]="peopleOptions()"
               [value]="draft().assigneeId"
               placeholder="Chưa chọn người xử lý chính"
               searchPlaceholder="Tìm người xử lý..."
@@ -121,7 +121,7 @@
           <div class="field-stack" *ngIf="formOptions.permissions.canAssign">
             <label class="field-label">Người phối hợp</label>
             <app-custom-select
-              [options]="collaboratorOptions()"
+              [options]="peopleOptions()"
               [value]="draft().collaboratorIds"
               [multiple]="true"
               placeholder="Chưa chọn người phối hợp"
@@ -132,7 +132,7 @@
           <div class="field-stack field-span-2" *ngIf="formOptions.permissions.canAssign">
             <label class="field-label">Người theo dõi</label>
             <app-custom-select
-              [options]="watcherOptions()"
+              [options]="peopleOptions()"
               [value]="draft().watcherIds"
               [multiple]="true"
               placeholder="Chưa chọn người theo dõi"
@@ -252,6 +252,7 @@
     <footer class="modal-footer">
       <p role="alert" class="validation-message" *ngIf="saveError">{{ saveError }}</p>
       <p class="validation-message" *ngIf="validationMessage()">{{ validationMessage() }}</p>
+      <p class="assign-hint" *ngIf="!validationMessage() && missingToAssign().length">Thêm {{ missingToAssign().join(' và ') }} để giao việc ngay. Nếu chưa có, công việc nằm ở cột Mới tạo.</p>
       <div class="footer-actions">
         <button class="ui-button-ghost" type="button" (click)="!saving && close.emit()">Đóng</button>
         <button class="ui-button-primary" type="button" [disabled]="saving || !!validationMessage()" (click)="createTask()">

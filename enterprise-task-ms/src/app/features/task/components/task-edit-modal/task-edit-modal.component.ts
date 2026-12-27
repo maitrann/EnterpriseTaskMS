@@ -10,6 +10,7 @@ import {
   TASK_STATUS_OPTIONS
 } from '../../../../core/constants/task-status.constants';
 import { EntityId } from '../../../../core/models/common-id.model';
+import { memberOptions } from '../task-member-options';
 import { TaskFormOptions, TaskMemberOption } from '../../../../core/models/task-form.model';
 import { Task } from '../../../../core/models/task.model';
 import {
@@ -44,6 +45,7 @@ export class TaskEditModalComponent {
       processingNotes: [...(value.processingNotes ?? [])]
     };
     this.originalStatusId.set(value.statusId);
+    this.originalDepartmentId.set(value.departmentId);
     this.tagDraft.set('');
   }
 
@@ -63,6 +65,7 @@ export class TaskEditModalComponent {
 
   readonly statuses = TASK_STATUS_OPTIONS;
   readonly originalStatusId = signal<number | undefined>(undefined);
+  private readonly originalDepartmentId = signal<number | undefined>(undefined);
 
   readonly tagDraft = signal('');
 
@@ -86,13 +89,13 @@ export class TaskEditModalComponent {
     ...(this.formOptions?.securityLevels ?? [])
   ]);
 
-  readonly departmentOptions = computed<CustomSelectOption[]>(() => [
-    { value: null, label: 'Chưa chọn phòng ban' },
-    ...(this.formOptions?.departments ?? []).map((department) => ({
-      value: department.id,
-      label: department.label
-    }))
-  ]);
+  readonly departmentOptions = computed<CustomSelectOption[]>(() => {
+    const options = (this.formOptions?.departments ?? []).map((department) => ({ value: department.id, label: department.label }));
+    const current = this.originalDepartmentId();
+    // Work given by another department stays there, though its reader cannot browse that department.
+    const outside = current && !options.some((option) => option.value === current) ? [{ value: current, label: 'Phòng ban hiện tại' }] : [];
+    return [{ value: null, label: 'Chưa chọn phòng ban' }, ...outside, ...options];
+  });
 
   readonly projectSelectOptions = computed<CustomSelectOption[]>(() => [
     { value: null, label: 'Chưa chọn' },
@@ -112,26 +115,8 @@ export class TaskEditModalComponent {
     return !!this.formOptions?.permissions?.canAssign;
   }
 
-  readonly filteredUsers = () => {
-    const users = this.knownUsers();
-    const departmentId = this.task?.departmentId;
-
-    if (!departmentId || this.isCrossDepartmentTask()) {
-      return users;
-    }
-
-    const chosen = [this.task.assigneeId, ...(this.task.collaboratorIds ?? []), ...(this.task.watcherIds ?? [])];
-    return users.filter((user) => user.departmentId === departmentId || chosen.includes(user.id));
-  };
-
-  readonly assigneeOptions = (): CustomSelectOption[] =>
-    this.filteredUsers().map((user) => this.mapUserToOption(user));
-
-  readonly collaboratorOptions = (): CustomSelectOption[] =>
-    this.filteredUsers().map((user) => this.mapUserToOption(user));
-
-  readonly watcherOptions = (): CustomSelectOption[] =>
-    this.filteredUsers().map((user) => this.mapUserToOption(user));
+  readonly peopleOptions = (): CustomSelectOption[] =>
+    memberOptions(this.knownUsers(), this.task?.departmentId, this.formOptions?.departments ?? []);
 
   readonly availableStatuses = computed(() => {
     const currentStatus = this.originalStatusId();
@@ -248,15 +233,6 @@ export class TaskEditModalComponent {
 
   updateDepartment(value: string | number | null | Array<string | number>) {
     this.task.departmentId = typeof value === 'number' ? value : undefined;
-
-    if (this.canAssign && !this.isCrossDepartmentTask()) {
-      const validUserIds = this.knownUsers()
-        .filter((user) => !this.task.departmentId || user.departmentId === this.task.departmentId).map((user) => user.id);
-      this.task.assigneeId =
-        this.task.assigneeId && validUserIds.includes(this.task.assigneeId) ? this.task.assigneeId : undefined;
-      this.task.collaboratorIds = (this.task.collaboratorIds ?? []).filter((id) => validUserIds.includes(id));
-      this.task.watcherIds = (this.task.watcherIds ?? []).filter((id) => validUserIds.includes(id));
-    }
   }
 
   saveTask() {
@@ -270,23 +246,6 @@ export class TaskEditModalComponent {
 
   private resolveUserName(userId?: EntityId) {
     return this.knownUsers().find((user) => user.id === userId)?.label;
-  }
-
-  private mapUserToOption(user: TaskMemberOption): CustomSelectOption<EntityId> {
-    return {
-      value: user.id,
-      label: user.label,
-      description: user.role,
-      groupLabel: this.getDepartmentLabel(user.departmentId)
-    };
-  }
-
-  private isCrossDepartmentTask() {
-    return this.task.taskType === 'lien-phong' || this.task.taskType === 'Liên phòng';
-  }
-
-  private getDepartmentLabel(departmentId: number) {
-    return this.formOptions?.departments.find((department) => department.id === departmentId)?.label ?? 'Khác';
   }
 
   private toDateInputValue(value?: Date) {

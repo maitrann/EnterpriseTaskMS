@@ -74,7 +74,7 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
             (TestDatabase.Admin, "admin", true, true, true, true, true, true, true, true),
             (Director, "director", true, true, true, false, true, true, true, true),
             (TestDatabase.Manager, "manager", true, true, true, false, true, true, true, true),
-            (TestDatabase.Employee, "employee", true, false, false, false, true, true, false, false),
+            (TestDatabase.Employee, "employee", true, false, false, false, true, true, true, false),
             (Watcher, "watcher", false, false, false, false, false, false, false, false)
         })
         {
@@ -126,6 +126,41 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
             Assert.Equal((role, review ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden),
                 (role, (await client.PostAsJsonAsync($"/api/tasks/{ItTask}/extension-requests/{request}/review", new { approved = true })).StatusCode));
         }
+    }
+
+    [PostgresFact]
+    [Trait("Category", "Integration")]
+    public async Task WorkGivenToAnotherDepartmentReachesItsAssigneeAndStaysInItsDepartment()
+    {
+        await using var db = await PrepareAsync();
+        await using var factory = new ApiFactory(db);
+        using var manager = factory.CreateApiClient(TestDatabase.Manager, "manager");
+        using var employee = factory.CreateApiClient(TestDatabase.Employee, "employee");
+        async Task<JsonElement> GetAsync(HttpClient client, string path) => JsonDocument.Parse(await client.GetStringAsync(path)).RootElement.Clone();
+        var accounting = await db.ScalarAsync<long>("SELECT id FROM departments WHERE code='ACC'");
+        var hr = await db.ScalarAsync<long>("SELECT id FROM departments WHERE code='HR'");
+        async Task<Guid> CreateAsync(string? type, string? due)
+        {
+            var response = await manager.PostAsJsonAsync("/api/tasks", new { title = "Đối chiếu công nợ", taskType = type, dueDate = due, priorityId = 2, departmentId = accounting, assigneeId = TestDatabase.Employee });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+        }
+
+        // Incomplete work waits as new; complete work can be accepted at once.
+        Assert.Equal(1, (await GetAsync(manager, $"/api/tasks/{await CreateAsync(null, "2027-01-05")}")).GetProperty("statusId").GetInt32());
+        Assert.Equal(1, (await GetAsync(manager, $"/api/tasks/{await CreateAsync("support", null)}")).GetProperty("statusId").GetInt32());
+        var id = await CreateAsync("support", "2027-01-05");
+        Assert.Equal(2, (await GetAsync(employee, $"/api/tasks/{id}")).GetProperty("statusId").GetInt32());
+        Assert.Equal(HttpStatusCode.NoContent, (await employee.PostAsJsonAsync($"/api/tasks/{id}/status", new { statusId = 3 })).StatusCode);
+
+        async Task<HttpStatusCode> SaveAsync(long department, int progress) => (await employee.PutAsJsonAsync($"/api/tasks/{id}", new
+        {
+            title = "Đối chiếu công nợ", taskType = "support", dueDate = "2027-01-05", priorityId = 2, departmentId = department, statusId = 3, progress,
+            assigneeId = TestDatabase.Employee, expectedRevision = (await GetAsync(employee, $"/api/tasks/{id}")).GetProperty("revision")
+        })).StatusCode;
+        Assert.Equal(HttpStatusCode.NoContent, await SaveAsync(accounting, 40));
+        Assert.Equal(HttpStatusCode.Forbidden, await SaveAsync(hr, 50));
+        Assert.Equal(40, (await GetAsync(employee, $"/api/tasks/{id}")).GetProperty("progress").GetInt32());
     }
 
     [BrowserFact]
@@ -265,8 +300,8 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
             await VisitMenuAsync("employee", everyone);
             await page.GotoAsync(frontOrigin + "/tasks?view=all");
             await SaveEditAsync("Việc phòng CNTT"); // its project belongs to another department
-            await Assertions.Expect(Button(Card("Việc phòng Kế toán"), "Cập nhật")).ToBeDisabledAsync();
-            drawer = await OpenAsync("Việc phòng Kế toán"); // assigned from another department: may do the work
+            await SaveEditAsync("Việc phòng Kế toán"); // assigned from another department: may do the work
+            drawer = await OpenAsync("Việc phòng Kế toán");
             await Button(drawer, "Nhận việc").ClickAsync();
             await Assertions.Expect(drawer.Locator(".header-topline")).ToContainTextAsync("Đang xử lý");
             await Button(drawer, "Đóng cửa sổ").ClickAsync();

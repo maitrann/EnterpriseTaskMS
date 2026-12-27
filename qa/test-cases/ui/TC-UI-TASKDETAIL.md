@@ -12,7 +12,7 @@ Mở từ `/tasks`: bấm thẻ → **drawer chi tiết**; nút "Tạo công vi�
 
 - [ ] **TC-UI-TD-02 — Tạo công việc hợp lệ** · P1
   - Thao tác: Nhập Tên công việc, chọn Phòng ban, Mức ưu tiên, Deadline → Lưu.
-  - Kết quả mong đợi: Modal đóng; công việc mới xuất hiện trên board ở cột "Mới tạo"; (xác nhận đã lưu — reload vẫn còn).
+  - Kết quả mong đợi: Modal đóng; đủ người xử lý, loại công việc và hạn thì công việc nằm ở cột "Đã phân công", thiếu thì ở "Mới tạo"; (xác nhận đã lưu — reload vẫn còn).
   - Evidence: `TC-UI-TD-02.png`
 
 - [ ] **TC-UI-TD-03 — Thiếu tên công việc** · P2

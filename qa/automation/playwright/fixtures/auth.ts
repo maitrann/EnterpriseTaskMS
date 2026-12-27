@@ -181,10 +181,6 @@ export async function ensureSeedTasks(
       dueDate: '2026-12-31'
     });
     task001Id = c.ok() ? ((await c.json()) as { id: string }).id : null;
-    if (task001Id) {
-      const s = await authedPost(request, admin.accessToken, `/tasks/${task001Id}/status`, { statusId: 2 });
-      if (!s.ok()) console.warn(`[seed] PW-TASK-001 status 2 error: ${s.status()}`);
-    }
   } else {
     task001Id = t001.id;
     // Ensure watcher is assigned
@@ -205,7 +201,7 @@ export async function ensureSeedTasks(
     }
   }
 
-  // PW-TASK-CLOSED (walk status: new->assigned->in_progress->completed->closed = 2,3,5,6)
+  // PW-TASK-CLOSED (created as assigned; walk in_progress->completed->closed = 3,5,6)
   let tClosed = await findByPrefix('PW-TASK-CLOSED');
   let closedId: string | null = null;
   if (!tClosed || tClosed.statusId !== 6) {
@@ -219,7 +215,7 @@ export async function ensureSeedTasks(
     });
     closedId = c.ok() ? ((await c.json()) as { id: string }).id : null;
     if (closedId) {
-      for (const statusId of [2, 3, 5, 6]) {
+      for (const statusId of [3, 5, 6]) {
         const r = await authedPost(request, admin.accessToken, `/tasks/${closedId}/status`, { statusId });
         if (!r.ok()) { console.warn(`[seed] PW-TASK-CLOSED dung o status ${statusId}: ${r.status()}`); break; }
       }

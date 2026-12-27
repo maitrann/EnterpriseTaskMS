@@ -4,14 +4,14 @@ import { FormsModule } from '@angular/forms';
 
 import {
   CreateTaskInput,
-  TaskFormOptions,
-  TaskMemberOption
+  TaskFormOptions
 } from '../../../../core/models/task-form.model';
 import { EntityId } from '../../../../core/models/common-id.model';
 import {
   CustomSelectComponent,
   CustomSelectOption
 } from '../../../../shared/ui/custom-select/custom-select.component';
+import { memberOptions } from '../task-member-options';
 
 type TaskDraft = {
   title: string;
@@ -95,17 +95,6 @@ export class TaskCreateModalComponent {
     return '';
   });
 
-  readonly filteredUsers = computed(() => {
-    const departmentId = this.draft().departmentId;
-    const users = this.formOptions?.users ?? [];
-
-    if (!departmentId || this.isCrossDepartmentTask()) {
-      return users;
-    }
-
-    return users.filter((user) => user.departmentId === departmentId);
-  });
-
   readonly taskTypeOptions = computed<CustomSelectOption[]>(() => [
     { value: '', label: 'Chưa chọn' },
     ...(this.formOptions?.taskTypes ?? [])
@@ -144,24 +133,18 @@ export class TaskCreateModalComponent {
     ]
   );
 
-  readonly assigneeOptions = computed<CustomSelectOption[]>(() =>
-    this.filteredUsers().map((user) => this.mapUserToOption(user))
-  );
+  readonly peopleOptions = computed<CustomSelectOption[]>(() =>
+    memberOptions(this.formOptions?.users ?? [], this.draft().departmentId, this.formOptions?.departments ?? []));
 
-  readonly collaboratorOptions = computed<CustomSelectOption[]>(() =>
-    this.filteredUsers().map((user) => this.mapUserToOption(user))
-  );
-
-  readonly watcherOptions = computed<CustomSelectOption[]>(() =>
-    this.filteredUsers().map((user) => this.mapUserToOption(user))
-  );
+  /** What the server still needs before the work can go straight to its assignee. */
+  readonly missingToAssign = computed(() => {
+    const draft = this.draft();
+    return [!draft.assigneeId && 'người xử lý chính', !draft.taskType && 'loại công việc', !draft.dueDate && 'hạn xử lý']
+      .filter((item): item is string => !!item);
+  });
 
   updateField<K extends keyof TaskDraft>(field: K, value: TaskDraft[K]) {
     this.draft.update((draft) => ({ ...draft, [field]: value }));
-
-    if (field === 'departmentId') {
-      this.reconcileDepartmentUsers(value as number | null);
-    }
   }
 
   addToken(field: 'attachmentNames' | 'tags', noteField: 'attachment' | 'tag') {
@@ -219,38 +202,6 @@ export class TaskCreateModalComponent {
 
   updatePriority(value: string | number | null | Array<string | number>) {
     this.updateField('priorityId', typeof value === 'number' ? value : 2);
-  }
-
-  private reconcileDepartmentUsers(departmentId: number | null) {
-    if (!departmentId) {
-      return;
-    }
-
-    const validUserIds = this.filteredUsers().map((user) => user.id);
-
-    this.draft.update((draft) => ({
-      ...draft,
-      assigneeId: draft.assigneeId && validUserIds.includes(draft.assigneeId) ? draft.assigneeId : null,
-      collaboratorIds: draft.collaboratorIds.filter((id) => validUserIds.includes(id)),
-      watcherIds: draft.watcherIds.filter((id) => validUserIds.includes(id))
-    }));
-  }
-
-  private mapUserToOption(user: TaskMemberOption): CustomSelectOption<EntityId> {
-    return {
-      value: user.id,
-      label: user.label,
-      description: user.role,
-      groupLabel: this.getDepartmentLabel(user.departmentId)
-    };
-  }
-
-  private isCrossDepartmentTask() {
-    return this.draft().taskType === 'lien-phong';
-  }
-
-  private getDepartmentLabel(departmentId: number) {
-    return this.formOptions?.departments.find((department) => department.id === departmentId)?.label ?? 'Khác';
   }
 
   private fromDateInputValue(value: string) {
