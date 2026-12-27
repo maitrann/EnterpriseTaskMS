@@ -185,6 +185,7 @@ export class TaskDetailDrawerComponent {
     if (result.success) {
       if (result.task) { this.current.set(result.task); this.subtasks.set(result.task.subtasks ?? []); this.taskChanged.emit(result.task); }
       clear?.();
+      void this.auditTimeline?.refresh();
     }
     return result;
   }
