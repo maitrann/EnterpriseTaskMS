@@ -14,7 +14,7 @@ type ListState = Pick<ServerListState<unknown>, 'query' | 'search' | 'change' | 
     <label>Hạn từ<input type="date" [value]="state.query()['dueFrom'] || ''" (change)="state.change({dueFrom:$any($event.target).value || null})" /></label>
     <label>Hạn đến<input type="date" [value]="state.query()['dueTo'] || ''" (change)="state.change({dueTo:$any($event.target).value || null})" /></label>
   </section>
-  <p class="list-note loading-note" aria-live="polite" *ngIf="state.loading()">Đang tải...</p>
+  <p class="list-note loading-note" aria-live="polite" *ngIf="state.loading() && !state.empty()">Đang cập nhật danh sách...</p>
   <p class="ds-load-error" role="alert" *ngIf="state.error()">{{ state.error() }} <button class="ds-action" type="button" (click)="state.reload()">Thử lại</button></p>
   <p class="list-note" *ngIf="!state.loading() && !state.error() && !state.total()">Không có dữ liệu phù hợp.</p>
 `, styles: [':host{display:block}.list-note{margin-top:12px;color:var(--etms-text-secondary)}.ds-load-error{margin-top:12px}'] })

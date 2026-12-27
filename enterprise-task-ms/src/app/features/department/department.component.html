@@ -15,14 +15,13 @@
   </section>
 
   <div aria-live="polite">
-    <p class="ds-muted-text loading-note" *ngIf="loading()">Đang tải phòng ban...</p>
     <div class="ds-load-error" role="alert" *ngIf="error()">
       <span>{{ error() }}</span>
       <button class="ds-action" type="button" (click)="load()">Thử lại</button>
     </div>
   </div>
 
-  <section class="summary-strip" [class.is-loading]="loading() && !departments().length" *ngIf="!error()">
+  <section class="summary-strip" *ngIf="!error() && !(loading() && !departments().length)">
     <article class="ds-metric-card surface-card-muted" *ngFor="let item of summaryCards()">
       <span>{{ item.label }}</span>
       <strong>{{ item.value }}</strong>
@@ -30,8 +29,9 @@
     </article>
   </section>
 
+  <app-loading-panel class="surface-card" *ngIf="loading() && !departments().length" label="Đang tải phòng ban..." />
+
   <section class="department-grid">
-    <app-skeleton *ngIf="loading() && !departments().length" [count]="4" [height]="240" />
     <article class="department-card surface-card" *ngFor="let department of departments()">
       <div class="card-head">
         <div>

@@ -15,14 +15,13 @@
   </section>
 
   <div aria-live="polite">
-    <p class="ds-muted-text loading-note" *ngIf="loading()">Đang tải số liệu công việc...</p>
     <div class="ds-load-error" role="alert" *ngIf="error()">
       <span>{{ error() }}</span>
       <button class="ds-action" type="button" (click)="load()">Thử lại</button>
     </div>
   </div>
 
-  <section class="kpi-grid" *ngIf="loading() && !summary()"><app-skeleton [count]="4" [height]="96" /></section>
+  <app-loading-panel class="surface-card" *ngIf="loading() && !summary()" label="Đang tải số liệu công việc..." />
   <section class="kpi-grid" *ngIf="summary()">
     <article class="ds-metric-card surface-card-muted" *ngFor="let item of kpis()" [ngClass]="'tone-' + item.tone">
       <span>{{ item.label }}</span>
@@ -31,7 +30,7 @@
     </article>
   </section>
 
-  <section class="dashboard-grid">
+  <section class="dashboard-grid" *ngIf="!loading() || summary()">
     <article class="panel surface-card">
       <div class="ds-panel-head">
         <div>
@@ -40,7 +39,6 @@
         </div>
       </div>
 
-      <div class="bucket-list" *ngIf="loading() && !summary()"><app-skeleton [height]="54" /></div>
       <div class="bucket-list" *ngIf="summary()">
         <div class="bucket-item" *ngFor="let bucket of deadlineBuckets()" [ngClass]="bucket.tone">
           <span>{{ bucket.label }}</span>
@@ -58,7 +56,7 @@
       </div>
 
       <div aria-live="polite">
-        <p class="ds-muted-text loading-note" *ngIf="departmentsLoading()">Đang tải phòng ban...</p>
+        <app-loading-panel class="compact" *ngIf="departmentsLoading() && !departmentLoad().length" label="Đang tải phòng ban..." />
         <div class="ds-load-error" role="alert" *ngIf="departmentsError()">
           <span>{{ departmentsError() }}</span>
           <button class="ds-action" type="button" (click)="loadDepartments()">Thử lại</button>
@@ -70,7 +68,6 @@
       </div>
 
       <div class="department-list">
-        <app-skeleton *ngIf="departmentsLoading() && !departmentLoad().length" [count]="4" />
         <div class="department-row" *ngFor="let department of departmentLoad()">
           <div class="department-copy">
             <strong>{{ department.name }}</strong>
@@ -85,7 +82,7 @@
     </article>
   </section>
 
-  <section class="panel surface-card">
+  <section class="panel surface-card" *ngIf="!loading() || summary()">
     <div class="ds-panel-head">
       <div>
         <h3>Công việc cần chú ý</h3>
@@ -100,7 +97,6 @@
     </div>
 
     <div class="spotlight-list">
-      <app-skeleton *ngIf="loading() && !summary()" [height]="104" />
       <article class="spotlight-card" *ngFor="let task of spotlightTasks()">
         <div class="spotlight-main">
           <div class="spotlight-topline">

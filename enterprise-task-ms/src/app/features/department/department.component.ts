@@ -1,4 +1,4 @@
-import { SkeletonComponent } from '../../shared/ui/skeleton/skeleton.component';
+import { LoadingPanelComponent } from '../../shared/ui/loading-panel/loading-panel.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { RouterModule } from '@angular/router';
@@ -9,7 +9,7 @@ import { DepartmentService } from '../../core/services/department.service';
 @Component({
   standalone: true,
   selector: 'app-department',
-  imports: [CommonModule, RouterModule, SkeletonComponent],
+  imports: [CommonModule, RouterModule, LoadingPanelComponent],
   templateUrl: './department.component.html',
   styleUrls: ['./department.component.scss']
 })

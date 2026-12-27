@@ -1,6 +1,6 @@
 import { ServerListState } from '../../shared/ui/server-list-controls/server-list-state';
 import { ServerListControlsComponent, ServerListPagerComponent } from '../../shared/ui/server-list-controls/server-list-controls.component';
-import { SkeletonComponent } from '../../shared/ui/skeleton/skeleton.component';
+import { LoadingPanelComponent } from '../../shared/ui/loading-panel/loading-panel.component';
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -74,7 +74,7 @@ const REQUEST_TYPE_TEMPLATES: Record<RequestType, RequestFieldTemplate[]> = {
 @Component({
   standalone: true,
   selector: 'app-inter-department-request',
-  imports: [CommonModule, FormsModule, CustomSelectComponent, ServerListControlsComponent, ServerListPagerComponent, SkeletonComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, ServerListControlsComponent, ServerListPagerComponent, LoadingPanelComponent],
   templateUrl: './inter-department-request.component.html',
   styleUrl: './inter-department-request.component.scss'
 })

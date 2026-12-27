@@ -68,7 +68,7 @@
     </div>
   </section>
   <div class="list-feedback" aria-live="polite">
-    <p class="loading-note" *ngIf="loading()">Đang tải công việc...</p>
+    <p class="loading-note" *ngIf="loading() && !firstLoad()">Đang cập nhật danh sách...</p>
     <p role="alert" *ngIf="optionsError()">{{ optionsError() }} <button type="button" (click)="reloadOptions()">Thử lại</button></p>
     <p role="alert" *ngIf="listError()">{{ listError() }} <button type="button" (click)="loadPage()">Thử lại</button></p>
     <p *ngIf="!loading() && !listError() && total() === 0">Không có công việc phù hợp với bộ lọc.</p>
@@ -76,7 +76,9 @@
 
   <p class="transition-note" role="status" [class.ok]="transitionOk()" *ngIf="transitionMessage()">{{ transitionMessage() }}</p>
 
-  <section class="board">
+  <app-loading-panel class="surface-card" *ngIf="firstLoad()" label="Đang tải công việc..." />
+
+  <section class="board" *ngIf="!firstLoad()">
     <article class="column" *ngFor="let status of visibleStatuses()">
       <header
         class="column-header"
@@ -85,7 +87,7 @@
         <div class="column-title">
           <div class="title-row">
             <h3>{{ status.label }}</h3>
-            <span class="count">{{ firstLoad() ? '…' : getTasks(status.id).length }}</span>
+            <span class="count">{{ getTasks(status.id).length }}</span>
           </div>
 
           <p>{{ status.hint }}</p>
@@ -116,8 +118,7 @@
         </ng-container>
 
         <ng-template #emptyState>
-          <app-skeleton *ngIf="firstLoad()" [count]="2" [height]="220" />
-          <div class="empty-state" *ngIf="!firstLoad()">
+          <div class="empty-state">
             <strong>Không có công việc</strong>
             <span>Khung này đang trống theo bộ lọc hiện tại.</span>
           </div>
