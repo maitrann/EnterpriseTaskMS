@@ -2,6 +2,8 @@ using EnterpriseTask.Application.Audit;
 using EnterpriseTask.Application.Auth;
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.Dashboard;
+using EnterpriseTask.Application.Reports;
+using EnterpriseTask.Infrastructure.Reports;
 using EnterpriseTask.Application.Departments;
 using EnterpriseTask.Application.Development;
 using EnterpriseTask.Application.InterDepartmentRequests;
@@ -76,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<CreateTaskHandler>();
         services.AddScoped<UpdateTaskStatusHandler>();
         services.AddScoped<IDashboardQueries, PostgresDashboardQueries>();
+        services.AddScoped<ITaskReportQueries, PostgresTaskReportQueries>();
         services.AddScoped<IDepartmentQueries, PostgresDepartmentQueries>();
         services.AddScoped<IDepartmentAdministrationCommands, PostgresDepartmentAdministrationCommands>();
         services.AddScoped<IProjectQueries, PostgresProjectQueries>();

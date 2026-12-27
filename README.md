@@ -38,13 +38,17 @@ Real screens reading a demo database; the people, companies and figures are fict
 - Dashboard totals, deadline warnings and department load computed by the server over every task the user may read; finished tasks never count as overdue and hidden confidential tasks are never counted. Project progress uses the same definitions.
 - Persistent notifications for task assigned, status changed, new comment, mention and inter-department request updates: own-only list, unread count, mark read/all read, and live delivery over SignalR (PostgreSQL LISTEN/NOTIFY to `/hubs/notifications`), with polling as a fallback.
 - Automatic deadline reminders from a background worker: 3 days before, on the day and once overdue; idempotent across restarts and several API instances ([design](docs/progress/P3-01.md)).
-- Planning tools: colour labels, a month calendar of deadlines, dependencies between tasks (no circles, no finishing out of order, hidden tasks counted but never named) and boards that refresh themselves when someone else changes a task ([design](docs/progress/P3-03.md)).
+- Planning tools: colour labels, a month calendar of deadlines, dependencies between tasks (no circles, no finishing out of order, hidden tasks counted but never named) and boards that refresh themselves when someone else changes a task ([design](docs/progress/P3-04.md)).
 
 Authorization is enforced in the backend and SQL paths. Frontend guards are for usability. Attachment keys are server-generated, credentials remain server-side and confidential attachments inherit task access rules.
 
+- Task reports by period, department and person for admins, directors and managers, with a five-sheet Excel export that follows the same access rules ([design](docs/progress/P3-03.md)).
+
 ## Current boundaries
 
-The application is under active development. Email notification fallback, SLA escalation for inter-department requests, dashboard trends and date ranges, reports/exports, AI features and complete user/role catalog editing remain roadmap items. A request notification opens the request list; that screen does not yet focus a single request. Attachment formats are limited to PDF, PNG, JPEG and UTF-8 TXT (10 MiB maximum); antivirus and inter-request file UI are outside the implemented scope. Password reset by email is not implemented. Every screen reads from the API and reports load failures; no sample data or account is bundled.
+The application is under active development. Email notification fallback, SLA escalation for inter-department requests, PDF export, AI features and complete user/role catalog editing remain roadmap items. A request notification opens the request list; that screen does not yet focus a single request. Attachment formats are limited to PDF, PNG, JPEG and UTF-8 TXT (10 MiB maximum); antivirus and inter-request file UI are outside the implemented scope. Password reset by email is not implemented. Every screen reads from the API and reports load failures; no sample data or account is bundled.
+
+**What is done, what is missing and what comes next: [docs/STATUS.md](docs/STATUS.md)** (Vietnamese).
 
 See the [traceability matrix](docs/audit/11-srs-traceability-matrix.md), [roadmap](docs/audit/12-implementation-roadmap.md) and [attachment contracts/evidence](docs/progress/P2-02.md) for verified scope rather than treating every schema table or screen as a completed feature.
 
@@ -86,7 +90,7 @@ npm.cmd run build
 
 GitHub Actions runs the same backend, browser and frontend checks on every push, without secrets. The integration runner creates disposable databases. Ordinary test runs explicitly skip PostgreSQL/browser tests when their opt-in settings are absent. On Windows, stop the running API before rebuilding to avoid executable/DLL locks.
 
-Latest full local run (2026-12-27): **72 domain tests** and **109 API/integration tests** pass, including two browser workflows, one of which signs in as each of the five roles (skipped unless `-Browser` is given); **90 frontend tests** pass; the production build's initial bundle is about 367 kB, below the 500 kB warning budget. The hosted Playwright suite (`qa/automation/playwright`, 12 specs, 86 tests) was run against the real Supabase database on 2026-12-14: the failures found were test-data, timeout or flaky issues plus one product bug (archived tasks blocked department deactivation), which was fixed and re-verified. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications, P3-01 reminders, P3-03 planning tools).
+Latest full local run (2026-12-27): **72 domain tests** and **116 API/integration tests** pass, including two browser workflows, one of which signs in as each of the five roles (skipped unless `-Browser` is given); **93 frontend tests** pass; the production build's initial bundle is about 367 kB, below the 500 kB warning budget. The hosted Playwright suite (`qa/automation/playwright`, 12 specs, 86 tests) was run against the real Supabase database on 2026-12-14: the failures found were test-data, timeout or flaky issues plus one product bug (archived tasks blocked department deactivation), which was fixed and re-verified. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications, P3-01 reminders, P3-03 reports, P3-04 planning tools).
 
 [QA setup](qa/README.md) includes reusable test cases, account-role examples, scripts and API collections. Real QA credentials belong in ignored local configuration; raw screenshots, response snapshots, videos and run reports stay local. Only anonymized, deliberately selected screenshots should be added to `docs/screenshots/`.
 

@@ -4,6 +4,7 @@ import { etmsPreset } from './primeng-preset';
 import { PrimeNG } from 'primeng/config';
 import { MainLayoutComponent } from './main-layout/main-layout.component';
 import { adminGuard } from '../core/guards/admin.guard';
+import { reportReaderGuard } from '../core/guards/report-reader.guard';
 import { auditReaderGuard } from '../core/guards/audit-reader.guard';
 
 // Theme code loads with the authenticated application, not the login bundle. providePrimeNG() only works at the
@@ -24,6 +25,11 @@ export const shellRoutes: Routes = [{ path: '', component: MainLayoutComponent,
         loadComponent: () =>
           import('../features/task/components/task-board/task-board.component')
             .then(m => m.TaskBoardComponent)
+      },
+      {
+        path: 'reports',
+        canActivate: [reportReaderGuard],
+        loadComponent: () => import('../features/report/report.component').then((m) => m.ReportComponent)
       },
       {
         path: 'projects',

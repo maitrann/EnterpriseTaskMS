@@ -1,5 +1,7 @@
 # Prompt 12 - Implementation Roadmap
 
+> **Current status is in [docs/STATUS.md](../STATUS.md)** (updated 2026-12-27). Status notes below are historical; goals and acceptance criteria still apply.
+
 ## Purpose and Planning Rules
 
 This roadmap converts `docs/audit/11-srs-traceability-matrix.md` into safe, reviewable implementation increments. It uses evidence from audits 01-11, preserves the current ASP.NET Core/Angular/PostgreSQL stack and layered architecture, and does not implement any feature.

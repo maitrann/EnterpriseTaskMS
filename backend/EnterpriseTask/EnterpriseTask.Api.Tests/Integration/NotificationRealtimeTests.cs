@@ -80,7 +80,7 @@ public sealed class NotificationRealtimeTests(PostgresFixture postgres)
         var ownerRow = await db.ScalarAsync<Guid>($"SELECT id FROM notifications WHERE user_id = '{TestDatabase.Owner}';");
         var employeeRow = await db.ScalarAsync<Guid>($"SELECT id FROM notifications WHERE user_id = '{TestDatabase.Employee}';");
         await WaitUntilAsync(() => System.Threading.Tasks.Task.FromResult(ownerInbox.Contains(ownerRow) && employeeInbox.Contains(employeeRow)), TimeSpan.FromSeconds(15));
-        // P3-03: open boards hear that something changed, also people who are not on the task. It carries nothing else.
+        // P3-04: open boards hear that something changed, also people who are not on the task. It carries nothing else.
         await WaitUntilAsync(() => System.Threading.Tasks.Task.FromResult(Volatile.Read(ref boardSignals) > 0), TimeSpan.FromSeconds(15));
         Assert.DoesNotContain(employeeRow, ownerInbox);
         Assert.DoesNotContain(ownerRow, employeeInbox);
