@@ -23,6 +23,8 @@ public interface ITaskCommands
 {
     Task<TaskCommandResult> SetProgressModeAsync(Guid actorUserId, Guid taskId, SetTaskProgressModeRequest request, CancellationToken cancellationToken);
     Task<TaskCommandResult> ArchiveAsync(Guid actorUserId, Guid taskId, CancellationToken cancellationToken);
+    /// <summary>Whether a person, project, department or priority of the request does not exist, is inactive or is out of reach.</summary>
+    Task<bool> HasInvalidReferencesAsync(Guid actorUserId, CreateTaskRequest request, CancellationToken cancellationToken);
     Task<TaskCreateResult> CreateAsync(Guid actorUserId, CreateTaskRequest request, CancellationToken cancellationToken);
 
     Task<TaskCommandResult> UpdateAsync(Guid actorUserId, Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken);

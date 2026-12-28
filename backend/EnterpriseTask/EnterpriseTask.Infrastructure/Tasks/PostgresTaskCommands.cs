@@ -73,6 +73,9 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
             """,[("@project",project),("@actor",actor)],token);
     }
 
+    public Task<bool> HasInvalidReferencesAsync(Guid actorUserId, CreateTaskRequest request, CancellationToken cancellationToken)
+        => InvalidReferencesAsync(actorUserId, request.ProjectId, request.DepartmentId, request.PriorityId, request.AssigneeId, request.CollaboratorIds, request.WatcherIds, cancellationToken);
+
     private async Task<bool> InvalidParentAsync(Guid actor, Guid? parent, Guid? task, CancellationToken token)
     {
         if (parent is null) return false;

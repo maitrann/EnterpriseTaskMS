@@ -15,6 +15,18 @@
     </header>
 
     <div class="modal-body" [attr.inert]="saving ? '' : null">
+      <section class="form-section surface-card-muted" *ngIf="templates.length">
+        <div class="field-stack">
+          <span class="field-label">Điền nhanh từ mẫu</span>
+          <app-custom-select
+            [options]="templateOptions"
+            [value]="templateId()"
+            placeholder="Chọn mẫu, rồi sửa lại nếu cần"
+            searchPlaceholder="Tìm mẫu..."
+            (valueChange)="applyTemplate($any($event))"></app-custom-select>
+        </div>
+      </section>
+
       <section class="hero-strip surface-card-muted">
         <article class="hero-item">
           <span>Mã công việc</span>

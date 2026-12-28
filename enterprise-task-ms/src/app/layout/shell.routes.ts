@@ -27,6 +27,11 @@ export const shellRoutes: Routes = [{ path: '', component: MainLayoutComponent,
             .then(m => m.TaskBoardComponent)
       },
       {
+        path: 'task-templates',
+        canActivate: [reportReaderGuard],
+        loadComponent: () => import('../features/task-template/task-template.component').then((m) => m.TaskTemplateComponent)
+      },
+      {
         path: 'reports',
         canActivate: [reportReaderGuard],
         loadComponent: () => import('../features/report/report.component').then((m) => m.ReportComponent)

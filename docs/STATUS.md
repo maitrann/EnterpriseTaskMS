@@ -1,12 +1,12 @@
 # Tiến độ dự án và việc tiếp theo
 
-Cập nhật: **27/12/2026**. Người mới vào dự án nên đọc trang này trước.
+Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang này trước.
 
 Đây là nguồn đúng nhất về **đã làm tới đâu**. [Roadmap gốc](audit/12-implementation-roadmap.md) và [bảng đối chiếu yêu cầu](audit/11-srs-traceability-matrix.md) viết từ tháng 10/2026: vẫn dùng để xem mục tiêu và tiêu chí nghiệm thu của từng mục, nhưng nhiều dòng trạng thái trong đó đã cũ.
 
 ## Tóm tắt
 
-- **Dùng được từ đầu đến cuối:** công việc, dự án, phòng ban, phân quyền, yêu cầu liên phòng, bình luận, tệp đính kèm, thông báo, nhắc hạn, lịch, báo cáo, nhật ký hệ thống.
+- **Dùng được từ đầu đến cuối:** công việc, dự án, phòng ban, phân quyền, yêu cầu liên phòng, bình luận, tệp đính kèm, thông báo, nhắc hạn, lịch, mẫu và việc lặp lại, báo cáo, nhật ký hệ thống.
 - **Chưa làm:** email, cảnh báo SLA tự động, các tính năng AI, đưa app lên mạng.
 - App hiện chạy trên máy cá nhân, dữ liệu nằm trên Supabase.
 
@@ -24,6 +24,7 @@ Cập nhật: **27/12/2026**. Người mới vào dự án nên đọc trang nà
 | P2-02 | Tệp đính kèm riêng tư | [P2-02](progress/P2-02.md) |
 | P2-03 | Nhật ký thay đổi chỉ ghi thêm | [P2-03](progress/P2-03.md) |
 | P3-03 | Báo cáo theo thời gian, phòng ban, người xử lý; xuất Excel | [P3-03](progress/P3-03.md) |
+| P3-06 | Mẫu công việc và công việc lặp lại theo tuần, theo tháng (ngoài roadmap gốc) | [P3-06](progress/P3-06.md) |
 | P3-05 | Lọc nhanh, bộ lọc tự lưu, giới hạn số việc mỗi cột (ngoài roadmap gốc) | [P3-05](progress/P3-05.md) |
 | P3-04 | Nhãn màu, lịch theo hạn, thứ tự công việc, bảng tự cập nhật (ngoài roadmap gốc) | [P3-04](progress/P3-04.md) |
 | Giao diện | Nền sáng/tối, điện thoại, dấu đang tải, tiếng Việt thống nhất | |
@@ -52,17 +53,16 @@ Cập nhật: **27/12/2026**. Người mới vào dự án nên đọc trang nà
 
 Thứ tự đề xuất, có thể đổi:
 
-1. Mẫu công việc và công việc lặp lại, ví dụ báo cáo tháng.
-2. Kéo công việc sang ngày khác trên lịch.
-3. Cảnh báo SLA cho yêu cầu liên phòng.
-4. Quay video giới thiệu, khi các tính năng trên đã ổn.
-5. Đưa app lên mạng, nếu cần cho người khác dùng thử.
+1. Kéo công việc sang ngày khác trên lịch.
+2. Cảnh báo SLA cho yêu cầu liên phòng.
+3. Quay video giới thiệu, khi các tính năng trên đã ổn.
+4. Đưa app lên mạng, nếu cần cho người khác dùng thử.
 
 **Đã cân nhắc và không làm:** sprint, story point và burndown (không hợp với công việc văn phòng); tự tạo cột và quy trình riêng (đụng vào phân quyền, nhắc hạn và số liệu hiện có).
 
 ## Những điểm cần biết trước khi sửa code
 
-- **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0013`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
+- **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0014`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
 - **Quyền do máy chủ quyết định.** Giao diện chỉ ẩn những gì máy chủ sẽ từ chối. Mọi số liệu dùng chung `PostgresTaskQueries.ScopeSql` và `TaskMetricSql`; không viết định nghĩa "trễ hạn" thứ hai.
 - **Ngày tính theo giờ Việt Nam**, dùng `BusinessDate`.
 - **Đừng đọc signal khi gọi API bên trong `effect()`** của Angular nếu không bọc `untracked()`: trang sẽ tải lại không dừng. Lỗi này đã xảy ra một lần.
@@ -71,6 +71,8 @@ Thứ tự đề xuất, có thể đổi:
 
 ## Nợ kỹ thuật
 
+- Nhắc hạn và công việc lặp lại chỉ chạy khi API đang bật. Bật lại thì công việc lặp chỉ tạo bù kỳ gần nhất.
+- Khi một kỳ lặp không tạo được việc, app chỉ báo trên trang mẫu, chưa gửi thông báo.
 - Bộ test Playwright trên Supabase thật chạy đầy đủ lần cuối ngày 14/12/2026, trước nhiều thay đổi giao diện. Cần chạy lại trên một cơ sở dữ liệu riêng cho QA, vì nó tạo dữ liệu rác.
 - Mỗi lần gọi Supabase từ máy cá nhân thường mất khoảng 0,5–2 giây, đôi khi lâu hơn.
 - Lọc ngày ở nhật ký hệ thống tính theo giờ UTC, lệch 7 tiếng so với giờ Việt Nam.
