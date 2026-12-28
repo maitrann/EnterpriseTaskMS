@@ -107,6 +107,14 @@ public sealed partial class TasksController(
             ? ToActionResult(await taskCommands.SetProgressModeAsync(actorId,id,request,cancellationToken))
             : Unauthorized();
 
+    [HttpPut("{id:guid}/due-date")]
+    [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> SetDueDate(Guid id, SetTaskDueDateRequest request, CancellationToken cancellationToken)
+        => TryGetActorId(out var actorId)
+            ? ToActionResult(await taskCommands.SetDueDateAsync(actorId, id, request, cancellationToken))
+            : Unauthorized();
+
     [HttpPost("{id:guid}/status")]
     [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]
     [EnableRateLimiting("ApiMutation")]

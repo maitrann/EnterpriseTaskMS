@@ -82,6 +82,30 @@ describe('TaskBoard edit lifecycle', () => {
     expect(board.transitionMessage()).toBe('Đã chuyển.');
   });
 
+  it('moves a deadline at once, offers to undo it, and puts it back when refused', async () => {
+    TestBed.tick(); await vi.waitFor(() => expect(board.loading()).toBe(false));
+    const moved = { ...task, dueDate: new Date(2027, 0, 5), startDate: new Date(2027, 0, 2), revision: 3 };
+    const setDueDate = vi.fn().mockResolvedValue({ success: true, task: { ...moved, dueDate: new Date(2027, 0, 8), revision: 4 } });
+    Object.assign(TestBed.inject(TaskService), { setDueDate });
+    board.tasks.set([moved]);
+    const shown = () => board.tasks()[0].dueDate!.getDate();
+
+    await board.moveDeadline(moved, '2027-01-01');
+    expect(setDueDate).not.toHaveBeenCalled();
+    expect(board.transitionMessage()).toContain('bắt đầu ngày 02/01/2027');
+    const saving = board.moveDeadline(moved, '2027-01-08');
+    expect(shown()).toBe(8);
+    await saving;
+    expect(setDueDate).toHaveBeenCalledWith('id', '2027-01-08', 3);
+    expect(board.lastMove()).toMatchObject({ day: '2027-01-05', task: { revision: 4 } });
+    await board.moveDeadline(board.lastMove()!.task, '2027-01-05', false);
+    expect(setDueDate).toHaveBeenLastCalledWith('id', '2027-01-05', 4);
+    expect([shown(), board.lastMove()]).toEqual([5, null]);
+    setDueDate.mockResolvedValue({ success: false, message: 'Bị từ chối' });
+    await board.moveDeadline(moved, '2027-01-09');
+    expect([shown(), board.transitionMessage(), board.transitionOk()]).toEqual([5, 'Bị từ chối', false]);
+  });
+
   it('asks for the weeks of the month in calendar mode and gathers every page', async () => {
     getPage.mockImplementation(async (query: { page: number }) => ({ items: [{ ...task, id: 'p' + query.page }], total: 2, page: query.page, pageSize: 100 }));
     params.next(convertToParamMap({ mode: 'calendar', month: '2026-12', dueFrom: '2020-01-01' }));

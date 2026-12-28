@@ -518,7 +518,29 @@ export class TaskBoardComponent {
     if (result.success && result.task && this.selectedTask()?.id === result.task.id) this.selectedTask.set(result.task);
   }
 
+  /** The deadline just moved on the calendar, and the day it came from. */
+  readonly lastMove = signal<{ task: Task; day: string } | null>(null);
+  async moveDeadline(task: Task, day: string, undoable = true) {
+    const from = task.dueDate, before = from ? isoDay(from) : '';
+    if (!from || day === before) return;
+    const [year, month, date] = day.split('-').map(Number);
+    const label = `${day.slice(8)}/${day.slice(5, 7)}/${year}`;
+    if (task.startDate && day < isoDay(task.startDate)) {
+      this.showNote(`Không chuyển được "${task.title}" sang ${label}: công việc bắt đầu ngày ${isoDay(task.startDate).split('-').reverse().join('/')}.`);
+      return;
+    }
+    // Shown on the new day at once; put back if the server refuses.
+    const place = (dueDate: Date) => this.tasks.update((items) => items.map((item) => item.id === task.id ? { ...item, dueDate } : item));
+    place(new Date(year, month - 1, date));
+    this.showNote('Đang chuyển hạn...', true);
+    const result = await this.taskService.setDueDate(task.id, day, task.revision ?? 0);
+    if (!result.success) { place(from); this.showNote(result.message ?? 'Không chuyển được hạn.'); return; }
+    this.showNote(result.message ?? `Đã chuyển hạn "${task.title}" sang ${label}.`, true);
+    if (undoable && result.task) this.lastMove.set({ task: result.task, day: before });
+  }
+
   private showNote(message: string, ok = false) {
+    this.lastMove.set(null);
     this.transitionOk.set(ok);
     this.transitionMessage.set(message);
   }

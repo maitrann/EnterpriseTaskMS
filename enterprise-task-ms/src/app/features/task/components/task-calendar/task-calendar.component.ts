@@ -1,3 +1,4 @@
+import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { Component, computed, input, output } from '@angular/core';
 
 import { EntityId } from '../../../../core/models/common-id.model';
@@ -11,6 +12,7 @@ const SHOWN_PER_DAY = 3;
 @Component({
   selector: 'app-task-calendar',
   standalone: true,
+  imports: [DragDropModule],
   templateUrl: './task-calendar.component.html',
   styleUrl: './task-calendar.component.scss'
 })
@@ -20,6 +22,10 @@ export class TaskCalendarComponent {
   readonly openingId = input<EntityId | null>(null);
   readonly monthChange = output<string>();
   readonly open = output<Task>();
+  /** A task dropped on another day (yyyy-MM-dd). */
+  readonly reschedule = output<{ task: Task; day: string }>();
+  readonly dragStart = output<void>();
+  readonly dragEnd = output<void>();
 
   readonly weekdays = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
   readonly title = computed(() => `Tháng ${Number(this.month().slice(5))}, ${this.month().slice(0, 4)}`);
@@ -46,6 +52,14 @@ export class TaskCalendarComponent {
   expand(key: string) { this.expanded.add(key); }
   move(by: number) { this.monthChange.emit(shiftMonth(this.month(), by)); }
   goToday() { this.monthChange.emit(isoDay(new Date()).slice(0, 7)); }
+
+  /** The phone view is a list of days, where a drag would fight with scrolling. */
+  private readonly narrow = globalThis.matchMedia?.('(max-width: 720px)');
+  canMove(task: Task) { return !!task.canUpdate && !!task.canChangeDeadline && !isTaskFinished(task) && !this.narrow?.matches; }
+  readonly anyMovable = computed(() => this.tasks().some((task) => this.canMove(task)));
+  drop(event: CdkDragDrop<string, string, Task>) {
+    if (event.previousContainer !== event.container) this.reschedule.emit({ task: event.item.data, day: event.container.data });
+  }
 
   tone(task: Task) {
     return isTaskFinished(task) ? 'finished' : getTaskDueState(task);

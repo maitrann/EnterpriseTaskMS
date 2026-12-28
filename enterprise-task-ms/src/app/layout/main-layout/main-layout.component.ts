@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 
 import { HeaderComponent } from '../header/header.component';
@@ -10,6 +11,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
   selector: 'app-main-layout',
   standalone: true,
   imports: [
+    CdkScrollable, // a dragged card scrolls the page near its edges
     CommonModule,
     RouterModule,
     HeaderComponent,

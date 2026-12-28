@@ -134,6 +134,10 @@
 }
 
 .transition-note {
+  /* Stays in sight, with its undo button, when the reader is further down the page. */
+  position: sticky;
+  top: 12px;
+  z-index: 20;
   margin: -4px 0 0;
   padding: 10px 14px;
   border-radius: 14px;
@@ -143,6 +147,8 @@
   font-size: 0.82rem;
   line-height: 1.5;
 }
+
+.transition-note .undo { margin-left: 8px; background: transparent; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 
 .transition-note.ok {
   background: var(--etms-tone-green-bg);

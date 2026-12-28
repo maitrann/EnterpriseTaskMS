@@ -64,12 +64,19 @@ h3 { color: var(--etms-text-primary); font-size: 1.15rem; }
 .entry.overdue { border-color: var(--etms-tone-red-fg); background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); }
 .entry.finished { border-color: var(--etms-text-secondary); background: var(--etms-tone-slate-bg); color: var(--etms-text-secondary); text-decoration: line-through; }
 
+.entry.movable { cursor: grab; }
+.entry.cdk-drag-preview { box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24); cursor: grabbing; }
+.entry.cdk-drag-placeholder { opacity: 0.4; }
+.entry.cdk-drag-animating { transition: transform 160ms ease; }
+.day.cdk-drop-list-dragging { background: var(--etms-tone-blue-bg); box-shadow: inset 0 0 0 2px var(--etms-primary); }
+.drag-hint { margin: -4px 0 12px; color: var(--etms-text-secondary); font-size: 0.82rem; }
+
 .more { padding: 2px 8px; background: transparent; color: var(--etms-primary); font-size: 0.74rem; font-weight: 700; text-align: left; cursor: pointer; }
 .none { margin-top: 14px; color: var(--etms-text-secondary); text-align: center; }
 
 /* Seven columns do not fit a phone: list only the days with work. */
 @media (max-width: 720px) {
-  .weekdays, .day.empty:not(.today), .day.outside { display: none; }
+  .drag-hint, .weekdays, .day.empty:not(.today), .day.outside { display: none; }
   .days { grid-template-columns: minmax(0, 1fr); }
   .day { min-height: 0; padding: 10px; }
   .day-name { display: inline; }

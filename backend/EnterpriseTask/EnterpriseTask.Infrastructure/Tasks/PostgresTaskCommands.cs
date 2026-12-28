@@ -346,6 +346,18 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
         }, cancellationToken);
     }
 
+    public Task<TaskCommandResult> SetDueDateAsync(Guid actorUserId, Guid taskId, SetTaskDueDateRequest request, CancellationToken cancellationToken)
+        => ExecuteTaskAsync(actorUserId, async () =>
+        {
+            var access = await taskAccessReader.GetTaskAccessAsync(actorUserId, taskId, PermissionCodes.TaskUpdate, cancellationToken);
+            if (!access.Exists) return TaskCommandResult.NotFound;
+            if (!access.CanAccess || !access.HasPermission || !await CanChangeDeadlineAsync(actorUserId, taskId, cancellationToken)) return TaskCommandResult.Forbidden;
+            // Finished work keeps the deadline its on-time figure was measured against.
+            var affected = await ExecuteAsync("UPDATE tasks SET due_date = @due, updated_at = now() WHERE id = @id AND revision = @revision AND COALESCE(status_id, 0) <> ALL(@finished);",
+                [("@due", request.DueDate), ("@id", taskId), ("@revision", request.ExpectedRevision), ("@finished", new[] { TaskStatusIds.Completed, TaskStatusIds.Closed, TaskStatusIds.Cancelled })], cancellationToken);
+            return affected > 0 ? TaskCommandResult.Success : TaskCommandResult.Conflict;
+        }, cancellationToken);
+
     public Task<TaskCommandResult> UpdateStatusAsync(Guid actorUserId, Guid taskId, UpdateTaskStatusRequest request, CancellationToken cancellationToken)
         => ExecuteTaskAsync(actorUserId, () => UpdateStatusCoreAsync(actorUserId, taskId, request, cancellationToken), cancellationToken);
 

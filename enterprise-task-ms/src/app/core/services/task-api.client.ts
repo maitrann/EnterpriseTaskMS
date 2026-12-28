@@ -62,6 +62,10 @@ export class TaskApiClient {
     return firstValueFrom(this.http.put<void>(`${API_BASE_URL}/tasks/${taskId}/progress-mode`,payload));
   }
 
+  setDueDate(taskId: EntityId, payload: { dueDate: string; expectedRevision: number }) {
+    return firstValueFrom(this.http.put<void>(`${API_BASE_URL}/tasks/${taskId}/due-date`, payload));
+  }
+
   archiveTask(taskId: EntityId) {
     return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/archive`, {}));
   }

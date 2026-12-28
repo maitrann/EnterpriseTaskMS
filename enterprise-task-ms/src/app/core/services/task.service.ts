@@ -108,6 +108,11 @@ export class TaskService {
       startDate: this.toApiDate(input.startDate), dueDate: this.toApiDate(input.dueDate) }));
   }
   changeStatus(id: EntityId, statusId: number, note?: string) { return this.command(id, () => this.taskApi.updateStatus(id, { statusId, note })); }
+  /** day: yyyy-MM-dd. */
+  setDueDate(id: EntityId, day: string, revision: number) {
+    return this.command(id, () => this.taskApi.setDueDate(id, { dueDate: day, expectedRevision: revision }), false, true,
+      'Không chuyển được hạn: công việc vừa được người khác sửa, đã kết thúc, hoặc có nhiệm vụ con hạn muộn hơn ngày này.');
+  }
   acceptTask(id: EntityId) { return this.changeStatus(id, TASK_STATUS_IDS.DANG_XU_LY); }
   rejectAcceptance(id: EntityId, reason: string) { return this.changeStatus(id, TASK_STATUS_IDS.TAM_DUNG, reason); }
   completeTask(id: EntityId, note: string) { return this.changeStatus(id, TASK_STATUS_IDS.HOAN_THANH, note); }

@@ -11,16 +11,19 @@
     </div>
   </header>
 
+  @if (anyMovable()) { <p class="drag-hint">Kéo công việc sang ngày khác để đổi hạn.</p> }
+
   <div class="weekdays" aria-hidden="true">
     @for (day of weekdays; track day) { <span>{{ day }}</span> }
   </div>
 
-  <ol class="days">
+  <ol class="days" cdkDropListGroup>
     @for (day of days(); track day.key) {
-      <li class="day" [class.outside]="!day.inMonth" [class.today]="day.isToday" [class.empty]="!day.tasks.length">
+      <li cdkDropList cdkDropListSortingDisabled cdkDropListAutoScrollStep="6" [cdkDropListData]="day.key" (cdkDropListDropped)="drop($event)" class="day" [class.outside]="!day.inMonth" [class.today]="day.isToday" [class.empty]="!day.tasks.length">
         <span class="day-number"><span class="day-name">{{ day.weekday }}, </span>{{ day.number }}</span>
         @for (task of shown(day); track task.id) {
-          <button type="button" class="entry" [class]="'entry ' + tone(task)" [title]="hint(task)" [attr.aria-label]="hint(task)"
+          <button type="button" cdkDrag [cdkDragData]="task" [cdkDragDisabled]="!canMove(task)" (cdkDragStarted)="dragStart.emit()" (cdkDragEnded)="dragEnd.emit()"
+            [class.movable]="canMove(task)" [class]="'entry ' + tone(task)" [title]="hint(task)" [attr.aria-label]="hint(task)"
             [attr.aria-busy]="openingId() === task.id || null" (click)="open.emit(task)">{{ task.title }}</button>
         }
         @if (shown(day).length < day.tasks.length) {

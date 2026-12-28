@@ -59,6 +59,9 @@ public sealed record UpdateTaskRequest(
     }
 }
 
+/// <summary>Moves only the deadline, so nothing else in the task is written again.</summary>
+public sealed record SetTaskDueDateRequest([Required] DateOnly? DueDate, [Required] long? ExpectedRevision);
+
 public sealed record UpdateTaskStatusRequest(long StatusId, string? Note);
 
 public sealed record AddTaskCommentRequest([Required, StringLength(10000)] string Content,

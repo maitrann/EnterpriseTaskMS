@@ -26,7 +26,7 @@ Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang nà
 | P3-03 | Báo cáo theo thời gian, phòng ban, người xử lý; xuất Excel | [P3-03](progress/P3-03.md) |
 | P3-06 | Mẫu công việc và công việc lặp lại theo tuần, theo tháng (ngoài roadmap gốc) | [P3-06](progress/P3-06.md) |
 | P3-05 | Lọc nhanh, bộ lọc tự lưu, giới hạn số việc mỗi cột (ngoài roadmap gốc) | [P3-05](progress/P3-05.md) |
-| P3-04 | Nhãn màu, lịch theo hạn, thứ tự công việc, bảng tự cập nhật (ngoài roadmap gốc) | [P3-04](progress/P3-04.md) |
+| P3-04 | Nhãn màu, lịch theo hạn (kéo thả để đổi hạn), thứ tự công việc, bảng tự cập nhật (ngoài roadmap gốc) | [P3-04](progress/P3-04.md) |
 | Giao diện | Nền sáng/tối, điện thoại, dấu đang tải, tiếng Việt thống nhất | |
 | CI | Mỗi lần push đều build và chạy test với PostgreSQL tạm, không cần khóa bí mật | [ci.yml](../.github/workflows/ci.yml) |
 
@@ -53,10 +53,9 @@ Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang nà
 
 Thứ tự đề xuất, có thể đổi:
 
-1. Kéo công việc sang ngày khác trên lịch.
-2. Cảnh báo SLA cho yêu cầu liên phòng.
-3. Quay video giới thiệu, khi các tính năng trên đã ổn.
-4. Đưa app lên mạng, nếu cần cho người khác dùng thử.
+1. Cảnh báo SLA cho yêu cầu liên phòng.
+2. Quay video giới thiệu, khi các tính năng trên đã ổn.
+3. Đưa app lên mạng, nếu cần cho người khác dùng thử.
 
 **Đã cân nhắc và không làm:** sprint, story point và burndown (không hợp với công việc văn phòng); tự tạo cột và quy trình riêng (đụng vào phân quyền, nhắc hạn và số liệu hiện có).
 

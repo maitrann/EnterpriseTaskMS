@@ -7,7 +7,7 @@
     <app-sidebar [class.is-open]="menuOpen()"></app-sidebar>
     <button class="menu-scrim" type="button" aria-label="Đóng menu" *ngIf="menuOpen()" (click)="menuOpen.set(false)"></button>
 
-    <main class="content">
+    <main class="content" cdkScrollable>
       <router-outlet></router-outlet>
     </main>
 

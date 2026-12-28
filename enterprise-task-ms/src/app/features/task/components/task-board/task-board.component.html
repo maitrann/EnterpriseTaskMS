@@ -84,12 +84,14 @@
     <p *ngIf="!loading() && !listError() && total() === 0 && !calendarMonth()">Không có công việc phù hợp với bộ lọc.</p>
   </div>
 
-  <p class="transition-note" role="status" [class.ok]="transitionOk()" *ngIf="transitionMessage()">{{ transitionMessage() }}</p>
+  <p class="transition-note" role="status" [class.ok]="transitionOk()" *ngIf="transitionMessage()">{{ transitionMessage() }}
+    <button type="button" class="undo" *ngIf="lastMove() as move" (click)="moveDeadline(move.task, move.day, false)">Hoàn tác</button></p>
 
   <app-loading-panel class="surface-card" *ngIf="firstLoad()" label="Đang tải công việc..." />
 
   <app-task-calendar *ngIf="calendarMonth() && !firstLoad() && !listError()" [month]="calendarMonth()!" [tasks]="tasks()" [openingId]="openingTaskId()"
-    (monthChange)="showCalendar($event)" (open)="openTask($event)"></app-task-calendar>
+    (monthChange)="showCalendar($event)" (open)="openTask($event)"
+    (reschedule)="moveDeadline($event.task, $event.day)" (dragStart)="startDrag()" (dragEnd)="endDrag()"></app-task-calendar>
   <p class="list-feedback" *ngIf="calendarMonth() && tasks().length < total()">Đang hiện {{ tasks().length }} trên {{ total() }} công việc. Dùng bộ lọc để thu hẹp.</p>
 
   <p class="limit-hint" *ngIf="!calendarMonth() && !boardDepartment() && permissions().canAssign && formOptions().departments.length">Chọn một phòng ban trong Bộ lọc để xem hoặc đặt giới hạn số việc của từng cột.</p>

@@ -29,6 +29,8 @@ public interface ITaskCommands
 
     Task<TaskCommandResult> UpdateAsync(Guid actorUserId, Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken);
 
+    Task<TaskCommandResult> SetDueDateAsync(Guid actorUserId, Guid taskId, SetTaskDueDateRequest request, CancellationToken cancellationToken);
+
     Task<TaskCommandResult> UpdateStatusAsync(Guid actorUserId, Guid taskId, UpdateTaskStatusRequest request, CancellationToken cancellationToken);
 
     Task<TaskCommandResult> TransferAssigneeAsync(Guid actorUserId, Guid taskId, TransferTaskAssigneeRequest request, CancellationToken cancellationToken);
