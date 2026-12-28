@@ -50,7 +50,7 @@ public sealed class ListQueryPlanTests(PostgresFixture postgres)
             Query(typeof(PostgresTaskQueries),taskDefault,TestDatabase.Admin,null,taskDefault),
             Query(typeof(PostgresTaskQueries),taskFilter,TestDatabase.Manager,null,taskFilter),
             Query(typeof(PostgresProjectQueries),projectFilter,scope,projectFilter),
-            Query(typeof(PostgresInterDepartmentRequestQueries),requestFilter,scope,requestFilter)
+            Query(typeof(PostgresInterDepartmentRequestQueries),requestFilter,scope,requestFilter,null)
         };
         var report=new StringBuilder("P1-05: local PostgreSQL; 5001 tasks / 2500 projects / 2500 requests. Production non-vector indexes.\n");
         await using var connection=new NpgsqlConnection(db.ConnectionString);await connection.OpenAsync();
