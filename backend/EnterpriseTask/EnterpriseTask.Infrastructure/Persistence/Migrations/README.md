@@ -49,3 +49,7 @@ Apply `0009_central_audit.sql` before the P2-03 timeline and audit-log endpoints
 ## Board settings (0013)
 
 Adds `saved_task_views` and `task_column_limits`, both reachable only through the API. Additive: an older API ignores them. Applied to the project database on 2026-12-27. See [P3-05](../../../../../docs/progress/P3-05.md).
+
+## Task templates (0014)
+
+Adds `task_templates` and `task_template_runs`, both reachable only through the API. Additive: an older API ignores them. Applied to the project database on 2026-12-28. See [P3-06](../../../../../docs/progress/P3-06.md).

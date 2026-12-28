@@ -11,6 +11,7 @@ import {
   CustomSelectComponent,
   CustomSelectOption
 } from '../../../../shared/ui/custom-select/custom-select.component';
+import { TaskTemplate } from '../../../../core/services/task-template.service';
 import { memberOptions } from '../task-member-options';
 
 type TaskDraft = {
@@ -48,6 +49,9 @@ export class TaskCreateModalComponent {
   @Input() saving = false;
   @Input() saveError = '';
   @Input() projectOptions: Array<{ value: EntityId; label: string }> = [];
+
+  @Input() templates: TaskTemplate[] = [];
+  readonly templateId = signal<string | null>(null);
 
   @Output() close = new EventEmitter<void>();
   @Output() create = new EventEmitter<CreateTaskInput>();
@@ -142,6 +146,28 @@ export class TaskCreateModalComponent {
     return [!draft.assigneeId && 'người xử lý chính', !draft.taskType && 'loại công việc', !draft.dueDate && 'hạn xử lý']
       .filter((item): item is string => !!item);
   });
+
+  get templateOptions(): CustomSelectOption[] {
+    return this.templates.map((item) => ({ value: item.id, label: item.name, description: item.departmentName }));
+  }
+
+  /** Fills the form; everything can still be changed before saving. */
+  applyTemplate(id: string | null) {
+    const template = this.templates.find((item) => item.id === id);
+    this.templateId.set(template?.id ?? null);
+    if (!template) return;
+    const { content, suggested } = template;
+    const known = (userId?: EntityId | null) => !!userId && !!this.formOptions?.users.some((user) => user.id === userId);
+    const canAssign = !!this.formOptions?.permissions.canAssign;
+    this.draft.update((draft) => ({
+      ...draft, title: suggested.title, description: content.description ?? '', taskType: content.taskType ?? '', departmentId: template.departmentId,
+      assigneeId: known(content.assigneeId) ? content.assigneeId! : null,
+      collaboratorIds: canAssign ? (content.collaboratorIds ?? []).filter(known) : [], watcherIds: canAssign ? (content.watcherIds ?? []).filter(known) : [],
+      startDate: suggested.startDate, dueDate: suggested.dueDate ?? '', priorityId: content.priorityId ?? 2, urgencyLevel: content.urgencyLevel ?? '',
+      estimatedHours: content.estimatedHours ?? null, tags: [...(content.tags ?? [])],
+      projectId: this.projectOptions.some((project) => project.value === content.projectId) ? content.projectId! : null
+    }));
+  }
 
   updateField<K extends keyof TaskDraft>(field: K, value: TaskDraft[K]) {
     this.draft.update((draft) => ({ ...draft, [field]: value }));

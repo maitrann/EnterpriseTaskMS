@@ -284,7 +284,7 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
                 await Assertions.Expect(Card(title)).ToContainTextAsync("Sửa bởi " + current);
             }
             string[] everyone = ["/dashboard", "/projects", "/tasks", "/departments", "/inter-department-requests"];
-            string[] leaders = ["/dashboard", "/projects", "/tasks", "/reports", "/departments", "/inter-department-requests"];
+            string[] leaders = ["/dashboard", "/projects", "/tasks", "/task-templates", "/reports", "/departments", "/inter-department-requests"];
 
             page = await SignInAsync("watcher");
             await VisitMenuAsync("watcher", everyone);

@@ -50,7 +50,7 @@ DELETE FROM public.task_activities;       DELETE FROM public.task_comment_mentio
 DELETE FROM public.task_comments;         DELETE FROM public.task_extension_requests;
 DELETE FROM public.attachments;           DELETE FROM public.subtasks;
 DELETE FROM public.task_assignments;      DELETE FROM public.task_tags;
-DELETE FROM public.task_dependencies;
+DELETE FROM public.task_dependencies;     DELETE FROM public.task_templates;
 DELETE FROM public.tasks;                 DELETE FROM public.tags;
 DELETE FROM public.project_members;       DELETE FROM public.projects;
 DELETE FROM public.inter_request_messages; DELETE FROM public.inter_department_requests;
@@ -284,6 +284,15 @@ BEGIN
     PERFORM pg_temp.stamp(pg_temp.at(r.ago, r.n));
   END LOOP;
 END $$;
+-- ---------- 5c. Task templates (needs migration 0014) ----------
+-- One repeats on the 1st of each month, starting tomorrow at the earliest; the other is used by hand.
+INSERT INTO public.task_templates(department_id, name, content, repeat_kind, repeat_day, repeat_since, saved_by)
+SELECT pg_temp.dep('MKT'), v.name, v.content || jsonb_build_object('AssigneeId', pg_temp.u('anh')), v.kind, v.day, CASE WHEN v.kind IS NOT NULL THEN current_date + 1 END, pg_temp.u('quan')
+FROM (VALUES
+  ('Báo cáo truyền thông tháng', '{"Title":"Báo cáo hiệu quả truyền thông {tháng trước}","Description":"Tổng hợp lượt tiếp cận, chi phí và số khách hàng mới theo từng kênh.","TaskType":"reporting","PriorityId":2,"EstimatedHours":6,"DueInDays":5,"Tags":["Nội dung"]}'::jsonb, 'monthly', 1),
+  ('Chuẩn bị sự kiện nội bộ', '{"Title":"Chuẩn bị sự kiện ngày {ngày}","Description":"Đặt phòng, gửi thư mời, chuẩn bị nước uống và thiết bị trình chiếu.","TaskType":"operations","PriorityId":2,"EstimatedHours":8,"DueInDays":7,"Tags":[]}'::jsonb, NULL, NULL)
+) v(name, content, kind, day);
+
 -- ---------- 6. Inter-department requests ----------
 -- messages: 'person|role|text'
 CREATE FUNCTION pg_temp.request(n int, p_type text, p_title text, p_descr text, p_from text, p_by text, p_to text, p_owner text, p_prio text,

@@ -19,6 +19,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddHostedService<EnterpriseTask.Api.Services.AttachmentCleanupWorker>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<EnterpriseTask.Api.Services.DeadlineReminderWorker>();
+builder.Services.AddHostedService<EnterpriseTask.Api.Services.RecurringTaskWorker>();
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<EnterpriseTask.Api.Realtime.NotificationListener>();
 builder.Services.AddScoped<ICurrentUserContext, HttpCurrentUserContext>();

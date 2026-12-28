@@ -231,6 +231,7 @@ public sealed class TestDatabase(string connectionString, string adminConnection
         // Every task read counts unfinished predecessors, so all databases need the table.
         await ExecuteAsync(ReadMigration("0012_task_dependencies.sql"));
         await ExecuteAsync(ReadMigration("0013_board_settings.sql"));
+        await ExecuteAsync(ReadMigration("0014_task_templates.sql"));
         // P2-04: notification producers need the 0007 comment-visibility helpers; the full
         // schema (default) gets them, so the whole suite also runs with the notification triggers.
         if (includeSubtaskIntegrity && includeComments) await ExecuteAsync(ReadMigration("0010_notifications.sql") + ReadMigration("0011_deadline_reminders.sql"));

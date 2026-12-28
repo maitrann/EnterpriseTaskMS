@@ -25,6 +25,7 @@ import { getTaskDueState } from '../../../../core/utils/task-due';
 import { ProjectService } from '../../../../core/services/project.service';
 import { RealtimeNotificationService } from '../../../../core/services/realtime-notification.service';
 import { TaskService } from '../../../../core/services/task.service';
+import { TaskTemplate, TaskTemplateService } from '../../../../core/services/task-template.service';
 import {
   CustomSelectComponent,
   CustomSelectOption
@@ -65,6 +66,8 @@ const CALENDAR_PAGES = 5;
 })
 export class TaskBoardComponent {
   private readonly projectService = inject(ProjectService);
+  private readonly templateService = inject(TaskTemplateService);
+  readonly templates = signal<TaskTemplate[]>([]);
   private readonly taskService = inject(TaskService);
   private readonly statusPresets = {
     focus: [
@@ -414,6 +417,8 @@ export class TaskBoardComponent {
 
   openCreateModal() {
     this.isCreateModalOpen.set(true);
+    // The form works without templates, so a failure here only hides the list.
+    void this.templateService.list().then((items) => this.templates.set(items), () => this.templates.set([]));
   }
 
   closeCreateModal() {

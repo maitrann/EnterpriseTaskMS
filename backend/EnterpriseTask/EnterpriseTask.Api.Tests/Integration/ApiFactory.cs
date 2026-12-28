@@ -38,7 +38,9 @@ public sealed class ApiFactory(TestDatabase database, IAttachmentStorage? attach
             ["Notifications:Realtime:Enabled"] = realtime ? "true" : "false",
             // P3-01: only the worker test runs the background scan, at any hour.
             ["Notifications:Reminders:Enabled"] = reminders ? "true" : "false",
-            ["Notifications:Reminders:StartHour"] = "0"
+            ["Notifications:Reminders:StartHour"] = "0",
+            // P3-06: tests call the round themselves, for the day they need.
+            ["Tasks:Recurring:Enabled"] = "false"
         };
         foreach (var pair in settings) builder.UseSetting(pair.Key, pair.Value);
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings));

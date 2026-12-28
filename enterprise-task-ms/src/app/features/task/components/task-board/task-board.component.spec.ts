@@ -6,6 +6,7 @@ import { ProjectService } from '../../../../core/services/project.service';
 import { Task } from '../../../../core/models/task.model';
 import { TaskActionResult } from '../../../../core/services/task.service';
 import { TaskBoardSettingsService } from '../../../../core/services/task-board-settings.service';
+import { TaskTemplateService } from '../../../../core/services/task-template.service';
 import { TaskBoardComponent } from './task-board.component';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
@@ -31,6 +32,7 @@ describe('TaskBoard edit lifecycle', () => {
       { provide: Router, useValue: { navigate } },
       { provide: RealtimeNotificationService, useValue: { tasksChanged$ } },
       { provide: TaskBoardSettingsService, useValue: settings },
+      { provide: TaskTemplateService, useValue: { list: vi.fn().mockResolvedValue([]) } },
       { provide: ProjectService, useValue: { getProjectOptions: () => [] } }
     ] }).overrideComponent(TaskBoardComponent, { set: { template: '', imports: [] } });
     board = TestBed.createComponent(TaskBoardComponent).componentInstance;

@@ -1,0 +1,133 @@
+<div class="ds-page">
+  <section class="ds-hero surface-card hero">
+    <div>
+      <p class="ds-hero-kicker">Mẫu công việc</p>
+      <h2 class="ds-hero-title">Mẫu và công việc lặp lại</h2>
+      <p class="ds-muted-text">Lưu sẵn việc hay làm để tạo nhanh. Đặt lịch thì app tự tạo và giao việc đúng ngày.</p>
+    </div>
+    @if (canCreate()) { <button class="ui-button-primary" type="button" (click)="open()">Tạo mẫu</button> }
+  </section>
+
+  @if (note()) { <p class="saved-note" role="status">{{ note() }}</p> }
+  @if (error()) { <p class="ds-load-error" role="alert">{{ error() }} <button class="ds-action" type="button" (click)="load()">Tải lại</button></p> }
+
+  @if (loading() && !templates().length) {
+    <app-loading-panel class="surface-card" label="Đang tải mẫu công việc..." />
+  } @else if (!templates().length && !error()) {
+    <p class="ds-empty-state">Chưa có mẫu nào. Hãy bắt đầu với một việc làm đều đặn, ví dụ báo cáo tháng.</p>
+  } @else if (templates().length) {
+    <p class="summary">{{ templates().length }} mẫu, {{ repeating() }} mẫu có lịch lặp lại</p>
+    <section class="cards" [attr.aria-busy]="loading() || null">
+      @for (item of templates(); track item.id) {
+        <article class="surface-card template" [class.failed]="item.lastRun?.failed && item.repeatKind">
+          <header>
+            <div><h3>{{ item.name }}</h3><p>{{ item.departmentName }}</p></div>
+            <span class="ui-pill" [class.ui-pill-info]="item.repeatKind" [class.ui-pill-muted]="!item.repeatKind">{{ item.repeatKind ? 'Lặp lại' : 'Dùng khi cần' }}</span>
+          </header>
+          <p class="task-title"><i class="pi pi-check-square" aria-hidden="true"></i>{{ item.content.title }}</p>
+          <dl>
+            <div><dt>Người xử lý</dt><dd>{{ personName(item.content.assigneeId) }}</dd></div>
+            <div><dt>Thời gian làm</dt><dd>{{ item.content.dueInDays === null || item.content.dueInDays === undefined ? 'Chưa đặt' : item.content.dueInDays ? item.content.dueInDays + ' ngày' : 'Trong ngày' }}</dd></div>
+            @if (item.repeatKind) {
+              <div class="wide"><dt>Lịch</dt><dd>{{ repeatLabel(item.repeatKind, item.repeatDay) }}</dd></div>
+              @if (item.nextRun) { <div><dt>Kỳ tới</dt><dd>{{ day(item.nextRun) }}</dd></div> }
+              @if (item.lastRun; as run) {
+                <div><dt>Kỳ gần nhất</dt><dd>{{ day(run.date) }}@if (run.taskId) { · <a routerLink="/tasks" [queryParams]="{ taskId: run.taskId }">Mở việc</a> }</dd></div>
+              }
+            }
+          </dl>
+          @if (item.content.tags?.length) { <div class="tags">@for (tag of item.content.tags; track tag) { <span [class]="'label-chip ' + labelClass(tag)">{{ tag }}</span> }</div> }
+          @if (item.repeatKind && item.lastRun?.failed) {
+            <p class="warning" role="alert">Kỳ {{ day(item.lastRun!.date) }} không tạo được việc: người lập lịch, người nhận hoặc dự án không còn dùng được. Hãy bấm Sửa, kiểm tra rồi lưu lại để app thử lại.</p>
+          }
+          @if (item.canManage) {
+            <footer>
+              @if (item.savedByName) { <small>Lưu bởi {{ item.savedByName }}</small> }
+              <button class="ui-button-ghost" type="button" (click)="open(item)" [attr.aria-label]="'Sửa mẫu ' + item.name">Sửa</button>
+              <button class="ui-button-ghost danger" type="button" [disabled]="deleting()" (click)="remove(item)" [attr.aria-label]="(confirming() === item.id ? 'Xác nhận xóa mẫu ' : 'Xóa mẫu ') + item.name">{{ confirming() === item.id ? 'Bấm lần nữa để xóa' : 'Xóa' }}</button>
+            </footer>
+          }
+        </article>
+      }
+    </section>
+  }
+</div>
+
+@if (draft(); as form) {
+  <div class="modal-backdrop" (click)="close()">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="template-heading" (click)="$event.stopPropagation()" (keydown.escape)="close()">
+      <header class="modal-header">
+        <div class="header-copy"><h3 id="template-heading">{{ form.id ? 'Sửa mẫu công việc' : 'Tạo mẫu công việc' }}</h3></div>
+        <button class="close-btn" type="button" (click)="close()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
+      </header>
+      <div class="modal-body" [attr.inert]="saving() ? '' : null">
+        <section class="form-section surface-card-muted">
+          <div class="field-grid">
+            <div class="field-stack"><label class="field-label" for="template-name">Tên mẫu</label>
+              <input id="template-name" class="text-field" maxlength="100" placeholder="Ví dụ: Báo cáo tháng" [ngModel]="form.name" (ngModelChange)="set('name', $event)" /></div>
+            <div class="field-stack"><span class="field-label">Phòng ban</span>
+              <app-custom-select [options]="departmentOptions()" [value]="form.departmentId" placeholder="Chọn phòng ban" (valueChange)="set('departmentId', $any($event) ?? null)" /></div>
+          </div>
+        </section>
+
+        <section class="form-section surface-card-muted">
+          <div class="section-head"><h4>Công việc được tạo</h4></div>
+          <div class="field-grid">
+            <div class="field-stack field-span-2"><label class="field-label" for="template-title">Tên công việc</label>
+              <input id="template-title" class="text-field" maxlength="250" placeholder="Ví dụ: Tổng hợp báo cáo {{ '{tháng trước}' }}" [ngModel]="form.title" (ngModelChange)="set('title', $event)" />
+              <div class="tokens"><span>Chèn thời gian vào tên:</span>
+                @for (token of tokens; track token) { <button type="button" (click)="addToken(token)">{{ token }}</button> }</div></div>
+            <div class="field-stack field-span-2"><label class="field-label" for="template-description">Mô tả</label>
+              <textarea id="template-description" class="text-field textarea-field" [ngModel]="form.description" (ngModelChange)="set('description', $event)"></textarea></div>
+            <div class="field-stack"><span class="field-label">Người xử lý chính</span>
+              <app-custom-select [options]="assigneeOptions()" [value]="form.assigneeId" searchPlaceholder="Tìm người xử lý..." (valueChange)="set('assigneeId', $any($event) ?? null)" /></div>
+            <div class="field-stack"><label class="field-label" for="template-days">Làm trong bao nhiêu ngày</label>
+              <input id="template-days" class="text-field" type="number" min="0" max="365" placeholder="Không đặt hạn" [ngModel]="form.dueInDays" (ngModelChange)="setNumber('dueInDays', $event)" /></div>
+            <div class="field-stack"><span class="field-label">Loại công việc</span>
+              <app-custom-select [options]="typeOptions()" [value]="form.taskType" (valueChange)="set('taskType', $any($event) ?? '')" /></div>
+            <div class="field-stack"><span class="field-label">Mức ưu tiên</span>
+              <app-custom-select [options]="priorityOptions()" [value]="form.priorityId" (valueChange)="set('priorityId', $any($event) ?? 2)" /></div>
+            <div class="field-stack"><span class="field-label">Dự án</span>
+              <app-custom-select [options]="projectOptions()" [value]="form.projectId" (valueChange)="set('projectId', $any($event) ?? null)" /></div>
+            <div class="field-stack"><span class="field-label">Mức độ khẩn</span>
+              <app-custom-select [options]="urgencyOptions()" [value]="form.urgencyLevel" (valueChange)="set('urgencyLevel', $any($event) ?? '')" /></div>
+            <div class="field-stack"><span class="field-label">Người phối hợp</span>
+              <app-custom-select [options]="peopleOptions()" [value]="form.collaboratorIds" [multiple]="true" (valueChange)="set('collaboratorIds', $any($event) ?? [])" /></div>
+            <div class="field-stack"><span class="field-label">Người theo dõi</span>
+              <app-custom-select [options]="peopleOptions()" [value]="form.watcherIds" [multiple]="true" (valueChange)="set('watcherIds', $any($event) ?? [])" /></div>
+            <div class="field-stack"><label class="field-label" for="template-hours">Dự kiến (giờ)</label>
+              <input id="template-hours" class="text-field" type="number" min="0" [ngModel]="form.estimatedHours" (ngModelChange)="setNumber('estimatedHours', $event)" /></div>
+            <div class="field-stack"><label class="field-label" for="template-tags">Thẻ, cách nhau bằng dấu phẩy</label>
+              <input id="template-tags" class="text-field" placeholder="Ví dụ: Báo cáo, Định kỳ" [ngModel]="form.tags" (ngModelChange)="set('tags', $event)" /></div>
+          </div>
+        </section>
+
+        <section class="form-section surface-card-muted">
+          <div class="section-head"><h4>Tự động lặp lại</h4><p>Việc được tạo với quyền của bạn. Nếu đến kỳ mà app đang tắt, app tạo bù kỳ gần nhất khi mở lại.</p></div>
+          <div class="repeat">
+            <div class="kinds" role="group" aria-label="Lịch lặp">
+              @for (kind of repeatKinds; track kind.label) { <button type="button" [class.active]="form.repeatKind === kind.value" [attr.aria-pressed]="form.repeatKind === kind.value" (click)="setKind(kind.value)">{{ kind.label }}</button> }
+            </div>
+            @if (form.repeatKind) {
+              <label>Vào
+                <select class="text-field" [ngModel]="form.repeatDay" (ngModelChange)="set('repeatDay', +$event)">
+                  @if (form.repeatKind === 'weekly') { @for (name of weekdays; track name) { <option [ngValue]="$index + 1">{{ name }}</option> } }
+                  @else { @for (number of monthDays; track number) { <option [ngValue]="number">Ngày {{ number }}</option> } }
+                </select>
+              </label>
+            }
+          </div>
+          @if (form.repeatKind === 'monthly' && form.repeatDay > 28) { <p class="hint">Tháng thiếu ngày thì lấy ngày cuối tháng.</p> }
+          @if (missing()) { <p class="hint">Chưa có {{ missing() }}: việc tạo ra sẽ nằm ở cột Mới tạo, chờ phân công.</p> }
+        </section>
+      </div>
+      <footer class="modal-footer">
+        <p class="validation-message" role="alert">{{ saveError() || invalid() }}</p>
+        <div class="footer-actions">
+          <button class="ui-button-ghost" type="button" (click)="close()">Đóng</button>
+          <button class="ui-button-primary" type="button" [disabled]="saving() || !!invalid()" [attr.aria-busy]="saving() || null" (click)="save()">{{ saving() ? 'Đang lưu...' : 'Lưu mẫu' }}</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+}

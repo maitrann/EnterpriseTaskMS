@@ -36,6 +36,7 @@ export class SidebarComponent {
         { label: 'Tổng quan', icon: 'pi-chart-bar', route: '/dashboard' },
         { label: 'Dự án', icon: 'pi-folder', route: '/projects' },
         { label: 'Công việc', icon: 'pi-check-square', route: '/tasks' },
+        { label: 'Mẫu & việc lặp lại', icon: 'pi-replay', route: '/task-templates', reportOnly: true },
         { label: 'Báo cáo', icon: 'pi-chart-line', route: '/reports', reportOnly: true }
       ]
     },
