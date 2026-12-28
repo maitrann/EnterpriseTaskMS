@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { InterDepartmentRequest } from '../../core/models/inter-department-request.model';
@@ -19,12 +20,15 @@ const request = (extra: Partial<InterDepartmentRequest> = {}): InterDepartmentRe
 
 describe('Inter-department requests', () => {
   let http: HttpTestingController;
+  const route = { queryParamMap: new BehaviorSubject(convertToParamMap({})), snapshot: { queryParamMap: convertToParamMap({}) } };
+  const visit = (query: Record<string, string>) => { route.snapshot.queryParamMap = convertToParamMap(query); route.queryParamMap.next(route.snapshot.queryParamMap); };
   const list = (item: InterDepartmentRequest) => http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/inter-department-requests'))
     .flush({ items: [item], total: 1, page: 1, pageSize: 25 });
 
   beforeEach(() => {
+    visit({});
     TestBed.configureTestingModule({ imports: [InterDepartmentRequestComponent], providers: [
-      provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+      provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ActivatedRoute, useValue: route },
       // Only what the sign-in API returns: no department code, name or request permissions.
       { provide: AuthService, useValue: { user: signal({ id: 'u1', username: 'linh', fullName: 'Đỗ Gia Linh', role: 'employee', departmentId: 3, isActive: true }) } }
     ] });
@@ -49,6 +53,21 @@ describe('Inter-department requests', () => {
     expect(new Date(component.createForm().dueDate).getTime()).toBeGreaterThan(Date.now());
     expect(root.querySelector('.priority-badge')!.textContent!.trim()).toBe('Trung bình');
     expect(root.querySelector('.card-actions')!.textContent).not.toContain('Tiếp nhận');
+  });
+
+  it('opens the request a notification points to, even when the list does not show it', async () => {
+    visit({ requestId: 'r9' });
+    const { component } = await open(request());
+    http.expectOne((r) => r.url.endsWith('/inter-department-requests/r9')).flush(request({ id: 'r9', title: 'Phiếu cũ' }));
+    await Promise.resolve(); await Promise.resolve();
+    expect(component.selectedRequest()?.title).toBe('Phiếu cũ');
+  });
+
+  it('marks a request as due soon inside the warning time of its type, until it is finished', async () => {
+    const sla = { ...request().sla, remainingHours: 6 };
+    const { component, root } = await open(request({ sla }));
+    expect(root.querySelector('.sla-badge')!.classList).toContain('is-warning');
+    expect([component.isDueSoon(request()), component.isDueSoon(request({ sla, status: 'done' })), component.isDueSoon(request({ sla: { ...sla, breached: true } }))]).toEqual([false, false, false]);
   });
 
   it('does not report success or change the request until the server has confirmed', async () => {

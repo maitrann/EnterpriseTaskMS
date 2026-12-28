@@ -61,6 +61,11 @@ export class InterDepartmentRequestService {
     }
   }
 
+  /** One request, wherever it is in the list. Rejects when it is gone or not visible to this user. */
+  getRequest(id: string) {
+    return firstValueFrom(this.http.get<InterDepartmentRequest>(`${API_BASE_URL}/inter-department-requests/${encodeURIComponent(id)}`));
+  }
+
   createRequest(payload: CreateInterDepartmentRequest) {
     // The server fills in the requester and their department from the session.
     return this.send('', {
@@ -145,7 +150,7 @@ export class InterDepartmentRequestService {
       helper: 'Chưa đóng hoặc từ chối', icon: 'pi-sync', tone: 'violet'
     },
     {
-      label: 'Quá SLA',
+      label: 'Quá hạn',
       value: items.filter((request) => request.sla.breached).length,
       helper: 'Vượt thời gian cam kết', icon: 'pi-exclamation-triangle',
       tone: items.some((request) => request.sla.breached) ? 'red' : 'green'

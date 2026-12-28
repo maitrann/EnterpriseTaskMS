@@ -7,7 +7,7 @@ Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang nà
 ## Tóm tắt
 
 - **Dùng được từ đầu đến cuối:** công việc, dự án, phòng ban, phân quyền, yêu cầu liên phòng, bình luận, tệp đính kèm, thông báo, nhắc hạn, lịch, mẫu và việc lặp lại, báo cáo, nhật ký hệ thống.
-- **Chưa làm:** email, cảnh báo SLA tự động, các tính năng AI, đưa app lên mạng.
+- **Chưa làm:** email, các tính năng AI, đưa app lên mạng.
 - App hiện chạy trên máy cá nhân, dữ liệu nằm trên Supabase.
 
 ## Đã xong
@@ -23,6 +23,7 @@ Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang nà
 | P2-01 | Bình luận, trả lời, nhắc tên, ghi chú nội bộ | [P2-01](progress/P2-01.md) |
 | P2-02 | Tệp đính kèm riêng tư | [P2-02](progress/P2-02.md) |
 | P2-03 | Nhật ký thay đổi chỉ ghi thêm | [P2-03](progress/P2-03.md) |
+| P3-01 | Nhắc hạn công việc (trước 3 ngày, đúng ngày, khi trễ) và yêu cầu liên phòng (sắp đến hạn, quá hạn) | [P3-01](progress/P3-01.md) |
 | P3-03 | Báo cáo theo thời gian, phòng ban, người xử lý; xuất Excel | [P3-03](progress/P3-03.md) |
 | P3-06 | Mẫu công việc và công việc lặp lại theo tuần, theo tháng (ngoài roadmap gốc) | [P3-06](progress/P3-06.md) |
 | P3-05 | Lọc nhanh, bộ lọc tự lưu, giới hạn số việc mỗi cột (ngoài roadmap gốc) | [P3-05](progress/P3-05.md) |
@@ -36,7 +37,6 @@ Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang nà
 | --- | --- | --- |
 | P1-02 Quản trị người dùng | Danh sách, khóa/mở, cấp vai trò và phạm vi | Tạo và sửa người dùng trong app; sửa quyền của từng vai trò. Hiện tài khoản mới phải tạo trong Supabase |
 | P2-04 Thông báo | Lưu lại, đếm chưa đọc, hiện ngay qua SignalR | **Email** (đã quyết định hoãn 14/12/2026), nên trang quên mật khẩu chưa tự đặt lại được; người dùng chưa chọn được loại thông báo muốn nhận |
-| P3-01 Nhắc hạn | Nhắc trước 3 ngày, đúng ngày và khi trễ | Cảnh báo SLA cho yêu cầu liên phòng. Công việc trễ được tính theo ngày, không tự đổi sang trạng thái "Quá hạn" |
 | P3-02 Dashboard | Số liệu theo phạm vi của từng người | Màn hình riêng cho giám đốc. Xu hướng theo thời gian đã có ở trang Báo cáo |
 | P3-03 Báo cáo | Công việc, Excel | PDF; báo cáo cho yêu cầu liên phòng |
 | Tìm kiếm | Tìm trong từng danh sách; ô trên cùng tìm công việc | Tìm một lần ra cả dự án, yêu cầu và người |
@@ -53,15 +53,14 @@ Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang nà
 
 Thứ tự đề xuất, có thể đổi:
 
-1. Cảnh báo SLA cho yêu cầu liên phòng.
-2. Quay video giới thiệu, khi các tính năng trên đã ổn.
-3. Đưa app lên mạng, nếu cần cho người khác dùng thử.
+1. Quay video giới thiệu, khi các tính năng trên đã ổn.
+2. Đưa app lên mạng, nếu cần cho người khác dùng thử.
 
 **Đã cân nhắc và không làm:** sprint, story point và burndown (không hợp với công việc văn phòng); tự tạo cột và quy trình riêng (đụng vào phân quyền, nhắc hạn và số liệu hiện có).
 
 ## Những điểm cần biết trước khi sửa code
 
-- **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0014`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
+- **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0015`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
 - **Quyền do máy chủ quyết định.** Giao diện chỉ ẩn những gì máy chủ sẽ từ chối. Mọi số liệu dùng chung `PostgresTaskQueries.ScopeSql` và `TaskMetricSql`; không viết định nghĩa "trễ hạn" thứ hai.
 - **Ngày tính theo giờ Việt Nam**, dùng `BusinessDate`.
 - **Đừng đọc signal khi gọi API bên trong `effect()`** của Angular nếu không bọc `untracked()`: trang sẽ tải lại không dừng. Lỗi này đã xảy ra một lần.
@@ -70,6 +69,8 @@ Thứ tự đề xuất, có thể đổi:
 
 ## Nợ kỹ thuật
 
+- Công việc trễ được tính theo ngày, không tự đổi sang trạng thái "Quá hạn".
+- Yêu cầu liên phòng chưa có cột "thời điểm hoàn tất", nên thời gian trễ của phiếu đã xong nhưng chưa đóng tính theo lần cập nhật cuối.
 - Nhắc hạn và công việc lặp lại chỉ chạy khi API đang bật. Bật lại thì công việc lặp chỉ tạo bù kỳ gần nhất.
 - Khi một kỳ lặp không tạo được việc, app chỉ báo trên trang mẫu, chưa gửi thông báo.
 - Bộ test Playwright trên Supabase thật chạy đầy đủ lần cuối ngày 14/12/2026, trước nhiều thay đổi giao diện. Cần chạy lại trên một cơ sở dữ liệu riêng cho QA, vì nó tạo dữ liệu rác.

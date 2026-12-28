@@ -3,7 +3,9 @@ import { ServerListControlsComponent, ServerListPagerComponent } from '../../sha
 import { LoadingPanelComponent } from '../../shared/ui/loading-panel/loading-panel.component';
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   CreateInterDepartmentRequest,
@@ -156,6 +158,24 @@ export class InterDepartmentRequestComponent {
     }));
   });
 
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  constructor() {
+    // A notification links to ?requestId=...; the server checks access again.
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const id = params.get('requestId');
+      if (id && id !== this.selectedRequest()?.id) void this.openLinked(id);
+    });
+  }
+
+  private async openLinked(id: string) {
+    try {
+      const request = await this.requestService.getRequest(id);
+      if (this.route.snapshot.queryParamMap.get('requestId') === id) this.openDetail(request);
+    } catch { this.actionError.set('Không mở được phiếu này: phiếu không còn, hoặc bạn không có quyền xem.'); }
+  }
+
   openCreateModal() {
     this.createForm.set(this.getInitialForm());
     this.clearMessages();
@@ -234,6 +254,7 @@ export class InterDepartmentRequestComponent {
     this.actionError.set('');
     this.selectedRequest.set(null);
     this.messageDraft.set('');
+    if (this.route.snapshot.queryParamMap.has('requestId')) void this.router.navigate([], { relativeTo: this.route, queryParams: { requestId: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   openStatusModal(request: InterDepartmentRequest) {
@@ -323,6 +344,10 @@ export class InterDepartmentRequestComponent {
     return this.requestService.getTypeLabel(type);
   }
 
+  isDueSoon(request: InterDepartmentRequest) {
+    return !request.sla.breached && !['done', 'closed', 'rejected'].includes(request.status) && request.sla.remainingHours <= request.sla.warnHours;
+  }
+
   getSlaChipLabel(request: InterDepartmentRequest) {
     if (['done', 'closed', 'rejected'].includes(request.status)) {
       return request.sla.breached ? `Trễ ${Math.abs(request.sla.remainingHours)}h` : 'Đúng hạn';
@@ -357,9 +382,12 @@ export class InterDepartmentRequestComponent {
     }
 
     await this.list.reload();
-    // Show the confirmed version in the open dialog; close it if the current filter no longer includes the request.
+    // Show the confirmed version in the open dialog, also when the current page or filter does not include the request.
     const open = this.selectedRequest();
-    if (open && !this.list.error()) this.selectedRequest.set(this.list.items().find((item) => item.id === open.id) ?? null);
+    if (open && !this.list.error()) {
+      const fresh = this.list.items().find((item) => item.id === open.id) ?? await this.requestService.getRequest(open.id).catch(() => null);
+      this.selectedRequest.set(fresh);
+    }
     this.feedbackMessage.set(result.message);
     return true;
   }

@@ -53,3 +53,7 @@ Adds `saved_task_views` and `task_column_limits`, both reachable only through th
 ## Task templates (0014)
 
 Adds `task_templates` and `task_template_runs`, both reachable only through the API. Additive: an older API ignores them. Applied to the project database on 2026-12-28. See [P3-06](../../../../../docs/progress/P3-06.md).
+
+## Request reminders (0015)
+
+Adds two notification types and `emit_request_reminders()`. Requires 0010. Apply it before running this version of the API: the reminder worker calls the function. Applied to the project database on 2026-12-28. See [P3-01](../../../../../docs/progress/P3-01.md).

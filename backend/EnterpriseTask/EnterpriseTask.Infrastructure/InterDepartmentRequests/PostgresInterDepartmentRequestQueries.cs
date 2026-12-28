@@ -24,6 +24,7 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
                     WHERE uds.user_id = @userId
                       AND uds.department_id IN (r.requester_department_id, r.target_department_id)
                ))
+            AND (@id::uuid IS NULL OR r.id=@id)
             AND (@search::text IS NULL OR {ListQuerySql.Fold("r.title")} LIKE @search ESCAPE '\' OR {ListQuerySql.Fold("r.code")} LIKE @search ESCAPE '\' OR {ListQuerySql.Fold("r.description")} LIKE @search ESCAPE '\')
             AND (@filterDepartment::bigint IS NULL OR r.target_department_id=@filterDepartment)
             AND (@owner::uuid IS NULL OR r.owner_id=@owner)
@@ -33,7 +34,7 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
             AND (@dueFrom::date IS NULL OR r.due_date>=@dueFrom) AND (@dueTo::date IS NULL OR r.due_date<=@dueTo)
             """;
     }
-    private static (string Name,object? Value)[] Parameters(UserScope scope, ScopedListQuery query) => [("@userId",scope.UserId),("@departmentId",scope.DepartmentId),("@isElevated",scope.CanSeeAllData),("@isManager",scope.IsManager),
+    private static (string Name,object? Value)[] Parameters(UserScope scope, ScopedListQuery query, Guid? id) => [("@id",id),("@userId",scope.UserId),("@departmentId",scope.DepartmentId),("@isElevated",scope.CanSeeAllData),("@isManager",scope.IsManager),
             ("@search",ListQuerySql.Search(query.Search)),("@filterDepartment",query.DepartmentId),("@owner",query.OwnerId),("@status",query.Status),
             ("@type",query.Type),("@priority",query.Priority),("@dueFrom",query.DueFrom),("@dueTo",query.DueTo),
             ("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)];
@@ -77,12 +78,19 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
             """;
     }
 
-    public async Task<ListPage<InterDepartmentRequestDto>> GetRequestsAsync(UserScope scope, ScopedListQuery query, CancellationToken cancellationToken)
+    public Task<ListPage<InterDepartmentRequestDto>> GetRequestsAsync(UserScope scope, ScopedListQuery query, CancellationToken cancellationToken)
+        => GetPageAsync(scope, query, null, cancellationToken);
+
+    // Same access rule and shape as the list.
+    public async Task<InterDepartmentRequestDto?> GetRequestAsync(UserScope scope, Guid id, CancellationToken cancellationToken)
+        => (await GetPageAsync(scope, new ScopedListQuery(), id, cancellationToken)).Items.SingleOrDefault();
+
+    private async Task<ListPage<InterDepartmentRequestDto>> GetPageAsync(UserScope scope, ScopedListQuery query, Guid? id, CancellationToken cancellationToken)
     {
         ListQuerySql.Validate(query);
         await using var snapshot=await DbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,cancellationToken);
         var predicate=Predicate();
-        var parameters=Parameters(scope,query);
+        var parameters=Parameters(scope,query,id);
         var count=await QueryAsync($"SELECT count(*) FROM inter_department_requests r WHERE {predicate};",r=>r.GetInt64(0),parameters,cancellationToken);
         var sql=BuildReadSql(query);
 

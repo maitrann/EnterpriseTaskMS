@@ -7,4 +7,7 @@ public interface IDeadlineReminderService
     /// Returns how many were created, or null when another instance is already scanning.
     /// </summary>
     Task<int?> SendAsync(DateOnly today, int soonDays, CancellationToken cancellationToken);
+
+    /// <summary>The same for inter-department requests, whose deadlines have a time of day.</summary>
+    Task<int?> SendForRequestsAsync(DateTimeOffset now, CancellationToken cancellationToken);
 }

@@ -101,7 +101,7 @@
           <span class="status-badge" [ngClass]="'status-' + request.status">
             {{ getStatusLabel(request.status) }}
           </span>
-          <span class="sla-badge" [class.is-breached]="request.sla.breached">
+          <span class="sla-badge" [class.is-breached]="request.sla.breached" [class.is-warning]="isDueSoon(request)">
             {{ request.sla.policyLabel }} · {{ getSlaChipLabel(request) }}
           </span>
         </div>

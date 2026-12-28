@@ -21,6 +21,10 @@ public sealed class InterDepartmentRequestsController(
         return Ok(await requestQueries.GetRequestsAsync(currentUser.GetRequiredScope(), query, cancellationToken));
     }
 
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<InterDepartmentRequestDto>> GetById(Guid id, CancellationToken cancellationToken)
+        => await requestQueries.GetRequestAsync(currentUser.GetRequiredScope(), id, cancellationToken) is { } request ? Ok(request) : NotFound();
+
     [HttpGet("department-options")]
     public async Task<ActionResult<IReadOnlyList<RequestDepartmentRefDto>>> GetDepartmentOptions(CancellationToken cancellationToken)
     {

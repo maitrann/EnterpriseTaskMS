@@ -6,6 +6,9 @@ public interface IInterDepartmentRequestQueries
 {
     Task<ListPage<InterDepartmentRequestDto>> GetRequestsAsync(UserScope scope, ScopedListQuery query, CancellationToken cancellationToken);
 
+    /// <summary>Null when the request does not exist or the reader may not open it.</summary>
+    Task<InterDepartmentRequestDto?> GetRequestAsync(UserScope scope, Guid id, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<RequestDepartmentRefDto>> GetDepartmentOptionsAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<RequestOwnerRefDto>> GetOwnerOptionsAsync(CancellationToken cancellationToken);

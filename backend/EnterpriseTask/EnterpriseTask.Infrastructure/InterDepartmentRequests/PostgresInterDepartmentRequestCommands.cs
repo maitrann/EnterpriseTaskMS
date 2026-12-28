@@ -36,7 +36,7 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
             VALUES
               (@code, @type::inter_request_type, @title, @description, @requesterDepartmentId, @requesterUserId, @targetDepartmentId,
                @priority::request_priority_code, 'new', @dueDate, @type::inter_request_type, now(),
-               (@dueDate::date + time '17:00')::timestamp with time zone, @formValues::jsonb, @latestMessage, @note)
+               (@dueDate::date + time '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', @formValues::jsonb, @latestMessage, @note)
             RETURNING id;
             """;
 

@@ -238,6 +238,11 @@
   color: var(--etms-tone-green-fg);
 }
 
+.sla-badge.is-warning {
+  background: var(--etms-tone-amber-bg);
+  color: var(--etms-tone-amber-fg);
+}
+
 .sla-badge.is-breached {
   background: var(--etms-tone-red-bg);
   color: var(--etms-tone-red-fg);

@@ -25,7 +25,11 @@ public sealed class DeadlineReminderWorker(
         {
             do
             {
-                if (ScanDay(clock.GetUtcNow(), startHour) is { } today) await ScanAsync(today, soonDays, stoppingToken);
+                if (ScanDay(clock.GetUtcNow(), startHour) is { } today) 
+                {
+                    await ScanAsync("task", (reminders, token) => reminders.SendAsync(today, soonDays, token), stoppingToken);
+                    await ScanAsync("request", (reminders, token) => reminders.SendForRequestsAsync(clock.GetUtcNow(), token), stoppingToken);
+                }
             }
             while (await timer.WaitForNextTickAsync(stoppingToken));
         }
@@ -36,21 +40,21 @@ public sealed class DeadlineReminderWorker(
     public static DateOnly? ScanDay(DateTimeOffset now, int startHour)
         => BusinessDate.ToLocal(now).Hour >= startHour ? BusinessDate.From(now) : null;
 
-    private async Task ScanAsync(DateOnly today, int soonDays, CancellationToken stoppingToken)
+    private async Task ScanAsync(string kind, Func<IDeadlineReminderService, CancellationToken, Task<int?>> send, CancellationToken stoppingToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
         try
         {
             using var scope = scopes.CreateScope();
-            var sent = await scope.ServiceProvider.GetRequiredService<IDeadlineReminderService>().SendAsync(today, soonDays, timeout.Token);
-            if (sent > 0) logger.LogInformation("Sent {Count} deadline reminders for {Day}.", sent, today);
+            var sent = await send(scope.ServiceProvider.GetRequiredService<IDeadlineReminderService>(), timeout.Token);
+            if (sent > 0) logger.LogInformation("Sent {Count} {Kind} deadline reminders.", sent, kind);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
         {
             // Nothing is lost: the next round finds the same tasks again.
-            logger.LogWarning(exception, "Deadline reminder scan failed; retrying at the next interval.");
+            logger.LogWarning(exception, "The {Kind} deadline reminder scan failed; retrying at the next interval.", kind);
         }
     }
 }
