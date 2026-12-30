@@ -11,12 +11,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   CreateInterDepartmentRequest,
   InterDepartmentRequest,
+  REQUEST_ENDED,
   REQUEST_NEXT_STATUSES,
   REQUEST_PRIORITY_LABELS,
   RequestPriority,
   RequestStatus,
   RequestType
 } from '../../core/models/inter-department-request.model';
+import { ConfirmService } from '../../core/services/confirm.service';
 import { AuthService } from '../../core/services/auth.service';
 import { InterDepartmentRequestService, RequestActionResult } from '../../core/services/inter-department-request.service';
 import {
@@ -84,6 +86,7 @@ const REQUEST_TYPE_TEMPLATES: Record<RequestType, RequestFieldTemplate[]> = {
 export class InterDepartmentRequestComponent {
   private readonly requestService = inject(InterDepartmentRequestService);
   private readonly authService = inject(AuthService);
+  private readonly confirm = inject(ConfirmService);
 
   readonly list = new ServerListState<InterDepartmentRequest>('inter-department-requests');
   readonly currentUser = this.authService.user;
@@ -139,6 +142,8 @@ export class InterDepartmentRequestComponent {
   readonly selectedOwnerId = signal('');
 
   readonly isCreateModalOpen = signal(false);
+  /** The request the form changes; null while it creates one. */
+  readonly correcting = signal<InterDepartmentRequest | null>(null);
   readonly createForm = signal<CreateInterDepartmentRequest>(this.getInitialForm());
 
   readonly availableRequests = this.list.items;
@@ -178,10 +183,30 @@ export class InterDepartmentRequestComponent {
   }
 
   openCreateModal() {
+    this.correcting.set(null);
     this.createForm.set(this.getInitialForm());
     this.clearMessages();
     this.isCreateModalOpen.set(true);
   }
+
+  openCorrection(request: InterDepartmentRequest) {
+    this.clearMessages();
+    this.correcting.set(request);
+    this.createForm.set({
+      type: request.type, title: request.title, description: request.description, targetDepartmentId: String(request.targetDepartmentId), priority: request.priority,
+      dueDate: request.dueDate.split('/').reverse().join('-'), formValues: { ...this.buildTemplateValues(request.type), ...request.formValues }, note: request.note ?? ''
+    });
+    this.isCreateModalOpen.set(true);
+  }
+
+  async withdraw(request: InterDepartmentRequest) {
+    if (!(await this.confirm.ask({ title: 'Rút phiếu này?', message: `${request.targetDepartment} sẽ không xử lý "${request.title}" nữa. Phiếu vẫn nằm trong danh sách với trạng thái Đã rút.`, confirm: 'Rút phiếu' }))) return;
+    await this.run(this.requestService.withdrawRequest(request.id));
+  }
+
+  private isOwn(request: InterDepartmentRequest) { return request.requesterUserId === this.currentUser()?.id; }
+  canCorrect(request: InterDepartmentRequest) { return this.isOwn(request) && request.status === 'new'; }
+  canWithdraw(request: InterDepartmentRequest) { return this.isOwn(request) && (request.status === 'new' || request.status === 'received'); }
 
   closeCreateModal() {
     if (this.saving()) return;
@@ -242,7 +267,8 @@ export class InterDepartmentRequestComponent {
       return;
     }
 
-    if (await this.run(this.requestService.createRequest(form))) this.isCreateModalOpen.set(false);
+    const target = this.correcting();
+    if (await this.run(target ? this.requestService.updateRequest(target.id, form) : this.requestService.createRequest(form))) this.isCreateModalOpen.set(false);
   }
 
   openDetail(request: InterDepartmentRequest) {
@@ -346,11 +372,12 @@ export class InterDepartmentRequestComponent {
   }
 
   isDueSoon(request: InterDepartmentRequest) {
-    return !request.sla.breached && !['done', 'closed', 'rejected'].includes(request.status) && request.sla.remainingHours <= request.sla.warnHours;
+    return !request.sla.breached && !REQUEST_ENDED.includes(request.status) && request.sla.remainingHours <= request.sla.warnHours;
   }
 
   getSlaChipLabel(request: InterDepartmentRequest) {
-    if (['done', 'closed', 'rejected'].includes(request.status)) {
+    if (request.status === 'cancelled') return 'Đã rút';
+    if (REQUEST_ENDED.includes(request.status)) {
       return request.sla.breached ? `Trễ ${Math.abs(request.sla.remainingHours)}h` : 'Đúng hạn';
     }
 

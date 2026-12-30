@@ -6,6 +6,7 @@ import { EntityId } from '../../../../core/models/common-id.model';
 import { TaskComment, TaskCommentPage, TaskCommentUser } from '../../../../core/models/task-comment.model';
 import { initials, mentionAt, mentionParts, timeAgo } from '../../../../core/utils/mention';
 import { labelClass } from '../../../../core/utils/task-label';
+import { ConfirmService } from '../../../../core/services/confirm.service';
 import { TaskApiClient } from '../../../../core/services/task-api.client';
 
 @Component({
@@ -14,6 +15,7 @@ import { TaskApiClient } from '../../../../core/services/task-api.client';
 })
 export class TaskCommentsComponent implements OnDestroy {
   private readonly api = inject(TaskApiClient);
+  private readonly confirm = inject(ConfirmService);
   private id: EntityId | null = null;
   private loadVersion = 0;
   private candidateVersion = 0;
@@ -21,7 +23,7 @@ export class TaskCommentsComponent implements OnDestroy {
     if (value === this.id) return;
     this.id = value; this.page.set(null); this.draft.set(''); this.replyTo.set(null);
     this.isInternal.set(false); this.selected.set([]); this.candidates.set([]); this.search.set('');
-    this.posting.set(false); this.error.set(''); this.notice.set('');
+    this.posting.set(false); this.error.set(''); this.notice.set(''); this.editing.set(null);
     this.candidateVersion++; this.candidatePage.set(1); this.candidateTotal.set(0);
     this.candidateLoading.set(false); this.candidateError.set('');
     this.closeMentions(); this.loadingOlder.set(false); this.olderError.set('');
@@ -53,6 +55,43 @@ export class TaskCommentsComponent implements OnDestroy {
   readonly activeCandidate = signal(0);
   readonly suggestions = computed(() => this.candidates().filter((user) => !this.isSelected(user.id)).slice(0, 6));
   private searchTimer?: ReturnType<typeof setTimeout>;
+
+  /** The comment being corrected, and its new words. */
+  readonly editing = signal<{ id: string; text: string } | null>(null);
+  readonly unsavedEdit = computed(() => {
+    const editing = this.editing(), original = this.page()?.items.find((item) => item.id === editing?.id);
+    return editing && editing.text !== original?.content ? editing.text : '';
+  });
+  startEdit(comment: TaskComment) { this.error.set(''); this.notice.set(''); this.editing.set({ id: comment.id, text: comment.content }); }
+  onEditKey(event: KeyboardEvent, comment: TaskComment) {
+    // Escape leaves the correction, not the whole window.
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.editing.set(null); }
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void this.saveEdit(comment); }
+  }
+  async saveEdit(comment: TaskComment) {
+    const text = this.editing()?.text ?? '';
+    if (!text.trim() || text.length > 10000) return;
+    if (text === comment.content) { this.editing.set(null); return; }
+    // Taking a name out of the text takes the mention away; people named without "@" in the text stay.
+    const mentionedUserIds = comment.mentionedUsers.filter((user) => !comment.content.includes(`@${user.name}`) || text.includes(`@${user.name}`)).map((user) => user.id);
+    await this.change(() => this.api.updateComment(this.id!, comment.id, { content: text, mentionedUserIds }), 'Đã sửa bình luận.', () => this.editing.set(null));
+  }
+  async remove(comment: TaskComment) {
+    if (!(await this.confirm.ask({ title: 'Xóa bình luận?', message: 'Nội dung sẽ bị xóa hẳn và không khôi phục được. Các câu trả lời vẫn được giữ lại.', confirm: 'Xóa' }))) return;
+    await this.change(() => this.api.deleteComment(this.id!, comment.id), 'Đã xóa bình luận.');
+  }
+  private async change(action: () => Promise<void>, done: string, after?: () => void) {
+    const id = this.id;
+    if (id == null || this.posting()) return;
+    this.posting.set(true); this.error.set(''); this.notice.set('');
+    try {
+      await action();
+      if (id !== this.id) return;
+      after?.(); this.notice.set(done); this.saved.emit(); await this.load(1);
+    } catch {
+      if (id === this.id) this.error.set('Chưa lưu được thay đổi. Nội dung vẫn còn đây, hãy thử lại.');
+    } finally { if (id === this.id) this.posting.set(false); }
+  }
 
   readonly initials = initials;
   readonly timeAgo = timeAgo;

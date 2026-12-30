@@ -17,7 +17,8 @@ export type RequestStatus =
   | 'waiting-target'
   | 'done'
   | 'closed'
-  | 'rejected';
+  | 'rejected'
+  | 'cancelled';
 
 export type RequestPriority = 'low' | 'medium' | 'high' | 'critical';
 
@@ -76,7 +77,8 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   'waiting-target': 'Chờ bộ phận xử lý cập nhật',
   done: 'Đã hoàn thành',
   closed: 'Đã đóng',
-  rejected: 'Từ chối'
+  rejected: 'Từ chối',
+  cancelled: 'Đã rút'
 };
 
 export const REQUEST_PRIORITY_LABELS: Record<RequestPriority, string> = {
@@ -85,6 +87,9 @@ export const REQUEST_PRIORITY_LABELS: Record<RequestPriority, string> = {
   high: 'Cao',
   critical: 'Khẩn cấp'
 };
+
+/** Nothing more happens to these, apart from closing a finished one. */
+export const REQUEST_ENDED: RequestStatus[] = ['done', 'closed', 'rejected', 'cancelled'];
 
 /** Steps the server accepts from each status; closing has its own confirmation by the requester. */
 export const REQUEST_NEXT_STATUSES: Record<RequestStatus, RequestStatus[]> = {
@@ -95,5 +100,6 @@ export const REQUEST_NEXT_STATUSES: Record<RequestStatus, RequestStatus[]> = {
   'waiting-target': ['processing', 'done', 'rejected'],
   done: [],
   closed: [],
-  rejected: []
+  rejected: [],
+  cancelled: []
 };

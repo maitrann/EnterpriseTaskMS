@@ -4,12 +4,13 @@
       <p class="ds-hero-kicker">Quản trị hệ thống</p>
       <h2 class="ds-hero-title">Người dùng và phân quyền</h2>
       <p class="ds-muted-text">
-        Khóa tài khoản, gán vai trò và phạm vi phòng ban cho từng người.
+        Tạo và khóa tài khoản, gán vai trò và phạm vi phòng ban cho từng người.
       </p>
     </div>
 
     <div class="ds-action-row">
-      <button class="ds-action primary" type="button" (click)="reloadUsers()" [disabled]="isLoading()" [attr.aria-busy]="isLoading() || null">Tải lại</button>
+      <button class="ds-action primary" type="button" (click)="openForm('create')" [disabled]="!roles().length">Tạo tài khoản</button>
+      <button class="ds-action" type="button" (click)="reloadUsers()" [disabled]="isLoading()" [attr.aria-busy]="isLoading() || null">Tải lại</button>
     </div>
   </section>
 
@@ -163,6 +164,8 @@
           </td>
 
           <td class="actions-cell">
+            <p-button label="Sửa" size="small" severity="secondary" [outlined]="true" (onClick)="openForm('edit', user)" />
+            <p-button *ngIf="!isCurrentUser(user)" label="Đặt lại mật khẩu" size="small" severity="secondary" [outlined]="true" (onClick)="openForm('password', user)" />
             <p-button
               *ngIf="user.isActive"
               label="Khóa"
@@ -191,3 +194,5 @@
     </p-table>
   </section>
 </div>
+
+<app-user-form *ngIf="form() as open" [mode]="open.mode" [user]="open.user" [roles]="roleOptions()" [departments]="departments()" (saved)="handleSaved($event)" (closed)="form.set(null)" />

@@ -72,17 +72,29 @@
             <div class="body">
               <header><strong>{{ comment.authorName ?? 'Người dùng đã ngừng hoạt động' }}</strong>
                 <time [attr.datetime]="comment.createdAt" [title]="comment.createdAt | date:'dd/MM/yyyy HH:mm'">{{ timeAgo(comment.createdAt) }}</time>
+                @if (comment.editedAt && !comment.isDeleted) { <small class="edited" [title]="comment.editedAt | date:'dd/MM/yyyy HH:mm'">đã sửa</small> }
                 @if (comment.isInternal) { <span class="badge"><i class="pi pi-lock" aria-hidden="true"></i>Nội bộ</span> }
               </header>
               @if (comment.parentCommentId) {
-                <small class="answered">@if (parentOf(comment); as parent) { Trả lời bình luận của {{ parent.authorName ?? 'Người dùng' }}: “{{ parent.content }}” } @else { Trả lời bình luận trước đó }</small>
+                <small class="answered">@if (parentOf(comment); as parent) { Trả lời bình luận của {{ parent.authorName ?? 'Người dùng' }}: “{{ parent.isDeleted ? 'bình luận đã bị xóa' : parent.content }}” } @else { Trả lời bình luận trước đó }</small>
               }
+              @if (editing()?.id === comment.id) {
+                <div class="correction">
+                  <textarea maxlength="10000" rows="3" aria-label="Sửa bình luận" [disabled]="posting()" [ngModel]="editing()!.text" (ngModelChange)="editing.set({ id: comment.id, text: $event })" (keydown)="onEditKey($event, comment)"></textarea>
+                  <div><button type="button" class="ui-button-ghost" [disabled]="posting()" (click)="editing.set(null)">Hủy</button>
+                    <button type="button" class="ui-button-primary" [disabled]="posting() || !editing()!.text.trim()" (click)="saveEdit(comment)">{{ posting() ? 'Đang lưu...' : 'Lưu' }}</button></div>
+                </div>
+              } @else if (comment.isDeleted) { <p class="deleted">Bình luận đã bị xóa.</p> }
+              @else {
               <p class="comment-content">@for (part of parts(comment); track $index) {@if (part.mention) {<span class="mention">{{ part.text }}</span>} @else {<ng-container>{{ part.text }}</ng-container>}}</p>
               @if (unnamed(comment).length) {
                 <div class="tagged" role="group" aria-label="Người được nhắc">@for (person of unnamed(comment); track person.id) { <span class="mention">&#64;{{ person.name ?? 'Người dùng' }}</span> }</div>
               }
-              @if (result.canWrite && (!comment.isInternal || result.canWriteInternal)) {
-                <button type="button" class="text" [disabled]="posting()" (click)="reply(comment)">Trả lời</button>
+              <div class="own">
+                @if (result.canWrite && (!comment.isInternal || result.canWriteInternal)) { <button type="button" class="text" [disabled]="posting()" (click)="reply(comment)">Trả lời</button> }
+                @if (result.canWrite && comment.canEdit) { <button type="button" class="text" [disabled]="posting()" (click)="startEdit(comment)">Sửa</button> }
+                @if (comment.canDelete) { <button type="button" class="text" [disabled]="posting()" (click)="remove(comment)">Xóa</button> }
+              </div>
               }
             </div>
           </article>

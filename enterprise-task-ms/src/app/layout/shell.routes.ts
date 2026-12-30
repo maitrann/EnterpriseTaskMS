@@ -67,6 +67,11 @@ export const shellRoutes: Routes = [{ path: '', component: MainLayoutComponent,
             .then((m) => m.AdminDepartmentsComponent)
       },
       {
+        path: 'admin/archived-tasks',
+        canActivate: [adminGuard],
+        loadComponent: () => import('../features/admin/archived-tasks/archived-tasks.component').then((m) => m.ArchivedTasksComponent)
+      },
+      {
         path: 'admin/audit',
         canActivate: [auditReaderGuard],
         loadComponent: () =>

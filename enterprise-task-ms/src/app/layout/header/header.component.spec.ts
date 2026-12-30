@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AccountService } from '../../core/services/account.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { HeaderComponent } from './header.component';
@@ -14,6 +15,7 @@ describe('Header search', () => {
     TestBed.configureTestingModule({ imports: [HeaderComponent], providers: [
       { provide: Router, useValue: { navigate } },
       { provide: AuthService, useValue: { user: signal(null), logout: vi.fn() } },
+      { provide: AccountService, useValue: {} },
       { provide: ThemeService, useValue: { mode: signal('light'), toggleTheme: vi.fn() } }
     ] }).overrideComponent(HeaderComponent, { set: { template: '', imports: [] } });
   });

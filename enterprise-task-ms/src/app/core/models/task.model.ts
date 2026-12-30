@@ -73,3 +73,7 @@ export interface Task {
   createdAt: Date;
   updatedAt?: Date;
 }
+
+export interface ArchivedTask {
+  id: EntityId; code: string; title: string; departmentName: string | null; statusId: number | null; assigneeName: string | null; archivedAt: string; archivedByName: string | null;
+}

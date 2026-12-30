@@ -29,7 +29,7 @@ Real screens reading a demo database; the people, companies and figures are fict
 - Scoped task create/edit/detail, revision conflicts, archive, duplicate and workflow transitions.
 - Server-side task/project/request pagination, search and filters, with URL state restoration.
 - Persistent subtasks, database integrity rules and automatic/manual parent-progress synchronization.
-- Paged comments, replies, internal-note visibility and eligible mentions that never grant task access.
+- Paged comments that authors can correct or delete, replies, internal-note visibility and eligible mentions that never grant task access.
 - Private task attachments: upload progress, bounded type/size validation, authorized download/delete, hash verification and durable cleanup after failures.
 - Deadline extension requests with approve/reject review.
 - User lock/unlock, role/scope grants, department hierarchy/manager administration; departments whose only tasks are archived can be deactivated.
@@ -48,7 +48,7 @@ Authorization is enforced in the backend and SQL paths. Frontend guards are for 
 
 ## Current boundaries
 
-The application is under active development. Email notification fallback, PDF export, AI features and complete user/role catalog editing remain roadmap items. Attachment formats are limited to PDF, PNG, JPEG and UTF-8 TXT (10 MiB maximum); antivirus and inter-request file UI are outside the implemented scope. Password reset by email is not implemented. Every screen reads from the API and reports load failures; no sample data or account is bundled.
+The application is under active development. Email notification fallback, PDF export, AI features and editing the permissions of each role remain roadmap items. Attachment formats are limited to PDF, PNG, JPEG and UTF-8 TXT (10 MiB maximum); antivirus and inter-request file UI are outside the implemented scope. Password reset by email is not implemented; administrators create accounts and reset passwords ([design](docs/progress/P3-08.md)). Every screen reads from the API and reports load failures; no sample data or account is bundled.
 
 **What is done, what is missing and what comes next: [docs/STATUS.md](docs/STATUS.md)** (Vietnamese).
 
@@ -60,7 +60,7 @@ Prerequisites: .NET 10 SDK, compatible Node.js/npm, and your own PostgreSQL/Supa
 
 1. Restore backend dependencies: `dotnet restore backend/EnterpriseTask/EnterpriseTask.slnx`.
 2. Use [the sanitized configuration example](backend/EnterpriseTask/EnterpriseTask.Api/appsettings.Local.example.json) to configure **user-secrets or environment variables**, not tracked appsettings files. Supply your own database connection, JWT signing secret, Supabase URL/public key and server-only Storage key. Keep profile-password bypass disabled for real Auth verification.
-3. Provision a **private** Storage bucket (`task-attachments` by default). Follow [migration and recovery guidance](docs/database/README.md) and apply forward migrations through `0016` before running the current API (0009 = central audit, 0010 = notifications, 0011 = deadline reminders, 0012 = task dependencies, 0013 = saved filters and column limits, 0014 = task templates, 0015 = request reminders, 0016 = extension and request notifications). Realtime notifications need a session-mode or direct PostgreSQL connection for `LISTEN` (the Supabase transaction pooler on port 6543 does not support it); if `ConnectionStrings:DefaultConnection` uses that pooler, set `Notifications:Realtime:ListenConnectionString` to a session-mode connection in user-secrets. In Development, `POST /api/dev/migrate` invokes the migration runner; `GET /api/health/database` reports readiness. The root clean-schema script is a destructive reference for disposable databases, not an upgrade command.
+3. Provision a **private** Storage bucket (`task-attachments` by default). Follow [migration and recovery guidance](docs/database/README.md) and apply forward migrations through `0017` before running the current API (0009 = central audit, 0010 = notifications, 0011 = deadline reminders, 0012 = task dependencies, 0013 = saved filters and column limits, 0014 = task templates, 0015 = request reminders, 0016 = extension and request notifications, 0017 = corrections). Realtime notifications need a session-mode or direct PostgreSQL connection for `LISTEN` (the Supabase transaction pooler on port 6543 does not support it); if `ConnectionStrings:DefaultConnection` uses that pooler, set `Notifications:Realtime:ListenConnectionString` to a session-mode connection in user-secrets. In Development, `POST /api/dev/migrate` invokes the migration runner; `GET /api/health/database` reports readiness. The root clean-schema script is a destructive reference for disposable databases, not an upgrade command.
 4. Run the API:
 
    ```powershell
@@ -92,7 +92,7 @@ npm.cmd run build
 
 GitHub Actions runs the same backend, browser and frontend checks on every push, without secrets. The integration runner creates disposable databases. Ordinary test runs explicitly skip PostgreSQL/browser tests when their opt-in settings are absent. On Windows, stop the running API before rebuilding to avoid executable/DLL locks.
 
-Latest full run (CI, 2026-12-30): **72 domain tests** and **141 API/integration tests** pass, including two browser workflows, one of which signs in as each of the five roles (skipped unless `-Browser` is given); **115 frontend tests** pass; the production build's initial bundle is about 367 kB, below the 500 kB warning budget. The hosted Playwright suite (`qa/automation/playwright`, 12 specs, 86 tests) was run against the real Supabase database on 2026-12-14: the failures found were test-data, timeout or flaky issues plus one product bug (archived tasks blocked department deactivation), which was fixed and re-verified. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications, P3-01 reminders, P3-03 reports, P3-04 planning tools, P3-05 board settings).
+Latest full run (CI, 2026-12-30): **72 domain tests** and **148 API/integration tests** pass, including two browser workflows, one of which signs in as each of the five roles (skipped unless `-Browser` is given); **121 frontend tests** pass; the production build's initial bundle is about 367 kB, below the 500 kB warning budget. The hosted Playwright suite (`qa/automation/playwright`, 12 specs, 86 tests) was run against the real Supabase database on 2026-12-14: the failures found were test-data, timeout or flaky issues plus one product bug (archived tasks blocked department deactivation), which was fixed and re-verified. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications, P3-01 reminders, P3-03 reports, P3-04 planning tools, P3-05 board settings).
 
 [QA setup](qa/README.md) includes reusable test cases, account-role examples, scripts and API collections. Real QA credentials belong in ignored local configuration; raw screenshots, response snapshots, videos and run reports stay local. Only anonymized, deliberately selected screenshots should be added to `docs/screenshots/`.
 

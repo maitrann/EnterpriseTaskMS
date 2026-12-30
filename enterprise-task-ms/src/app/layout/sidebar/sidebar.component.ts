@@ -52,7 +52,8 @@ export class SidebarComponent {
       adminOnly: true,
       items: [
         { label: 'Người dùng & phân quyền', icon: 'pi-users', route: '/admin/users' },
-        { label: 'Quản trị phòng ban', icon: 'pi-sitemap', route: '/admin/departments' }
+        { label: 'Quản trị phòng ban', icon: 'pi-sitemap', route: '/admin/departments' },
+        { label: 'Công việc đã lưu trữ', icon: 'pi-inbox', route: '/admin/archived-tasks' }
       ]
     },
     {

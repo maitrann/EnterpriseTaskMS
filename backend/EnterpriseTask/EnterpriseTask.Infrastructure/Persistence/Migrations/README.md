@@ -61,3 +61,7 @@ Adds two notification types and `emit_request_reminders()`. Requires 0010. Apply
 ## Extension and request notifications (0016)
 
 Adds two notification types and four triggers. Requires 0007 and 0010. Applied to the project database on 2026-12-30. See [P3-07](../../../../../docs/progress/P3-07.md).
+
+## Corrections (0017)
+
+Adds edited and deleted marks to comments, the `cancelled` request status, and replaces two notification functions. Requires 0007, 0010 and 0015. Apply it before running this version of the API: comment reads use the new columns. Applied to the project database on 2026-12-30. See [P3-08](../../../../../docs/progress/P3-08.md).

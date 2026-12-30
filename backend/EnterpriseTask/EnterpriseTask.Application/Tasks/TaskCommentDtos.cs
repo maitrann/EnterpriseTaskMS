@@ -18,6 +18,12 @@ public sealed class TaskMentionCandidateQuery
 public sealed record TaskCommentUserDto(Guid Id,string? Name);
 public sealed record TaskCommentDto(Guid Id,Guid TaskId,Guid? AuthorId,string? AuthorName,
     string Content,DateTimeOffset CreatedAt,bool IsInternal,Guid? ParentCommentId,
-    IReadOnlyList<TaskCommentUserDto> MentionedUsers);
+    IReadOnlyList<TaskCommentUserDto> MentionedUsers,
+    DateTimeOffset? EditedAt,bool IsDeleted,bool CanEdit,bool CanDelete);
+public sealed class UpdateTaskCommentRequest
+{
+    [Required,StringLength(10000,MinimumLength=1)] public string Content { get; init; } = "";
+    [MaxLength(50)] public Guid[]? MentionedUserIds { get; init; }
+}
 public sealed record TaskCommentPageDto(IReadOnlyList<TaskCommentDto> Items,long Total,int Page,int PageSize,
     bool CanWrite,bool CanWriteInternal);

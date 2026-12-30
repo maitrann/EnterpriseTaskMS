@@ -29,4 +29,10 @@ public interface IInterDepartmentRequestCommands
     Task<InterDepartmentRequestCreateResult> AddMessageAsync(UserScope scope, Guid requestId, AddRequestMessageRequest request, CancellationToken cancellationToken);
 
     Task<InterDepartmentRequestCommandResult> CloseAsync(UserScope scope, Guid requestId, CancellationToken cancellationToken);
+
+    /// <summary>By the requester, until the receiving department has taken it.</summary>
+    Task<InterDepartmentRequestCommandResult> UpdateAsync(UserScope scope, Guid requestId, UpdateInterDepartmentRequestCommand request, CancellationToken cancellationToken);
+
+    /// <summary>By the requester, until someone is working on it.</summary>
+    Task<InterDepartmentRequestCommandResult> WithdrawAsync(UserScope scope, Guid requestId, CancellationToken cancellationToken);
 }

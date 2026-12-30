@@ -1,0 +1,43 @@
+<div class="ds-page">
+  <section class="hero ds-hero surface-card">
+    <div>
+      <p class="ds-hero-kicker">Quản trị hệ thống</p>
+      <h2 class="ds-hero-title">Công việc đã lưu trữ</h2>
+      <p class="ds-muted-text">Những việc này được ẩn khỏi bảng, lịch và báo cáo. Khôi phục để mọi người làm tiếp như trước.</p>
+    </div>
+  </section>
+
+  <form class="find surface-card" role="search" (submit)="$event.preventDefault(); find(box.value)">
+    <input #box type="search" maxlength="200" aria-label="Tìm công việc đã lưu trữ" placeholder="Tìm theo tên hoặc mã công việc" />
+    <button class="ds-action primary" type="submit">Tìm</button>
+  </form>
+
+  <div aria-live="polite">
+    @if (restored(); as task) { <p class="saved-note">Đã khôi phục {{ task.code }}. <a routerLink="/tasks" [queryParams]="{ taskId: task.id, view: 'all' }">Mở công việc</a></p> }
+    @if (error()) { <div class="ds-load-error" role="alert"><span>{{ error() }}</span><button class="ds-action" type="button" (click)="load(page())">Thử lại</button></div> }
+  </div>
+
+  @if (loading() && !loaded()) { <app-loading-panel class="surface-card" label="Đang tải công việc đã lưu trữ..." /> }
+  @if (loaded()) {
+    <section class="list surface-card" [attr.aria-busy]="loading() || null">
+      @for (task of items(); track task.id) {
+        <article class="row">
+          <div class="what"><small>{{ task.code }} · {{ task.departmentName ?? 'Không có phòng ban' }}</small><strong>{{ task.title }}</strong>
+            <span>{{ statusLabel(task.statusId) }} · {{ task.assigneeName ?? 'Chưa có người xử lý' }}</span></div>
+          <div class="when"><small>Lưu trữ lúc</small><span>{{ task.archivedAt | date: 'dd/MM/yyyy HH:mm' }}</span><span>{{ task.archivedByName ?? '' }}</span></div>
+          <button class="ui-button-ghost" type="button" [disabled]="!!restoring()" [attr.aria-label]="'Khôi phục ' + task.code" (click)="restore(task)">{{ restoring() === task.id ? 'Đang khôi phục...' : 'Khôi phục' }}</button>
+          @if (refusal()?.id === task.id) { <p class="refusal" role="alert">{{ refusal()!.message }}</p> }
+        </article>
+      } @empty {
+        <div class="ds-empty-state"><strong>{{ search() ? 'Không có công việc phù hợp' : 'Chưa có công việc nào được lưu trữ' }}</strong></div>
+      }
+      @if (pages() > 1) {
+        <nav class="pager" aria-label="Phân trang">
+          <button class="ds-action" type="button" [disabled]="loading() || page() <= 1" (click)="load(page() - 1)">Trang trước</button>
+          <span>Trang {{ page() }} / {{ pages() }} · {{ total() }} công việc</span>
+          <button class="ds-action" type="button" [disabled]="loading() || page() >= pages()" (click)="load(page() + 1)">Trang sau</button>
+        </nav>
+      }
+    </section>
+  }
+</div>

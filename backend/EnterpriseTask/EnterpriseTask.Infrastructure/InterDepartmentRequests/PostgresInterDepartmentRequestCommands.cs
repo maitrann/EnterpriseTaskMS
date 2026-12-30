@@ -105,12 +105,13 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
             UPDATE inter_department_requests
             SET owner_id = @ownerId, status = 'processing', updated_at = now(),
                 latest_message = 'Phiếu đã được phân công người xử lý.'
-            WHERE id = @id;
+            WHERE id = @id AND status IN ('received', 'processing', 'waiting-target');
             """,
             [("@id", requestId), ("@ownerId", request.OwnerId)],
             cancellationToken), cancellationToken);
 
-        return affected > 0 ? InterDepartmentRequestCommandResult.Success : InterDepartmentRequestCommandResult.NotFound;
+        // The requester may have withdrawn it in between.
+        return affected > 0 ? InterDepartmentRequestCommandResult.Success : InterDepartmentRequestCommandResult.InvalidState;
     }
 
     public async Task<InterDepartmentRequestCommandResult> UpdateStatusAsync(UserScope scope, Guid requestId, UpdateRequestStatusRequest request, CancellationToken cancellationToken)
@@ -232,6 +233,42 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
 
         return affected > 0 ? InterDepartmentRequestCommandResult.Success : InterDepartmentRequestCommandResult.NotFound;
     }
+
+    public Task<InterDepartmentRequestCommandResult> UpdateAsync(UserScope scope, Guid requestId, UpdateInterDepartmentRequestCommand request, CancellationToken cancellationToken)
+        => ChangeOwnAsync(scope, requestId,
+            """
+            WITH before AS (SELECT * FROM inter_department_requests WHERE id = @id AND status = 'new' FOR UPDATE),
+            logged AS (
+              -- The audit trigger covers title, priority and due date; this covers a change of the text alone.
+              INSERT INTO audit_logs(actor_id, action, entity_name, entity_id, new_value, department_id, related_department_id)
+              SELECT @userId, 'inter_request.updated', 'inter_request', id::text, jsonb_build_object('descriptionLength', length(@description)), requester_department_id, target_department_id
+              FROM before WHERE (title, priority::text, due_date) IS NOT DISTINCT FROM (@title::varchar, @priority::text, @dueDate::date)
+                AND (description, form_values, note) IS DISTINCT FROM (@description::text, @formValues::jsonb, @note::text))
+            UPDATE inter_department_requests r
+            SET title = @title, description = @description, priority = @priority::request_priority_code, due_date = @dueDate,
+                sla_due_at = (@dueDate::date + time '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', form_values = @formValues::jsonb, note = @note, updated_at = now(),
+                latest_message = CASE WHEN EXISTS (SELECT 1 FROM inter_request_messages m WHERE m.request_id = r.id) THEN r.latest_message ELSE coalesce(@note, @description) END
+            FROM before WHERE r.id = before.id;
+            """,
+            [("@title", request.Title.Trim()), ("@description", request.Description.Trim()), ("@priority", request.Priority), ("@dueDate", request.DueDate),
+             ("@formValues", JsonSerializer.Serialize(request.FormValues ?? [])), ("@note", string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim())], cancellationToken);
+
+    public Task<InterDepartmentRequestCommandResult> WithdrawAsync(UserScope scope, Guid requestId, CancellationToken cancellationToken)
+        => ChangeOwnAsync(scope, requestId,
+            """
+            UPDATE inter_department_requests SET status = 'cancelled', closed_at = now(), updated_at = now(), latest_message = 'Bên gửi đã rút phiếu.'
+            WHERE id = @id AND status IN ('new', 'received');
+            """, [], cancellationToken);
+
+    private Task<InterDepartmentRequestCommandResult> ChangeOwnAsync(UserScope scope, Guid requestId, string sql, (string, object?)[] values, CancellationToken cancellationToken)
+        => ExecuteInTransactionAsync(async () =>
+        {
+            var access = await GetRequestAccessAsync(scope, requestId, cancellationToken);
+            if (!access.Exists || !access.CanAccess) return InterDepartmentRequestCommandResult.NotFound;
+            if (access.RequesterUserId != scope.UserId) return InterDepartmentRequestCommandResult.Forbidden;
+            return await ExecuteAsync(sql, [("@id", requestId), ("@userId", scope.UserId), .. values], cancellationToken) > 0
+                ? InterDepartmentRequestCommandResult.Success : InterDepartmentRequestCommandResult.InvalidState;
+        }, cancellationToken);
 
     private async Task<RequestAccessRow> GetRequestAccessAsync(UserScope scope, Guid requestId, CancellationToken cancellationToken)
     {

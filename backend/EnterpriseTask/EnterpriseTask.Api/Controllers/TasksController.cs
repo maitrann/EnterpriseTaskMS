@@ -99,6 +99,22 @@ public sealed partial class TasksController(
             ? ToActionResult(await taskCommands.ArchiveAsync(actorId, id, cancellationToken))
             : Unauthorized();
 
+    [HttpGet("archived")]
+    public async Task<ActionResult<ListPage<ArchivedTaskDto>>> GetArchived([FromQuery] ScopedListQuery query, [FromServices] IArchivedTasks archived, CancellationToken cancellationToken)
+        => await archived.GetAsync(currentUser.GetRequiredScope(), query, cancellationToken) is { } page ? Ok(page) : Forbid();
+
+    [HttpPost("{id:guid}/restore")]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> Restore(Guid id, [FromServices] IArchivedTasks archived, CancellationToken cancellationToken)
+        => await archived.RestoreAsync(currentUser.GetRequiredScope(), id, cancellationToken) switch
+        {
+            RestoreTaskOutcome.Restored => NoContent(),
+            RestoreTaskOutcome.NotFound => NotFound(),
+            RestoreTaskOutcome.Forbidden => Forbid(),
+            // The screen words the message from the reason.
+            var outcome => Problem(statusCode: StatusCodes.Status409Conflict, title: "Task not restored", type: $"restore:{outcome}")
+        };
+
     [HttpPut("{id:guid}/progress-mode")]
     [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]
     [EnableRateLimiting("ApiMutation")]
@@ -182,6 +198,17 @@ public sealed partial class TasksController(
         var comment=await taskQueries.GetCommentAsync(actor,id,result.Id!.Value,cancellationToken);
         return comment is null ? NotFound() : CreatedAtAction(nameof(GetComments),new {id},comment);
     }
+
+    [HttpPut("{id:guid}/comments/{commentId:guid}")]
+    [Authorize(Policy = AuthorizationPolicyNames.CommentCreate)]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> UpdateComment(Guid id, Guid commentId, UpdateTaskCommentRequest request, CancellationToken cancellationToken)
+        => TryGetActorId(out var actor) ? ToActionResult(await taskCommands.UpdateCommentAsync(actor, id, commentId, request, cancellationToken)) : Unauthorized();
+
+    [HttpDelete("{id:guid}/comments/{commentId:guid}")]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> DeleteComment(Guid id, Guid commentId, CancellationToken cancellationToken)
+        => TryGetActorId(out var actor) ? ToActionResult(await taskCommands.DeleteCommentAsync(actor, id, commentId, cancellationToken)) : Unauthorized();
 
     [HttpPost("{id:guid}/extension-requests")]
     [EnableRateLimiting("ApiMutation")]

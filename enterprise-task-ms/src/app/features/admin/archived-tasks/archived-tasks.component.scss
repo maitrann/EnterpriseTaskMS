@@ -1,0 +1,15 @@
+.hero { padding: 22px; }
+.hero .ds-muted-text { margin-top: 8px; }
+.find { display: flex; gap: 10px; padding: 16px; }
+.find input { flex: 1; min-width: 0; min-height: 40px; padding: 0 14px; border: 1px solid var(--etms-border-strong); border-radius: 12px; background: var(--etms-surface); color: var(--etms-text-primary); }
+.saved-note { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--etms-tone-green-bg); color: var(--etms-tone-green-fg); font-weight: 600; }
+.saved-note a { color: inherit; text-decoration: underline; }
+.list { padding: 6px 18px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 6px 18px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--etms-border); }
+.row:last-of-type { border-bottom: 0; }
+.what, .when { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--etms-text-muted); font-size: 0.84rem; }
+.what strong { color: var(--etms-text-primary); font-size: 0.96rem; overflow-wrap: anywhere; }
+small { color: var(--etms-text-secondary); font-size: 0.76rem; font-weight: 600; }
+.refusal { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--etms-tone-red-bg); color: var(--etms-tone-red-fg); font-size: 0.86rem; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 14px 0; color: var(--etms-text-muted); font-size: 0.86rem; }
+@media (max-width: 720px) { .row { grid-template-columns: minmax(0, 1fr); } .row button { justify-self: start; } }

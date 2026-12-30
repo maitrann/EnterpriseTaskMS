@@ -12,6 +12,7 @@ namespace EnterpriseTask.Api.Controllers;
 public sealed class UsersController(
     IUserQueries userQueries,
     IUserAdministrationCommands userCommands,
+    IUserAccounts accounts,
     ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet]
@@ -28,6 +29,24 @@ public sealed class UsersController(
         var user = await userQueries.GetUserAsync(id, cancellationToken);
         return user is null ? NotFound() : Ok(user);
     }
+
+    [HttpPost]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> Create(CreateUserRequest request, CancellationToken cancellationToken)
+    {
+        var (outcome, id) = await accounts.CreateAsync(request, cancellationToken);
+        return outcome == AccountOutcome.Saved ? CreatedAtAction(nameof(GetById), new { id }, new { id }) : this.Answer(outcome);
+    }
+
+    [HttpPut("{id:guid}")]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> Update(Guid id, UpdateUserRequest request, CancellationToken cancellationToken)
+        => this.Answer(await accounts.UpdateAsync(id, request, cancellationToken));
+
+    [HttpPost("{id:guid}/password")]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> ResetPassword(Guid id, ResetPasswordRequest request, CancellationToken cancellationToken)
+        => this.Answer(await accounts.ResetPasswordAsync(currentUser.GetRequiredScope().UserId, id, request, cancellationToken));
 
     [HttpPost("{id:guid}/lock")]
     [EnableRateLimiting("ApiMutation")]

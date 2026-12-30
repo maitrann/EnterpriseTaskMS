@@ -51,6 +51,16 @@ public sealed class InterDepartmentRequestsController(
         return ToCreateActionResult(result, created: true);
     }
 
+    [HttpPut("{id:guid}")]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> Update(Guid id, UpdateInterDepartmentRequestCommand request, CancellationToken cancellationToken)
+        => ToActionResult(await requestCommands.UpdateAsync(currentUser.GetRequiredScope(), id, request, cancellationToken));
+
+    [HttpPost("{id:guid}/withdraw")]
+    [EnableRateLimiting("ApiMutation")]
+    public async Task<IActionResult> Withdraw(Guid id, CancellationToken cancellationToken)
+        => ToActionResult(await requestCommands.WithdrawAsync(currentUser.GetRequiredScope(), id, cancellationToken));
+
     [HttpPost("{id:guid}/acknowledge")]
     [EnableRateLimiting("ApiMutation")]
     public async Task<IActionResult> Acknowledge(Guid id, CancellationToken cancellationToken)

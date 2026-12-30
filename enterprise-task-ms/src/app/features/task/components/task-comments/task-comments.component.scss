@@ -99,3 +99,9 @@ time { color: var(--etms-text-secondary); font-size: 0.76rem; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 600px) { .shortcut { display: none; } }
+
+.own { display: flex; gap: 14px; }
+.edited { color: var(--etms-text-secondary); font-size: 0.74rem; }
+.deleted { margin-top: 3px; color: var(--etms-text-secondary); font-size: 0.88rem; font-style: italic; }
+.correction { margin-top: 6px; border: 1px solid var(--etms-primary); border-radius: 12px; background: var(--etms-surface); }
+.correction div { display: flex; justify-content: flex-end; gap: 8px; padding: 8px; }
