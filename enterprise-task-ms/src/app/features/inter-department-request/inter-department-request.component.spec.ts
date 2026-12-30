@@ -70,6 +70,18 @@ describe('Inter-department requests', () => {
     expect([component.isDueSoon(request()), component.isDueSoon(request({ sla, status: 'done' })), component.isDueSoon(request({ sla: { ...sla, breached: true } }))]).toEqual([false, false, false]);
   });
 
+  it('lets only the requester correct a new request or withdraw it, with the original values in the form', async () => {
+    const { component, root } = await open(request({ canCoordinate: false, note: 'Gấp', formValues: { 'Mô tả lỗi': 'Mất mạng' } }));
+    expect(root.querySelector('.card-actions')!.textContent).toContain('Sửa phiếu');
+    expect([component.canCorrect(request({ status: 'received' })), component.canWithdraw(request({ status: 'received' })), component.canWithdraw(request({ status: 'processing' })), component.canCorrect(request({ requesterUserId: 'u2' }))]).toEqual([false, true, false, false]);
+    component.openCorrection(component.list.items()[0]);
+    component.updateTextField('title', 'VPN phòng họp');
+    void component.createRequest();
+    const sent = http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/inter-department-requests/r1'));
+    expect(sent.request.body).toEqual({ title: 'VPN phòng họp', description: 'Mô tả', priority: 'medium', dueDate: '2026-12-31', formValues: { 'Mô tả lỗi': 'Mất mạng' }, note: 'Gấp' });
+    sent.flush(null);
+  });
+
   it('does not report success or change the request until the server has confirmed', async () => {
     const { component } = await open(request());
     const pending = component.acknowledgeRequest(component.list.items()[0]);

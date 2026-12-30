@@ -342,7 +342,7 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
             await Assertions.Expect(drawer.Locator(".header-topline")).ToContainTextAsync("Đã đóng");
 
             page = await SignInAsync("admin");
-            await VisitMenuAsync("admin", [.. leaders, "/admin/users", "/admin/departments", "/admin/audit"]);
+            await VisitMenuAsync("admin", [.. leaders, "/admin/users", "/admin/departments", "/admin/archived-tasks", "/admin/audit"]);
             await page.GotoAsync(frontOrigin + "/tasks?view=all");
             drawer = await OpenAsync("Việc đã đóng");
             await Button(drawer, "Mở lại công việc").ClickAsync();

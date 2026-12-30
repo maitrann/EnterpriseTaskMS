@@ -366,6 +366,11 @@
   color: var(--etms-tone-green-fg);
 }
 
+.status-cancelled {
+  background: var(--etms-tone-slate-bg);
+  color: var(--etms-text-muted);
+}
+
 .status-rejected {
   background: var(--etms-tone-red-bg);
   color: var(--etms-tone-red-fg);

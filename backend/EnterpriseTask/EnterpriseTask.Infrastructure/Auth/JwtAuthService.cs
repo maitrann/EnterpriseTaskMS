@@ -1,10 +1,9 @@
 using System.IdentityModel.Tokens.Jwt;
-using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using EnterpriseTask.Application.Auth;
+using EnterpriseTask.Application.Users;
 using EnterpriseTask.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -12,16 +11,14 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace EnterpriseTask.Infrastructure.Auth;
 
-public sealed class JwtAuthService(ApplicationDbContext dbContext, IConfiguration configuration) : PostgresCommandBase(dbContext), IAuthService
+public sealed class JwtAuthService(ApplicationDbContext dbContext, IConfiguration configuration, IIdentityProvider identity) : PostgresCommandBase(dbContext), IAuthService
 {
-    private static readonly HttpClient SupabaseHttpClient = new();
-
     public async Task<LoginResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
 
         UserLoginRow? user = null;
-        var supabaseUserId = await AuthenticateWithSupabaseAuthAsync(normalizedEmail, request.Password, cancellationToken);
+        var supabaseUserId = await identity.VerifyPasswordAsync(normalizedEmail, request.Password, cancellationToken);
         if (supabaseUserId is not null)
         {
             user = await LoadUserByIdAsync(supabaseUserId.Value, cancellationToken);
@@ -173,45 +170,6 @@ public sealed class JwtAuthService(ApplicationDbContext dbContext, IConfiguratio
         return bool.TryParse(configuration["Auth:AllowProfilePasswordBypass"], out var enabled) && enabled;
     }
 
-    private async Task<Guid?> AuthenticateWithSupabaseAuthAsync(string email, string password, CancellationToken cancellationToken)
-    {
-        var supabaseUrl = configuration["Supabase:Url"];
-        var anonKey = configuration["Supabase:AnonKey"];
-        if (string.IsNullOrWhiteSpace(supabaseUrl) || string.IsNullOrWhiteSpace(anonKey))
-        {
-            return null;
-        }
-
-        var endpoint = $"{supabaseUrl.TrimEnd('/')}/auth/v1/token?grant_type=password";
-        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
-        {
-            Content = new StringContent(
-                JsonSerializer.Serialize(new { email, password }),
-                Encoding.UTF8,
-                "application/json")
-        };
-
-        request.Headers.TryAddWithoutValidation("apikey", anonKey);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", anonKey);
-
-        using var response = await SupabaseHttpClient.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            return null;
-        }
-
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        if (!document.RootElement.TryGetProperty("user", out var userElement)
-            || !userElement.TryGetProperty("id", out var idElement)
-            || !Guid.TryParse(idElement.GetString(), out var userId))
-        {
-            return null;
-        }
-
-        return userId;
-    }
-
     private async Task<LoginResponse> CreateLoginResponseAsync(
         UserLoginRow user,
         Guid familyId,
@@ -258,7 +216,7 @@ public sealed class JwtAuthService(ApplicationDbContext dbContext, IConfiguratio
             .Replace('/', '_');
     }
 
-    private static string HashRefreshToken(string refreshToken)
+    internal static string HashRefreshToken(string refreshToken)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken));
         return Convert.ToHexString(hash).ToLowerInvariant();

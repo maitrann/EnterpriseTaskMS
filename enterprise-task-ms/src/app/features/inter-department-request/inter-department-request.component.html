@@ -142,6 +142,8 @@
 
       <div class="card-actions">
         <button class="ui-button-ghost" type="button" (click)="openDetail(request)">Chi tiết</button>
+        <button class="ui-button-ghost" type="button" *ngIf="canCorrect(request)" (click)="openCorrection(request)">Sửa phiếu</button>
+        <button class="ui-button-ghost" type="button" *ngIf="canWithdraw(request)" [disabled]="saving()" (click)="withdraw(request)">Rút phiếu</button>
         <button class="ui-button-ghost" type="button" *ngIf="canAcknowledge(request)" [disabled]="saving()" (click)="acknowledgeRequest(request)">
           Tiếp nhận
         </button>
@@ -162,8 +164,8 @@
   <section class="create-modal surface-card">
     <div class="modal-head">
       <div>
-        <p class="page-eyebrow">Phiếu mới</p>
-        <h3>Tạo yêu cầu liên phòng ban theo mẫu</h3>
+        <p class="page-eyebrow">{{ correcting()?.code ?? 'Phiếu mới' }}</p>
+        <h3>{{ correcting() ? 'Sửa phiếu đã gửi' : 'Tạo yêu cầu liên phòng ban theo mẫu' }}</h3>
       </div>
 
       <button class="ui-close-btn" type="button" (click)="createDialog.requestClose()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
@@ -175,6 +177,7 @@
         <app-custom-select
           [options]="requestTypeOptions()"
           [value]="createForm().type"
+          [disabled]="!!correcting()"
           placeholder="Chọn loại yêu cầu"
           searchPlaceholder="Tìm loại yêu cầu..."
           (valueChange)="updateRequestType($any($event))"></app-custom-select>
@@ -205,6 +208,7 @@
         <app-custom-select
           [options]="departmentSelectOptions() | slice: 1"
           [value]="createForm().targetDepartmentId"
+          [disabled]="!!correcting()"
           placeholder="Chọn bên nhận"
           searchPlaceholder="Tìm bên nhận..."
           (valueChange)="updateTargetDepartment($any($event) ?? '')"></app-custom-select>
@@ -258,11 +262,12 @@
         placeholder="Nhập ghi chú giao tiếp đầu tiên giữa bên gửi và bên xử lý"></textarea>
     </label>
 
+    <p class="ds-muted-text" *ngIf="correcting()">Loại yêu cầu và bên nhận không đổi được. Nếu gửi nhầm, hãy rút phiếu và tạo phiếu mới.</p>
     <div class="ds-load-error" role="alert" *ngIf="actionError()">{{ actionError() }}</div>
 
     <div class="modal-actions">
       <button class="ui-button-ghost" type="button" (click)="createDialog.requestClose()">Đóng</button>
-      <button class="ui-button-primary" type="button" [disabled]="saving()" [attr.aria-busy]="saving() || null" (click)="createRequest()">{{ saving() ? 'Đang lưu...' : 'Lưu phiếu' }}</button>
+      <button class="ui-button-primary" type="button" [disabled]="saving()" [attr.aria-busy]="saving() || null" (click)="createRequest()">{{ saving() ? 'Đang lưu...' : correcting() ? 'Lưu thay đổi' : 'Lưu phiếu' }}</button>
     </div>
   </section>
 </div>
@@ -384,6 +389,7 @@
           <button class="ui-button-ghost" type="button" *ngIf="canAssign(selectedRequest()!)" (click)="openAssignModal(selectedRequest()!)">
             Phân công
           </button>
+          <button class="ui-button-ghost" type="button" *ngIf="canWithdraw(selectedRequest()!)" [disabled]="saving()" (click)="withdraw(selectedRequest()!)">Rút phiếu</button>
           <button class="ui-button-ghost" type="button" *ngIf="canAcknowledge(selectedRequest()!)" [disabled]="saving()" (click)="acknowledgeRequest(selectedRequest()!)">
             Tiếp nhận
           </button>

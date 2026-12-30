@@ -1,0 +1,52 @@
+<div class="modal-backdrop" [appDialog]="draft()" #dialog="appDialog" [dialogBusy]="saving()" (dismiss)="closed.emit()">
+  <section class="modal narrow">
+    <header class="modal-header">
+      <div class="header-copy">
+        <h3>{{ title() }}</h3>
+        @if (mode() === 'password') { <p>{{ name() }} sẽ phải đăng nhập lại bằng mật khẩu mới.</p> }
+        @if (mode() === 'edit') { <p>{{ user()?.email }}. Email dùng để đăng nhập nên không đổi được ở đây.</p> }
+      </div>
+      <button class="close-btn" type="button" (click)="dialog.requestClose()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
+    </header>
+    <form autocomplete="off" (submit)="$event.preventDefault(); save()">
+      <div class="modal-body" [attr.inert]="saving() ? '' : null">
+        <div class="field-grid">
+          @if (mode() !== 'password') {
+            @if (mode() === 'create') {
+              <div class="field-stack field-span-2"><label class="field-label" for="user-email">Email đăng nhập</label>
+                <input id="user-email" name="email" class="text-field" type="email" maxlength="254" data-autofocus [ngModel]="draft().email" (ngModelChange)="set('email', $event)" /></div>
+            }
+            <div class="field-stack"><label class="field-label" for="user-name">Họ tên</label>
+              <input id="user-name" name="fullName" class="text-field" maxlength="200" [ngModel]="draft().fullName" (ngModelChange)="set('fullName', $event)" /></div>
+            <div class="field-stack"><label class="field-label" for="user-code">Mã nhân viên</label>
+              <input id="user-code" name="employeeCode" class="text-field" maxlength="80" placeholder="Không bắt buộc" [ngModel]="draft().employeeCode" (ngModelChange)="set('employeeCode', $event)" /></div>
+            <div class="field-stack"><label class="field-label" for="user-job">Chức danh</label>
+              <input id="user-job" name="jobTitle" class="text-field" maxlength="160" placeholder="Không bắt buộc" [ngModel]="draft().jobTitle" (ngModelChange)="set('jobTitle', $event)" /></div>
+            <div class="field-stack"><span class="field-label">Phòng ban</span>
+              <app-custom-select [options]="departmentOptions()" [value]="draft().departmentId" (valueChange)="set('departmentId', $any($event) ?? null)" />
+              @if (moves()) { <small class="field-helper">Người này sẽ phải đăng nhập lại để thấy dữ liệu của phòng mới.</small> }</div>
+            @if (mode() === 'create') {
+              <div class="field-stack"><span class="field-label">Vai trò</span>
+                <app-custom-select [options]="roleOptions()" [value]="draft().roleId" placeholder="Chọn vai trò" (valueChange)="set('roleId', $any($event) ?? null)" /></div>
+            }
+          }
+          @if (mode() !== 'edit') {
+            <div class="field-stack field-span-2"><label class="field-label" for="user-password">Mật khẩu tạm</label>
+              <div class="password-row">
+                <input id="user-password" name="password" class="text-field" autocomplete="off" spellcheck="false" [maxlength]="max" [ngModel]="draft().password" (ngModelChange)="set('password', $event)" />
+                <button class="ui-button-ghost" type="button" (click)="newPassword()">Tạo mã khác</button>
+              </div>
+              <small class="field-helper">Hãy chép lại trước khi lưu: app không cho xem lại mật khẩu này. Nhắc người dùng tự đổi sau khi đăng nhập.</small></div>
+          }
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <p class="validation-message" role="alert">{{ error() || invalid() }}</p>
+        <div class="footer-actions">
+          <button class="ui-button-ghost" type="button" (click)="dialog.requestClose()">Đóng</button>
+          <button class="ui-button-primary" type="submit" [disabled]="saving() || !!invalid()" [attr.aria-busy]="saving() || null">{{ saving() ? 'Đang lưu...' : mode() === 'create' ? 'Tạo tài khoản' : mode() === 'edit' ? 'Lưu thay đổi' : 'Đặt mật khẩu' }}</button>
+        </div>
+      </footer>
+    </form>
+  </section>
+</div>

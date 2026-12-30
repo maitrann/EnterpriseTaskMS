@@ -10,7 +10,10 @@ namespace EnterpriseTask.Infrastructure.Tasks;
 public sealed partial class PostgresTaskQueries
 {
     private const string CommentColumns = """
-        SELECT c.id,c.task_id,c.user_id,p.full_name AS author_name,c.content,c.created_at,c.is_internal,c.parent_comment_id,
+        SELECT c.id,c.task_id,c.user_id,p.full_name AS author_name,c.content,c.created_at,c.is_internal,c.parent_comment_id,c.edited_at,c.deleted_at IS NOT NULL AS is_deleted,
+          coalesce(c.deleted_at IS NULL AND c.user_id=@actor,false) AS can_edit,
+          c.deleted_at IS NULL AND (coalesce(c.user_id=@actor,false)
+            OR EXISTS(SELECT 1 FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id WHERE ur.user_id=@actor AND ro.code='admin')) AS can_delete,
           coalesce((SELECT json_agg(json_build_object('Id',m.mentioned_user_id,'Name',mp.full_name) ORDER BY m.mentioned_user_id)
             FROM task_comment_mentions m LEFT JOIN profiles mp ON mp.id=m.mentioned_user_id WHERE m.comment_id=c.id),'[]')::text AS mentions
         FROM task_comments c LEFT JOIN profiles p ON p.id=c.user_id
@@ -18,7 +21,8 @@ public sealed partial class PostgresTaskQueries
     private static TaskCommentDto MapComment(System.Data.Common.DbDataReader r) => new(
         r.GetGuidValue("id"),r.GetGuidValue("task_id"),r.GetNullableGuid("user_id"),r.GetNullableString("author_name"),
         r.GetStringValue("content"),r.GetDateTimeOffsetValue("created_at"),r.GetBooleanValue("is_internal"),r.GetNullableGuid("parent_comment_id"),
-        JsonSerializer.Deserialize<TaskCommentUserDto[]>(r.GetStringValue("mentions")) ?? []);
+        JsonSerializer.Deserialize<TaskCommentUserDto[]>(r.GetStringValue("mentions")) ?? [],
+        r.GetNullableDateTimeOffset("edited_at"),r.GetBooleanValue("is_deleted"),r.GetBooleanValue("can_edit"),r.GetBooleanValue("can_delete"));
 
     public async Task<TaskCommentPageDto?> GetCommentsAsync(Guid actorUserId, Guid taskId, TaskCommentPageQuery query, CancellationToken token)
     {
@@ -33,7 +37,10 @@ public sealed partial class PostgresTaskQueries
         var permission=permissions.Single();
         if(!permission.Access) return null;
         var parameters=new (string Name,object? Value)[]{("@actor",actorUserId),("@task",taskId),("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)};
-        const string predicate="c.task_id=@task AND public.can_read_task_comment_as(@actor,c.id)";
+        const string predicate="""
+            c.task_id=@task AND public.can_read_task_comment_as(@actor,c.id)
+            AND (c.deleted_at IS NULL OR EXISTS(SELECT 1 FROM task_comments reply WHERE reply.parent_comment_id=c.id AND reply.deleted_at IS NULL))
+            """;
         var count=(await QueryAsync($"SELECT count(*) AS total FROM task_comments c WHERE {predicate};",r=>r.GetInt64Value("total"),parameters,token)).Single();
         var items=await QueryAsync(CommentColumns+$" WHERE {predicate} ORDER BY c.created_at DESC,c.id DESC LIMIT @take OFFSET @skip;",MapComment,parameters,token);
         await tx.CommitAsync(token);

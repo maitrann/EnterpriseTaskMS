@@ -66,6 +66,10 @@ public static class DependencyInjection
         services.AddSingleton(new AttachmentLimits(maxBytes));
         services.AddHttpClient<IAttachmentStorage, SupabaseAttachmentStorage>(client => client.Timeout = TimeSpan.FromSeconds(60))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient<IIdentityProvider, SupabaseIdentityProvider>(client => client.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<IUserAccounts, PostgresUserAccounts>();
+        services.AddScoped<IArchivedTasks, PostgresArchivedTasks>();
         services.AddScoped<ITaskAttachmentService, PostgresTaskAttachmentCommands>();
         services.AddScoped<IAuditQueries, PostgresAuditQueries>();
         services.AddScoped<INotificationService, PostgresNotificationService>();

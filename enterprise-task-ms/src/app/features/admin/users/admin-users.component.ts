@@ -13,11 +13,12 @@ import { ConfirmService } from '../../../core/services/confirm.service';
 import { DepartmentService } from '../../../core/services/department.service';
 import { RoleService } from '../../../core/services/role.service';
 import { UserService } from '../../../core/services/user.service';
+import { UserFormComponent, UserFormMode } from './user-form.component';
 
 @Component({
   standalone: true,
   selector: 'app-admin-users',
-  imports: [CommonModule, FormsModule, ButtonModule, SelectModule, TableModule, TagModule],
+  imports: [CommonModule, FormsModule, ButtonModule, SelectModule, TableModule, TagModule, UserFormComponent],
   templateUrl: './admin-users.component.html',
   styleUrl: './admin-users.component.scss'
 })
@@ -74,6 +75,15 @@ export class AdminUsersComponent {
         isActive: this.isActive() === 'all' ? undefined : this.isActive() === 'active'
       });
     }, false);
+  }
+
+  readonly form = signal<{ mode: UserFormMode; user: AdminUser | null } | null>(null);
+  openForm(mode: UserFormMode, user: AdminUser | null = null) { this.actionMessage.set(null); this.errorMessage.set(null); this.form.set({ mode, user }); }
+  async handleSaved(message: string) {
+    this.form.set(null);
+    await this.reloadUsers();
+    // A failed reload has its own message; the change itself is saved.
+    this.actionMessage.set(message);
   }
 
   async applyFilters() {

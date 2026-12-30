@@ -1,4 +1,5 @@
 using EnterpriseTask.Application.Tasks;
+using EnterpriseTask.Application.Users;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.IdentityModel.Tokens.Jwt;
@@ -12,7 +13,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace EnterpriseTask.Api.Tests.Integration;
 
-public sealed class ApiFactory(TestDatabase database, IAttachmentStorage? attachmentStorage = null, bool realtime = false, bool reminders = false) : WebApplicationFactory<Program>
+public sealed class ApiFactory(TestDatabase database, IAttachmentStorage? attachmentStorage = null, bool realtime = false, bool reminders = false, IIdentityProvider? identity = null) : WebApplicationFactory<Program>
 {
     private const string Secret = "integration-only-signing-key-at-least-32-bytes-long";
     private const string Issuer = "EtmsIntegration";
@@ -25,6 +26,11 @@ public sealed class ApiFactory(TestDatabase database, IAttachmentStorage? attach
         {
             services.RemoveAll<IAttachmentStorage>();
             services.AddSingleton(attachmentStorage);
+        });
+        if (identity is not null) builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IIdentityProvider>();
+            services.AddSingleton(identity);
         });
         // Host settings are available when minimal Program reads configuration. Repeat
         // in app configuration so the real DI services see the same isolated values.

@@ -53,6 +53,7 @@ const ACTION_LABELS: Record<string, string> = {
   'task.due_date_changed': 'đổi hạn chót',
   'task.progress_changed': 'cập nhật tiến độ',
   'task.archived': 'lưu trữ công việc',
+  'task.restored': 'khôi phục công việc',
   'task.dependency_added': 'thêm việc phải chờ',
   'task.dependency_removed': 'bỏ việc phải chờ',
   'task.assignment_added': 'thêm người tham gia',
@@ -60,12 +61,18 @@ const ACTION_LABELS: Record<string, string> = {
   'task.extension_requested': 'xin gia hạn',
   'task.extension_reviewed': 'duyệt yêu cầu gia hạn',
   'task.comment_created': 'thêm bình luận',
+  'task.comment_edited': 'sửa bình luận',
+  'task.comment_deleted': 'xóa bình luận',
   'task.comment_mentioned': 'nhắc tên trong bình luận',
   'task.attachment_added': 'thêm tệp đính kèm',
   'task.attachment_deleted': 'xóa tệp đính kèm',
   'subtask.insert': 'thêm nhiệm vụ con',
   'subtask.update': 'cập nhật nhiệm vụ con',
   'subtask.delete': 'xóa nhiệm vụ con',
+  'user.created': 'tạo tài khoản',
+  'user.updated': 'sửa thông tin người dùng',
+  'user.password_changed': 'tự đổi mật khẩu',
+  'user.password_reset': 'đặt lại mật khẩu',
   'user.locked': 'khóa tài khoản',
   'user.unlocked': 'mở khóa tài khoản',
   'user.role_assigned': 'cấp vai trò',
@@ -104,6 +111,7 @@ export function entityLabel(entityName: string): string {
 }
 
 const FIELD_LABELS: Record<string, string> = {
+  fullName: 'Họ tên', email: 'Email', employeeCode: 'Mã nhân viên', jobTitle: 'Chức danh', departmentId: 'Phòng ban',
   code: 'Mã', title: 'Tiêu đề', descriptionLength: 'Mô tả (số ký tự)', department_id: 'Phòng ban', project_id: 'Dự án',
   security_level: 'Mức bảo mật', is_confidential: 'Bảo mật', estimated_hours: 'Giờ ước tính', start_date: 'Ngày bắt đầu', end_date: 'Ngày kết thúc', projectOwnerId: 'Người chủ trì', memberCount: 'Số thành viên',
   status_id: 'Trạng thái', priority_id: 'Ưu tiên', priority: 'Ưu tiên', due_date: 'Hạn chót', dueDate: 'Hạn chót',
@@ -112,7 +120,7 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 // These hold ids that mean nothing to a reader; the log only says that they changed.
-const REFERENCE_FIELDS = new Set(['department_id', 'project_id', 'ownerId', 'projectOwnerId']);
+const REFERENCE_FIELDS = new Set(['department_id', 'departmentId', 'project_id', 'ownerId', 'projectOwnerId']);
 
 const PRIORITY_BY_ID: Record<string, string> = { 1: 'Thấp', 2: 'Trung bình', 3: 'Cao', 4: 'Khẩn cấp' };
 const SUBTASK_STATUS: Record<string, string> = { todo: 'Chưa làm', in_progress: 'Đang làm', done: 'Đã xong', cancelled: 'Đã hủy' };

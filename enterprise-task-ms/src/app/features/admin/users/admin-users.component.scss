@@ -315,3 +315,8 @@
     gap: 8px;
   }
 }
+
+/* Stacked, so the row still fits beside the menu on a laptop. */
+.actions-cell { width: 150px; }
+.actions-cell p-button { display: block; margin: 0 0 6px; }
+

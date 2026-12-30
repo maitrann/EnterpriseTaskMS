@@ -29,6 +29,7 @@ Cập nhật: **30/12/2026**. Người mới vào dự án nên đọc trang nà
 | P3-05 | Lọc nhanh, bộ lọc tự lưu, giới hạn số việc mỗi cột (ngoài roadmap gốc) | [P3-05](progress/P3-05.md) |
 | P3-04 | Nhãn màu, lịch theo hạn (kéo thả để đổi hạn), thứ tự công việc, bảng tự cập nhật (ngoài roadmap gốc) | [P3-04](progress/P3-04.md) |
 | P3-07 | Tạo, sửa, kết thúc dự án và quản lý thành viên; thông báo gia hạn và trao đổi liên phòng; cửa sổ hỏi lại trước khi bỏ nội dung chưa lưu | [P3-07](progress/P3-07.md) |
+| P3-08 | Đổi mật khẩu; quản trị viên tạo, sửa tài khoản và đặt lại mật khẩu; sửa, xóa bình luận; khôi phục công việc đã lưu trữ; sửa, rút phiếu liên phòng | [P3-08](progress/P3-08.md) |
 | Giao diện | Nền sáng/tối, điện thoại, dấu đang tải, tiếng Việt thống nhất | |
 | CI | Mỗi lần push đều build và chạy test với PostgreSQL tạm, không cần khóa bí mật | [ci.yml](../.github/workflows/ci.yml) |
 
@@ -36,14 +37,11 @@ Cập nhật: **30/12/2026**. Người mới vào dự án nên đọc trang nà
 
 | Mã | Đã có | Còn thiếu |
 | --- | --- | --- |
-| P1-02 Quản trị người dùng | Danh sách, khóa/mở, cấp vai trò và phạm vi | Tạo và sửa người dùng trong app; sửa quyền của từng vai trò. Hiện tài khoản mới phải tạo trong Supabase |
-| P2-04 Thông báo | Lưu lại, đếm chưa đọc, hiện ngay qua SignalR | **Email** (đã quyết định hoãn 14/12/2026), nên trang quên mật khẩu chưa tự đặt lại được; người dùng chưa chọn được loại thông báo muốn nhận |
+| P1-02 Quản trị người dùng | Danh sách, tạo, sửa, khóa/mở, đặt lại mật khẩu, cấp vai trò và phạm vi | Sửa quyền của từng vai trò |
+| P2-04 Thông báo | Lưu lại, đếm chưa đọc, hiện ngay qua SignalR | **Email** (đã quyết định hoãn 14/12/2026), nên quên mật khẩu thì phải nhờ quản trị viên đặt lại; người dùng chưa chọn được loại thông báo muốn nhận |
 | P3-02 Dashboard | Số liệu theo phạm vi của từng người | Màn hình riêng cho giám đốc. Xu hướng theo thời gian đã có ở trang Báo cáo |
 | P3-03 Báo cáo | Công việc, Excel | PDF; báo cáo cho yêu cầu liên phòng |
-| Lưu trữ công việc | Quản trị viên lưu trữ được | Xem lại và khôi phục công việc đã lưu trữ |
-| Tài khoản cá nhân | Đăng nhập, đăng xuất | Tự đổi mật khẩu |
-| Yêu cầu liên phòng | Toàn bộ các bước xử lý, nhắc hạn, trao đổi | Người gửi sửa hoặc rút phiếu; đính kèm tệp |
-| Bình luận | Viết, trả lời, nhắc tên | Sửa, xóa bình luận |
+| Yêu cầu liên phòng | Toàn bộ các bước xử lý, sửa và rút phiếu, nhắc hạn, trao đổi | Đính kèm tệp |
 | Tệp đính kèm | Thêm ở chi tiết công việc | Thêm ngay khi tạo công việc |
 | Tìm kiếm | Tìm trong từng danh sách; ô trên cùng tìm công việc | Tìm một lần ra cả dự án, yêu cầu và người |
 
@@ -59,16 +57,15 @@ Cập nhật: **30/12/2026**. Người mới vào dự án nên đọc trang nà
 
 Thứ tự đề xuất, có thể đổi:
 
-1. Khôi phục công việc đã lưu trữ, đổi mật khẩu và tạo tài khoản, sửa hoặc rút phiếu liên phòng, sửa và xóa bình luận.
-2. Chạy lại bộ Playwright đầy đủ trên cơ sở dữ liệu riêng.
-3. Quay video giới thiệu.
-4. Đưa app lên mạng, nếu cần cho người khác dùng thử.
+1. Chạy lại bộ Playwright đầy đủ trên cơ sở dữ liệu riêng.
+2. Quay video giới thiệu.
+3. Đưa app lên mạng, nếu cần cho người khác dùng thử.
 
 **Đã cân nhắc và không làm:** sprint, story point và burndown (không hợp với công việc văn phòng); tự tạo cột và quy trình riêng (đụng vào phân quyền, nhắc hạn và số liệu hiện có).
 
 ## Những điểm cần biết trước khi sửa code
 
-- **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0016`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
+- **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0017`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
 - **Quyền do máy chủ quyết định.** Giao diện chỉ ẩn những gì máy chủ sẽ từ chối. Mọi số liệu dùng chung `PostgresTaskQueries.ScopeSql` và `TaskMetricSql`; không viết định nghĩa "trễ hạn" thứ hai.
 - **Ngày tính theo giờ Việt Nam**, dùng `BusinessDate`.
 - **Đừng đọc signal khi gọi API bên trong `effect()`** của Angular nếu không bọc `untracked()`: trang sẽ tải lại không dừng. Lỗi này đã xảy ra một lần.
@@ -85,6 +82,8 @@ Thứ tự đề xuất, có thể đổi:
 - Mỗi lần gọi Supabase từ máy cá nhân thường mất khoảng 0,5–2 giây, đôi khi lâu hơn.
 - Lọc ngày ở nhật ký hệ thống tính theo giờ UTC, lệch 7 tiếng so với giờ Việt Nam.
 - Tín hiệu cập nhật bảng gửi tới mọi người đang mở app. Nếu có rất nhiều người dùng, nên chia theo phòng ban.
+- Sau khi đổi mật khẩu hoặc chuyển phòng ban, mã truy cập đã cấp vẫn dùng được cho tới khi hết hạn (mặc định 60 phút).
+- App nhắc nhưng chưa bắt buộc đổi mật khẩu tạm.
 - Chưa đo tải khi nhiều người dùng cùng lúc.
 - Màn quản lý người dùng, phòng ban và đăng nhập chưa có test giao diện riêng.
 - Vài file rỗng còn lại từ khung ban đầu: `role.guard.ts`, `company.service.ts`, `team.service.ts`, `priority-color.pipe.ts`.

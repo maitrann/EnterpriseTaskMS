@@ -1,6 +1,6 @@
 <div class="drawer-overlay" (click)="dialog.requestClose()"></div>
 
-<aside class="drawer" [appDialog]="drafts(comments.draft())" #dialog="appDialog" [dialogBusy]="busy()" (dismiss)="closeDrawer()">
+<aside class="drawer" [appDialog]="drafts(comments.draft() + comments.unsavedEdit())" #dialog="appDialog" [dialogBusy]="busy()" (dismiss)="closeDrawer()">
   <header class="drawer-header">
     <div class="header-copy">
       <div class="header-topline">
@@ -22,7 +22,7 @@
       <button type="button" class="ui-button-ghost" *ngIf="task.statusId === 6" (click)="reopenTask()">Mở lại công việc</button>
       <button type="button" class="ui-button-ghost" (click)="archivePrompt.set(true)">Lưu trữ công việc</button>
       <div *ngIf="archivePrompt()" role="alert">
-        <p>Công việc sẽ được ẩn khỏi danh sách. Dữ liệu và lịch sử vẫn được giữ lại.</p>
+        <p>Công việc sẽ được ẩn khỏi danh sách. Dữ liệu và lịch sử vẫn được giữ lại, và bạn có thể khôi phục ở mục Công việc đã lưu trữ.</p>
         <button type="button" class="ui-button-primary" (click)="archiveTask()">Xác nhận lưu trữ</button>
         <button type="button" class="ui-button-ghost" (click)="archivePrompt.set(false)">Giữ lại</button>
       </div>

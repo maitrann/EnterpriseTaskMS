@@ -80,6 +80,18 @@ export class InterDepartmentRequestService {
     }, 'Đã tạo phiếu yêu cầu.');
   }
 
+  /** Type and receiving department stay as they were sent. */
+  updateRequest(requestId: string, payload: CreateInterDepartmentRequest) {
+    return this.send(`/${requestId}`, {
+      title: payload.title.trim(), description: payload.description.trim(), priority: payload.priority, dueDate: payload.dueDate,
+      formValues: this.normalizeFormValues(payload.formValues), note: payload.note.trim() || null
+    }, 'Đã lưu thay đổi của phiếu.', 'put');
+  }
+
+  withdrawRequest(requestId: string) {
+    return this.send(`/${requestId}/withdraw`, {}, 'Đã rút phiếu.');
+  }
+
   acknowledgeRequest(requestId: string) {
     return this.send(`/${requestId}/acknowledge`, {}, 'Đã tiếp nhận phiếu.');
   }
@@ -101,11 +113,11 @@ export class InterDepartmentRequestService {
   }
 
   /** Reports success only after the server confirmed the change; nothing on screen changes before that. */
-  private async send(path: string, body: object, done: string): Promise<RequestActionResult> {
+  private async send(path: string, body: object, done: string, method: 'post' | 'put' = 'post'): Promise<RequestActionResult> {
     if (this.saving()) return { success: false, message: 'Đang lưu thao tác trước. Vui lòng chờ.' };
     this.saving.set(true);
     try {
-      await firstValueFrom(this.http.post(`${API_BASE_URL}/inter-department-requests${path}`, body));
+      await firstValueFrom(this.http[method](`${API_BASE_URL}/inter-department-requests${path}`, body));
       return { success: true, message: done };
     } catch (error) {
       return { success: false, message: this.describe(error) };
@@ -146,8 +158,8 @@ export class InterDepartmentRequestService {
     },
     {
       label: 'Đang mở',
-      value: items.filter((request) => !['closed', 'rejected'].includes(request.status)).length,
-      helper: 'Chưa đóng hoặc từ chối', icon: 'pi-sync', tone: 'violet'
+      value: items.filter((request) => !['closed', 'rejected', 'cancelled'].includes(request.status)).length,
+      helper: 'Chưa đóng, từ chối hoặc rút', icon: 'pi-sync', tone: 'violet'
     },
     {
       label: 'Quá hạn',
@@ -185,7 +197,7 @@ export class InterDepartmentRequestService {
           id: department.id,
           label: department.name,
           total: matching.length,
-          open: matching.filter((request) => !['closed', 'rejected'].includes(request.status)).length,
+          open: matching.filter((request) => !['closed', 'rejected', 'cancelled'].includes(request.status)).length,
           breached: matching.filter((request) => request.sla.breached).length
         };
       })

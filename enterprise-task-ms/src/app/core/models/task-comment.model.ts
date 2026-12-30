@@ -9,6 +9,11 @@ export interface TaskComment {
   isInternal: boolean;
   parentCommentId: string | null;
   mentionedUsers: TaskCommentUser[];
+  editedAt: string | null;
+  /** Kept without its text, because someone replied to it. */
+  isDeleted: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
 }
 export interface TaskCommentPage {
   items: TaskComment[]; total: number; page: number; pageSize: number;

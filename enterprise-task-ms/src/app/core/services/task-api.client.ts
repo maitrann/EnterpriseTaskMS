@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { API_BASE_URL } from '../constants/app.constants';
 import { BACKGROUND_REQUEST } from '../interceptors/loading.interceptor';
-import { TaskDependencies } from '../models/task.model';
+import { ArchivedTask, TaskDependencies } from '../models/task.model';
 import { EntityId } from '../models/common-id.model';
 import { TaskComment, TaskCommentPage, TaskCommentUser } from '../models/task-comment.model';
 import { TaskFormOptions } from '../models/task-form.model';
@@ -70,6 +70,13 @@ export class TaskApiClient {
     return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/archive`, {}));
   }
 
+  getArchived(search: string, page: number, pageSize = 25) {
+    return firstValueFrom(this.http.get<ListPage<ArchivedTask>>(`${API_BASE_URL}/tasks/archived`, { params: { search, page, pageSize } }));
+  }
+  restoreTask(taskId: EntityId) {
+    return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/restore`, {}));
+  }
+
   updateStatus(taskId: EntityId, payload: UpdateTaskStatusRequest) {
     return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/status`, payload));
   }
@@ -92,6 +99,13 @@ export class TaskApiClient {
 
   addComment(taskId: EntityId, payload: AddTaskCommentRequest) {
     return firstValueFrom(this.http.post<TaskComment>(`${API_BASE_URL}/tasks/${taskId}/comments`, payload));
+  }
+
+  updateComment(taskId: EntityId, commentId: string, payload: { content: string; mentionedUserIds: string[] }) {
+    return firstValueFrom(this.http.put<void>(`${API_BASE_URL}/tasks/${taskId}/comments/${commentId}`, payload));
+  }
+  deleteComment(taskId: EntityId, commentId: string) {
+    return firstValueFrom(this.http.delete<void>(`${API_BASE_URL}/tasks/${taskId}/comments/${commentId}`));
   }
 
   requestExtension(taskId: EntityId, payload: CreateTaskExtensionRequest) {
