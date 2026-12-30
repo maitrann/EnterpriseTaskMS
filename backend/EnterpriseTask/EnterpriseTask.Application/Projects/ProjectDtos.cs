@@ -19,4 +19,11 @@ public sealed record ProjectDto(
     int CompletedTasks,
     int OverdueTasks,
     // Average progress without cancelled tasks; null when the project has nothing to measure.
-    int? Progress);
+    int? Progress,
+    string? OwnerName,
+    IReadOnlyList<ProjectMemberDto> Members,
+    bool CanEdit,
+    // Sent back when saving, so nobody overwrites a change they have not seen.
+    string Revision);
+
+public sealed record ProjectMemberDto(Guid Id, string Name);

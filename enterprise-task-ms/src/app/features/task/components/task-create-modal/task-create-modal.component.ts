@@ -11,6 +11,7 @@ import {
   CustomSelectComponent,
   CustomSelectOption
 } from '../../../../shared/ui/custom-select/custom-select.component';
+import { DialogDirective } from '../../../../shared/ui/dialog/dialog.directive';
 import { TaskTemplate } from '../../../../core/services/task-template.service';
 import { memberOptions } from '../task-member-options';
 
@@ -37,7 +38,7 @@ type TaskDraft = {
 @Component({
   selector: 'app-task-create-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, DialogDirective],
   templateUrl: './task-create-modal.component.html',
   styleUrl: './task-create-modal.component.scss'
 })

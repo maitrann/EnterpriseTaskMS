@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../constants/app.constants';
 import { getTaskStatusLabel } from '../constants/task-status.constants';
 import { REQUEST_PRIORITY_LABELS, REQUEST_STATUS_LABELS } from '../models/inter-department-request.model';
+import { PROJECT_STATUS_LABELS } from '../models/project.model';
 import { AuditLogEntry, AuditLogFilter, AuditPage, TaskTimelineEntry, TimelineGroup } from '../models/audit.model';
 
 @Injectable({ providedIn: 'root' })
@@ -79,6 +80,8 @@ const ACTION_LABELS: Record<string, string> = {
   'task_template.created': 'tạo mẫu công việc',
   'task_template.updated': 'sửa mẫu công việc',
   'task_template.deleted': 'xóa mẫu công việc',
+  'project.created': 'tạo dự án',
+  'project.updated': 'sửa dự án',
   'inter_request.created': 'tạo phiếu liên phòng ban',
   'inter_request.status_changed': 'đổi trạng thái phiếu',
   'inter_request.owner_assigned': 'phân công người xử lý phiếu',
@@ -93,7 +96,7 @@ export function actionLabel(action: string): string {
 
 const ENTITY_LABELS: Record<string, string> = {
   task: 'Công việc', subtask: 'Nhiệm vụ con', task_comment: 'Bình luận', attachment: 'Tệp đính kèm',
-  task_extension_request: 'Yêu cầu gia hạn', task_dependency: 'Thứ tự công việc', user: 'Người dùng', department: 'Phòng ban', task_template: 'Mẫu công việc', inter_request: 'Phiếu liên phòng ban'
+  task_extension_request: 'Yêu cầu gia hạn', task_dependency: 'Thứ tự công việc', user: 'Người dùng', department: 'Phòng ban', project: 'Dự án', task_template: 'Mẫu công việc', inter_request: 'Phiếu liên phòng ban'
 };
 
 export function entityLabel(entityName: string): string {
@@ -102,14 +105,14 @@ export function entityLabel(entityName: string): string {
 
 const FIELD_LABELS: Record<string, string> = {
   code: 'Mã', title: 'Tiêu đề', descriptionLength: 'Mô tả (số ký tự)', department_id: 'Phòng ban', project_id: 'Dự án',
-  security_level: 'Mức bảo mật', is_confidential: 'Bảo mật', estimated_hours: 'Giờ ước tính', start_date: 'Ngày bắt đầu',
+  security_level: 'Mức bảo mật', is_confidential: 'Bảo mật', estimated_hours: 'Giờ ước tính', start_date: 'Ngày bắt đầu', end_date: 'Ngày kết thúc', projectOwnerId: 'Người chủ trì', memberCount: 'Số thành viên',
   status_id: 'Trạng thái', priority_id: 'Ưu tiên', priority: 'Ưu tiên', due_date: 'Hạn chót', dueDate: 'Hạn chót',
   requestedDueDate: 'Hạn đề nghị', progress: 'Tiến độ', status: 'Trạng thái', maxTasks: 'Số việc tối đa', name: 'Tên', repeat: 'Lặp lại', day: 'Ngày lặp', ownerId: 'Người xử lý',
   assignmentType: 'Vai trò', roleCode: 'Vai trò', isActive: 'Đang hoạt động', reviewStatus: 'Kết quả duyệt'
 };
 
 // These hold ids that mean nothing to a reader; the log only says that they changed.
-const REFERENCE_FIELDS = new Set(['department_id', 'project_id', 'ownerId']);
+const REFERENCE_FIELDS = new Set(['department_id', 'project_id', 'ownerId', 'projectOwnerId']);
 
 const PRIORITY_BY_ID: Record<string, string> = { 1: 'Thấp', 2: 'Trung bình', 3: 'Cao', 4: 'Khẩn cấp' };
 const SUBTASK_STATUS: Record<string, string> = { todo: 'Chưa làm', in_progress: 'Đang làm', done: 'Đã xong', cancelled: 'Đã hủy' };
@@ -144,7 +147,7 @@ function format(key: string, value: unknown, entityName: string): string {
   if (typeof value === 'boolean') return value ? 'có' : 'không';
   const text = String(value);
   if (key === 'status_id') return getTaskStatusLabel(Number(text));
-  if (key === 'status') return (entityName === 'subtask' ? SUBTASK_STATUS : REQUEST_STATUS_LABELS as Record<string, string>)[text] ?? text;
+  if (key === 'status') return (entityName === 'subtask' ? SUBTASK_STATUS : entityName === 'project' ? PROJECT_STATUS_LABELS : REQUEST_STATUS_LABELS as Record<string, string>)[text] ?? text;
   if (key === 'progress') return `${text}%`;
   const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (date) return `${date[3]}/${date[2]}/${date[1]}`;

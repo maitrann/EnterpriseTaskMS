@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 
+import { ConfirmDialogComponent } from '../../shared/ui/dialog/confirm-dialog.component';
 import { HeaderComponent } from '../header/header.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 
@@ -13,6 +14,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
   imports: [
     CdkScrollable, // a dragged card scrolls the page near its edges
     CommonModule,
+    ConfirmDialogComponent,
     RouterModule,
     HeaderComponent,
     SidebarComponent

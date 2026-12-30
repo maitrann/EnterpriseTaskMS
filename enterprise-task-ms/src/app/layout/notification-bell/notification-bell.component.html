@@ -45,6 +45,7 @@
                 <span class="meta">
                   @if (item.type === 'task_due_soon' || item.type === 'request_due_soon') { <span class="tag due">Nhắc hạn</span> }
                   @if (item.type === 'task_overdue' || item.type === 'request_overdue') { <span class="tag overdue">Quá hạn</span> }
+                  @if (item.type === 'task_extension_requested' || item.type === 'task_extension_reviewed') { <span class="tag due">Gia hạn</span> }
                   @if (item.taskCode) { <span class="code">{{ item.taskCode }}</span> }
                   @if (item.actorName) { <span>{{ item.actorName }}</span> }
                   <span>{{ relativeTime(item.createdAt) }}</span>

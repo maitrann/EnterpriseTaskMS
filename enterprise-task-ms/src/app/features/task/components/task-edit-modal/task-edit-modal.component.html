@@ -1,5 +1,5 @@
-<div class="modal-backdrop" (click)="!saving && close.emit()">
-  <section class="modal" (click)="$event.stopPropagation()">
+<div class="modal-backdrop" [appDialog]="[task, tagDraft()]" #dialog="appDialog" [dialogBusy]="saving" (dismiss)="close.emit()">
+  <section class="modal">
     <header class="modal-header">
       <div class="header-copy">
         <div class="header-topline">
@@ -11,7 +11,7 @@
         <p>Cập nhật nội dung, phân công và thời hạn của công việc.</p>
       </div>
 
-      <button class="close-btn" type="button" [disabled]="saving" aria-label="Đóng cửa sổ chỉnh sửa" (click)="!saving && close.emit()"><i class="pi pi-times" aria-hidden="true"></i></button>
+      <button class="close-btn" type="button" [disabled]="saving" aria-label="Đóng cửa sổ chỉnh sửa" (click)="dialog.requestClose()"><i class="pi pi-times" aria-hidden="true"></i></button>
     </header>
 
     <div class="modal-body" [attr.inert]="saving ? '' : null" [attr.aria-busy]="saving">
@@ -298,7 +298,7 @@
       <p class="validation-message" role="alert" *ngIf="saveError">{{ saveError }}</p>
       <p class="validation-message" role="status" *ngIf="validationMessage()">{{ validationMessage() }}</p>
       <div class="footer-actions">
-        <button class="ui-button-ghost" type="button" [disabled]="saving" (click)="!saving && close.emit()">Đóng</button>
+        <button class="ui-button-ghost" type="button" [disabled]="saving" (click)="dialog.requestClose()">Đóng</button>
         <button class="ui-button-primary" type="button" [disabled]="saving || !!validationMessage()" [attr.aria-busy]="saving || null" (click)="saveTask()">
           {{ saving ? 'Đang lưu...' : 'Lưu thay đổi' }}
         </button>

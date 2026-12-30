@@ -1,5 +1,5 @@
-<div class="modal-backdrop" (click)="!saving && close.emit()">
-  <section class="modal" (click)="$event.stopPropagation()">
+<div class="modal-backdrop" [appDialog]="[draft(), noteFields.tag()]" #dialog="appDialog" [dialogBusy]="saving" (dismiss)="close.emit()">
+  <section class="modal">
     <header class="modal-header">
       <div class="header-copy">
         <div class="header-topline">
@@ -11,7 +11,7 @@
         <p>Điền thông tin và phân công người xử lý để tạo công việc.</p>
       </div>
 
-      <button class="close-btn" type="button" (click)="!saving && close.emit()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
+      <button class="close-btn" type="button" (click)="dialog.requestClose()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
     </header>
 
     <div class="modal-body" [attr.inert]="saving ? '' : null">
@@ -266,7 +266,7 @@
       <p class="validation-message" *ngIf="validationMessage()">{{ validationMessage() }}</p>
       <p class="assign-hint" *ngIf="!validationMessage() && missingToAssign().length">Thêm {{ missingToAssign().join(' và ') }} để giao việc ngay. Nếu chưa có, công việc nằm ở cột Mới tạo.</p>
       <div class="footer-actions">
-        <button class="ui-button-ghost" type="button" (click)="!saving && close.emit()">Đóng</button>
+        <button class="ui-button-ghost" type="button" (click)="dialog.requestClose()">Đóng</button>
         <button class="ui-button-primary" type="button" [disabled]="saving || !!validationMessage()" [attr.aria-busy]="saving || null" (click)="createTask()">
           {{ saving ? 'Đang lưu...' : 'Tạo công việc' }}
         </button>

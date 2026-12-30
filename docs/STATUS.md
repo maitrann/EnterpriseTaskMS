@@ -1,6 +1,6 @@
 # Tiến độ dự án và việc tiếp theo
 
-Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang này trước.
+Cập nhật: **30/12/2026**. Người mới vào dự án nên đọc trang này trước.
 
 Đây là nguồn đúng nhất về **đã làm tới đâu**. [Roadmap gốc](audit/12-implementation-roadmap.md) và [bảng đối chiếu yêu cầu](audit/11-srs-traceability-matrix.md) viết từ tháng 10/2026: vẫn dùng để xem mục tiêu và tiêu chí nghiệm thu của từng mục, nhưng nhiều dòng trạng thái trong đó đã cũ.
 
@@ -28,6 +28,7 @@ Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang nà
 | P3-06 | Mẫu công việc và công việc lặp lại theo tuần, theo tháng (ngoài roadmap gốc) | [P3-06](progress/P3-06.md) |
 | P3-05 | Lọc nhanh, bộ lọc tự lưu, giới hạn số việc mỗi cột (ngoài roadmap gốc) | [P3-05](progress/P3-05.md) |
 | P3-04 | Nhãn màu, lịch theo hạn (kéo thả để đổi hạn), thứ tự công việc, bảng tự cập nhật (ngoài roadmap gốc) | [P3-04](progress/P3-04.md) |
+| P3-07 | Tạo, sửa, kết thúc dự án và quản lý thành viên; thông báo gia hạn và trao đổi liên phòng; cửa sổ hỏi lại trước khi bỏ nội dung chưa lưu | [P3-07](progress/P3-07.md) |
 | Giao diện | Nền sáng/tối, điện thoại, dấu đang tải, tiếng Việt thống nhất | |
 | CI | Mỗi lần push đều build và chạy test với PostgreSQL tạm, không cần khóa bí mật | [ci.yml](../.github/workflows/ci.yml) |
 
@@ -39,6 +40,11 @@ Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang nà
 | P2-04 Thông báo | Lưu lại, đếm chưa đọc, hiện ngay qua SignalR | **Email** (đã quyết định hoãn 14/12/2026), nên trang quên mật khẩu chưa tự đặt lại được; người dùng chưa chọn được loại thông báo muốn nhận |
 | P3-02 Dashboard | Số liệu theo phạm vi của từng người | Màn hình riêng cho giám đốc. Xu hướng theo thời gian đã có ở trang Báo cáo |
 | P3-03 Báo cáo | Công việc, Excel | PDF; báo cáo cho yêu cầu liên phòng |
+| Lưu trữ công việc | Quản trị viên lưu trữ được | Xem lại và khôi phục công việc đã lưu trữ |
+| Tài khoản cá nhân | Đăng nhập, đăng xuất | Tự đổi mật khẩu |
+| Yêu cầu liên phòng | Toàn bộ các bước xử lý, nhắc hạn, trao đổi | Người gửi sửa hoặc rút phiếu; đính kèm tệp |
+| Bình luận | Viết, trả lời, nhắc tên | Sửa, xóa bình luận |
+| Tệp đính kèm | Thêm ở chi tiết công việc | Thêm ngay khi tạo công việc |
 | Tìm kiếm | Tìm trong từng danh sách; ô trên cùng tìm công việc | Tìm một lần ra cả dự án, yêu cầu và người |
 
 ## Chưa làm
@@ -53,14 +59,16 @@ Cập nhật: **28/12/2026**. Người mới vào dự án nên đọc trang nà
 
 Thứ tự đề xuất, có thể đổi:
 
-1. Quay video giới thiệu, khi các tính năng trên đã ổn.
-2. Đưa app lên mạng, nếu cần cho người khác dùng thử.
+1. Khôi phục công việc đã lưu trữ, đổi mật khẩu và tạo tài khoản, sửa hoặc rút phiếu liên phòng, sửa và xóa bình luận.
+2. Chạy lại bộ Playwright đầy đủ trên cơ sở dữ liệu riêng.
+3. Quay video giới thiệu.
+4. Đưa app lên mạng, nếu cần cho người khác dùng thử.
 
 **Đã cân nhắc và không làm:** sprint, story point và burndown (không hợp với công việc văn phòng); tự tạo cột và quy trình riêng (đụng vào phân quyền, nhắc hạn và số liệu hiện có).
 
 ## Những điểm cần biết trước khi sửa code
 
-- **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0015`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
+- **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0016`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
 - **Quyền do máy chủ quyết định.** Giao diện chỉ ẩn những gì máy chủ sẽ từ chối. Mọi số liệu dùng chung `PostgresTaskQueries.ScopeSql` và `TaskMetricSql`; không viết định nghĩa "trễ hạn" thứ hai.
 - **Ngày tính theo giờ Việt Nam**, dùng `BusinessDate`.
 - **Đừng đọc signal khi gọi API bên trong `effect()`** của Angular nếu không bọc `untracked()`: trang sẽ tải lại không dừng. Lỗi này đã xảy ra một lần.
@@ -77,6 +85,8 @@ Thứ tự đề xuất, có thể đổi:
 - Mỗi lần gọi Supabase từ máy cá nhân thường mất khoảng 0,5–2 giây, đôi khi lâu hơn.
 - Lọc ngày ở nhật ký hệ thống tính theo giờ UTC, lệch 7 tiếng so với giờ Việt Nam.
 - Tín hiệu cập nhật bảng gửi tới mọi người đang mở app. Nếu có rất nhiều người dùng, nên chia theo phòng ban.
+- Chưa đo tải khi nhiều người dùng cùng lúc.
+- Màn quản lý người dùng, phòng ban và đăng nhập chưa có test giao diện riêng.
 - Vài file rỗng còn lại từ khung ban đầu: `role.guard.ts`, `company.service.ts`, `team.service.ts`, `priority-color.pipe.ts`.
 
 ## Cách giữ trang này đúng

@@ -54,11 +54,11 @@
 </div>
 
 @if (draft(); as form) {
-  <div class="modal-backdrop" (click)="close()">
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="template-heading" (click)="$event.stopPropagation()" (keydown.escape)="close()">
+  <div class="modal-backdrop" [appDialog]="form" #dialog="appDialog" [dialogBusy]="saving()" (dismiss)="close()">
+    <section class="modal">
       <header class="modal-header">
         <div class="header-copy"><h3 id="template-heading">{{ form.id ? 'Sửa mẫu công việc' : 'Tạo mẫu công việc' }}</h3></div>
-        <button class="close-btn" type="button" (click)="close()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
+        <button class="close-btn" type="button" (click)="dialog.requestClose()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
       </header>
       <div class="modal-body" [attr.inert]="saving() ? '' : null">
         <section class="form-section surface-card-muted">
@@ -124,7 +124,7 @@
       <footer class="modal-footer">
         <p class="validation-message" role="alert">{{ saveError() || invalid() }}</p>
         <div class="footer-actions">
-          <button class="ui-button-ghost" type="button" (click)="close()">Đóng</button>
+          <button class="ui-button-ghost" type="button" (click)="dialog.requestClose()">Đóng</button>
           <button class="ui-button-primary" type="button" [disabled]="saving() || !!invalid()" [attr.aria-busy]="saving() || null" (click)="save()">{{ saving() ? 'Đang lưu...' : 'Lưu mẫu' }}</button>
         </div>
       </footer>

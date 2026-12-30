@@ -57,3 +57,7 @@ Adds `task_templates` and `task_template_runs`, both reachable only through the 
 ## Request reminders (0015)
 
 Adds two notification types and `emit_request_reminders()`. Requires 0010. Apply it before running this version of the API: the reminder worker calls the function. Applied to the project database on 2026-12-28. See [P3-01](../../../../../docs/progress/P3-01.md).
+
+## Extension and request notifications (0016)
+
+Adds two notification types and four triggers. Requires 0007 and 0010. Applied to the project database on 2026-12-30. See [P3-07](../../../../../docs/progress/P3-07.md).

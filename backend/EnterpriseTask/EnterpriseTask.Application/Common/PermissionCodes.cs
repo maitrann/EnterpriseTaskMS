@@ -2,6 +2,7 @@ namespace EnterpriseTask.Application.Common;
 
 public static class PermissionCodes
 {
+    public const string ProjectCreate = "project.create";
     public const string TaskCreate = "task.create";
     public const string TaskUpdate = "task.update";
     public const string TaskAssign = "task.assign";

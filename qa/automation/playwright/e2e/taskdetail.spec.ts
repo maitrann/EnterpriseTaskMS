@@ -220,6 +220,7 @@ test.describe('TC-UI-TASKDETAIL', () => {
 
     // Xoa child cuoi (ST-0) -> cha quay lai 100%.
     await page.locator('.subtask-item', { hasText: 'ST-0' }).locator('.subtask-delete').click();
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Xóa', exact: true }).click();
     await expect(page.locator('.subtask-item', { hasText: 'ST-0' })).toHaveCount(0);
     await expect(parentProgress).toHaveText('100%');
 

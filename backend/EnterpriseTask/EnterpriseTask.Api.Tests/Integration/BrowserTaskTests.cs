@@ -134,7 +134,7 @@ public sealed class BrowserTaskTests(PostgresFixture postgres)
             await page.Locator(".drawer .close-btn").ClickAsync();await page.ReloadAsync();
             await page.Locator("app-task-card").Filter(new(){HasText="E2E đã sửa và lưu"}).Locator("article").ClickAsync();
             await Assertions.Expect(checklist).ToContainTextAsync("Tiến độ công việc: 50%");
-            await checklist.GetByRole(AriaRole.Button,new(){Name="Xóa",Exact=true}).ClickAsync();
+            await checklist.GetByRole(AriaRole.Button,new(){Name="Xóa",Exact=true}).ClickAsync();await page.GetByTestId("confirm-dialog").GetByRole(AriaRole.Button,new(){Name="Xóa",Exact=true}).ClickAsync();
             await Assertions.Expect(checklist).ToContainTextAsync("Tiến độ công việc: 0%");
             await page.GetByRole(AriaRole.Button,new(){Name="Sao chép công việc",Exact=true}).ClickAsync();
             await Assertions.Expect(page.Locator(".drawer h2")).ToHaveTextAsync("E2E đã sửa và lưu (bản sao)");

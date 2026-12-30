@@ -1,6 +1,6 @@
-<div class="drawer-overlay" (click)="closeDrawer()"></div>
+<div class="drawer-overlay" (click)="dialog.requestClose()"></div>
 
-<aside class="drawer">
+<aside class="drawer" [appDialog]="drafts(comments.draft())" #dialog="appDialog" [dialogBusy]="busy()" (dismiss)="closeDrawer()">
   <header class="drawer-header">
     <div class="header-copy">
       <div class="header-topline">
@@ -13,7 +13,7 @@
       <div class="labels" *ngIf="task.tags?.length"><span class="label-chip" *ngFor="let tag of task.tags" [ngClass]="labelClass(tag)">{{ tag }}</span></div>
     </div>
 
-    <button class="close-btn" type="button" (click)="closeDrawer()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
+    <button class="close-btn" type="button" (click)="dialog.requestClose()" aria-label="Đóng cửa sổ"><i class="pi pi-times" aria-hidden="true"></i></button>
   </header>
 
   <p class="saving-note loading-note" role="status" *ngIf="busy()">Đang lưu thao tác...</p>
@@ -208,7 +208,7 @@
 
     <section class="detail-section surface-card-muted">
       <app-task-attachments [taskId]="task.id" (changed)="refreshCommentActivities()"></app-task-attachments>
-      <app-task-comments [taskId]="task.id" (saved)="refreshCommentActivities()"></app-task-comments>
+      <app-task-comments #comments [taskId]="task.id" (saved)="refreshCommentActivities()"></app-task-comments>
     </section>
 
     <section class="detail-section surface-card-muted" *ngIf="extensionRequests().length">
@@ -272,9 +272,9 @@
               (input)="editingTitle.set($any($event.target).value)"
               (blur)="saveEdit(sub)"
               (keyup.enter)="saveEdit(sub)"
-              (keyup.escape)="cancelEdit()" />
+              (keydown.escape)="$event.preventDefault(); cancelEdit()" />
 
-            <button class="subtask-delete" type="button" *ngIf="canUpdate()" (click)="deleteSubtask(sub.id)">Xóa</button>
+            <button class="subtask-delete" type="button" *ngIf="canUpdate()" (click)="deleteSubtask(sub)">Xóa</button>
           </div>
 
           <div class="subtask-meta-grid">
