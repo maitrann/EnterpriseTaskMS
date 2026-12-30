@@ -18,7 +18,7 @@ export interface AppNotification {
 
 export type NotificationType =
   | 'task_assigned' | 'task_status_changed' | 'task_comment' | 'task_mention'
-  | 'task_due_soon' | 'task_overdue' | 'request_due_soon' | 'request_overdue' | 'inter_request_updated' | 'ai_result';
+  | 'task_due_soon' | 'task_overdue' | 'task_extension_requested' | 'task_extension_reviewed' | 'request_due_soon' | 'request_overdue' | 'inter_request_updated' | 'ai_result';
 
 export interface NotificationPage {
   items: AppNotification[];

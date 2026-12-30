@@ -84,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<IDepartmentQueries, PostgresDepartmentQueries>();
         services.AddScoped<IDepartmentAdministrationCommands, PostgresDepartmentAdministrationCommands>();
         services.AddScoped<IProjectQueries, PostgresProjectQueries>();
+        services.AddScoped<IProjectCommands, PostgresProjectCommands>();
         services.AddScoped<IUserQueries, PostgresUserQueries>();
         services.AddScoped<IUserAdministrationCommands, PostgresUserAdministrationCommands>();
         services.AddScoped<IRoleQueries, PostgresRoleQueries>();

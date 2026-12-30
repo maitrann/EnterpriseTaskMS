@@ -9,6 +9,7 @@ import { TagModule } from 'primeng/tag';
 import { ROLE_LABELS } from '../../../core/constants/role.constants';
 import { AdminUser } from '../../../core/models/user.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { DepartmentService } from '../../../core/services/department.service';
 import { RoleService } from '../../../core/services/role.service';
 import { UserService } from '../../../core/services/user.service';
@@ -25,6 +26,7 @@ export class AdminUsersComponent {
   private readonly roleService = inject(RoleService);
   private readonly departmentService = inject(DepartmentService);
   private readonly authService = inject(AuthService);
+  private readonly confirm = inject(ConfirmService);
 
   readonly users = this.userService.users;
   readonly roles = this.roleService.roles;
@@ -93,6 +95,7 @@ export class AdminUsersComponent {
       return;
     }
 
+    if (!(await this.confirm.ask({ title: 'Khóa tài khoản?', message: `${this.getUserLabel(user)} sẽ bị đăng xuất và không vào được app cho tới khi được mở khóa.`, confirm: 'Khóa tài khoản' }))) return;
     await this.runAction(`Đã khóa ${this.getUserLabel(user)}.`, async () => {
       await this.userService.lockUser(user.id);
       await this.reloadUsers();
@@ -142,6 +145,7 @@ export class AdminUsersComponent {
       return;
     }
 
+    if (!(await this.confirm.ask({ title: 'Gỡ vai trò?', message: `${this.getUserLabel(user)} sẽ mất các quyền của vai trò ${this.getRoleName(roleCode)}.`, confirm: 'Gỡ vai trò' }))) return;
     await this.runAction(`Đã gỡ vai trò ${this.getRoleName(roleCode)} khỏi ${this.getUserLabel(user)}.`, async () => {
       await this.userService.removeRole(user.id, role.id);
       await this.reloadUsers();
@@ -173,6 +177,7 @@ export class AdminUsersComponent {
       return;
     }
 
+    if (!(await this.confirm.ask({ title: 'Gỡ phạm vi phòng ban?', message: `${this.getUserLabel(user)} sẽ không còn được xem dữ liệu của ${this.getDepartmentName(departmentId)} nhờ phạm vi này.`, confirm: 'Gỡ phạm vi' }))) return;
     await this.runAction(`Đã gỡ phạm vi phòng ban khỏi ${this.getUserLabel(user)}.`, async () => {
       await this.userService.removeDepartmentScope(user.id, departmentId);
       await this.reloadUsers();

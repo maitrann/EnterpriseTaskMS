@@ -12,6 +12,7 @@ import {
   DepartmentUpdateRequest
 } from '../../../core/models/department-card.model';
 import { AdminUser } from '../../../core/models/user.model';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { DepartmentService } from '../../../core/services/department.service';
 import { UserService } from '../../../core/services/user.service';
 
@@ -27,6 +28,7 @@ type DepartmentForm = DepartmentCreateRequest;
 export class AdminDepartmentsComponent {
   private readonly departmentService = inject(DepartmentService);
   private readonly userService = inject(UserService);
+  private readonly confirm = inject(ConfirmService);
 
   readonly departments = this.departmentService.departmentList;
   readonly managerUsers = signal<AdminUser[]>([]);
@@ -164,6 +166,7 @@ export class AdminDepartmentsComponent {
       return;
     }
 
+    if (!(await this.confirm.ask({ title: 'Ngừng hoạt động phòng ban?', message: `${department.name} sẽ không còn nhận công việc và yêu cầu mới. Dữ liệu cũ vẫn được giữ lại.`, confirm: 'Ngừng hoạt động' }))) return;
     await this.runAction(`Đã vô hiệu hóa ${department.name}.`, async () => {
       await this.departmentService.deactivateDepartment(department.id);
       await this.reloadDepartments();

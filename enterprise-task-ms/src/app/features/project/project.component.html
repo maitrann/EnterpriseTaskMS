@@ -6,6 +6,7 @@
       <p class="ds-muted-text">
         Chọn một dự án để xem công việc, tiến độ và việc trễ hạn.
       </p>
+      <button class="ui-button-primary create-project" type="button" *ngIf="canCreate()" (click)="openForm(null)">Tạo dự án</button>
     </div>
 
     <div class="hero-summary ds-grid-3" [class.is-loading]="list.empty()">
@@ -19,8 +20,10 @@
 
   <app-server-list-controls [state]="list">
     <label>Phòng ban <select [value]="list.query()['departmentId'] || ''" (change)="list.change({departmentId:$any($event.target).value || null})"><option value="">Tất cả</option><option *ngFor="let d of formOptions().departments" [value]="d.id">{{ d.label }}</option></select></label>
-    <label>Trạng thái <select [value]="list.query()['status'] || ''" (change)="list.change({status:$any($event.target).value || null})"><option value="">Tất cả</option><option value="planning">Lập kế hoạch</option><option value="active">Đang thực hiện</option><option value="on_hold">Tạm dừng</option><option value="completed">Hoàn thành</option><option value="cancelled">Đã hủy</option></select></label>
+    <label>Trạng thái <select [value]="list.query()['status'] || ''" (change)="list.change({status:$any($event.target).value || null})"><option value="">Tất cả</option><option *ngFor="let status of statuses" [value]="status[0]">{{ status[1] }}</option></select></label>
   </app-server-list-controls>
+
+  <p class="saved-note" role="status" *ngIf="note()">{{ note() }}</p>
 
   <app-loading-panel class="surface-card" *ngIf="list.empty()" label="Đang tải dự án..." />
 
@@ -49,9 +52,11 @@
     <main class="project-detail" *ngIf="selectedProject() as project">
       <section class="detail-header surface-card">
         <div class="detail-title">
-          <span class="ui-pill ui-pill-info">{{ project.code }}</span>
+          <div class="title-pills"><span class="ui-pill ui-pill-info">{{ project.code }}</span><span class="ui-pill ui-pill-muted" data-testid="project-status">{{ statusLabel(project.status) }}</span></div>
           <h3>{{ project.name }}</h3>
-          <p>{{ project.description }}</p>
+          <p>{{ project.description || 'Dự án này chưa có mô tả.' }}</p>
+          <p class="project-members"><strong>Thành viên:</strong> {{ memberNames(project) }}</p>
+          <button class="ui-button-ghost" type="button" *ngIf="project.canEdit" (click)="openForm(project)">Sửa dự án</button>
         </div>
 
         <div class="detail-meta">
@@ -61,7 +66,11 @@
           </div>
           <div>
             <span>Chủ trì</span>
-            <strong>{{ getUserLabel(project.ownerId) }}</strong>
+            <strong>{{ project.ownerName || 'Chưa chọn' }}</strong>
+          </div>
+          <div>
+            <span>Bắt đầu</span>
+            <strong>{{ project.startDate ? (project.startDate | date:'dd/MM/yyyy') : 'Chưa có' }}</strong>
           </div>
           <div>
             <span>Kết thúc</span>
@@ -135,6 +144,8 @@
     </main>
   </section>
 </div>
+
+<app-project-form *ngIf="editing() as target" [project]="target.project" [formOptions]="formOptions()" (saved)="handleSaved($event, !target.project)" (closed)="editing.set(null)" />
 
 <app-task-detail-drawer
   *ngIf="selectedTask()"

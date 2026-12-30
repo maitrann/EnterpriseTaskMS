@@ -281,6 +281,7 @@ export class TaskBoardComponent {
   readonly statusView = signal<'focus' | 'active' | 'closing' | 'all'>('focus');
 
   readonly projectOptions = computed(() => this.projectService.getProjectOptions());
+  readonly openProjectOptions = computed(() => this.projectOptions().filter((project) => !project.ended));
   readonly priorityFilterOptions: CustomSelectOption<number | null>[] = [
     { value: null, label: 'Tất cả' },
     { value: 1, label: 'Thấp' },

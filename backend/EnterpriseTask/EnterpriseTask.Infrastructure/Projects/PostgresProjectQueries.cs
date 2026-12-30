@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.Projects;
@@ -31,13 +32,16 @@ public sealed class PostgresProjectQueries(ApplicationDbContext dbContext) : Pos
         var order=ListQuerySql.Order(query,"p","name","end_date");
         return $"""
             WITH page AS (
-              SELECT p.* FROM projects p
+              SELECT p.*, p.xmin::text AS revision FROM projects p
               WHERE {predicate}
               ORDER BY {order} LIMIT @take OFFSET @skip
             )
             SELECT p.id, p.code, p.name, p.description, p.department_id, p.owner_id, p.start_date, p.end_date,
                    p.status::text AS status, p.created_by, p.created_at, p.updated_at,
-                   load.task_count, load.active_tasks, load.completed_tasks, load.overdue_tasks, load.progress
+                   load.task_count, load.active_tasks, load.completed_tasks, load.overdue_tasks, load.progress,
+                   (SELECT full_name FROM profiles WHERE id = p.owner_id) AS owner_name, p.revision, {PostgresProjectCommands.CanEditSql} AS can_edit,
+                   (SELECT coalesce(json_agg(json_build_object('Id', u.id, 'Name', coalesce(u.full_name, u.email, '')) ORDER BY u.full_name, u.id), '[]')
+                    FROM project_members m JOIN profiles u ON u.id = m.user_id WHERE m.project_id = p.id)::text AS members
             FROM page p
             CROSS JOIN LATERAL (
               SELECT count(*)::int AS task_count,
@@ -79,7 +83,11 @@ public sealed class PostgresProjectQueries(ApplicationDbContext dbContext) : Pos
             reader.GetInt32Value("active_tasks"),
             reader.GetInt32Value("completed_tasks"),
             reader.GetInt32Value("overdue_tasks"),
-            reader["progress"] is int progress ? progress : null),
+            reader["progress"] is int progress ? progress : null,
+            reader.GetNullableString("owner_name"),
+            JsonSerializer.Deserialize<ProjectMemberDto[]>(reader.GetStringValue("members"))!,
+            reader.GetBoolean(reader.GetOrdinal("can_edit")),
+            reader.GetStringValue("revision")),
             parameters,
             cancellationToken);
         await snapshot.CommitAsync(cancellationToken);

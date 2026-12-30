@@ -194,3 +194,8 @@
     justify-self: start;
   }
 }
+
+.create-project { margin-top: 16px; }
+.title-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.project-members { overflow-wrap: anywhere; }
+.saved-note { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--etms-tone-green-bg); color: var(--etms-tone-green-fg); font-weight: 600; }

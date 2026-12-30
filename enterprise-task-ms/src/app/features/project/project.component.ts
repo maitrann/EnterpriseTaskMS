@@ -1,7 +1,9 @@
 import { ServerListState } from '../../shared/ui/server-list-controls/server-list-state';
 import { ServerListControlsComponent, ServerListPagerComponent } from '../../shared/ui/server-list-controls/server-list-controls.component';
 import { LoadingPanelComponent } from '../../shared/ui/loading-panel/loading-panel.component';
-import { Project } from '../../core/models/project.model';
+import { PROJECT_STATUS_LABELS, Project } from '../../core/models/project.model';
+import { ProjectService } from '../../core/services/project.service';
+import { ProjectFormComponent } from './project-form.component';
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterModule } from '@angular/router';
@@ -16,12 +18,19 @@ import { TaskDetailDrawerComponent } from '../task/components/task-detail-drawer
 @Component({
   selector: 'app-project',
   standalone: true,
-  imports: [CommonModule, RouterModule, TaskDetailDrawerComponent, ServerListControlsComponent, ServerListPagerComponent, LoadingPanelComponent],
+  imports: [CommonModule, RouterModule, TaskDetailDrawerComponent, ProjectFormComponent, ServerListControlsComponent, ServerListPagerComponent, LoadingPanelComponent],
   templateUrl: './project.component.html',
   styleUrl: './project.component.scss'
 })
 export class ProjectComponent {
   private readonly taskService = inject(TaskService);
+  private readonly projectService = inject(ProjectService);
+
+  readonly statuses = Object.entries(PROJECT_STATUS_LABELS);
+  readonly canCreate = signal(false);
+  /** The open form; without a project it creates one. */
+  readonly editing = signal<{ project: Project | null } | null>(null);
+  readonly note = signal('');
 
   readonly list = new ServerListState<Project>('projects', items => items.map(p => ({ ...p,
     startDate: p.startDate ? new Date(p.startDate) : undefined, endDate: p.endDate ? new Date(p.endDate) : undefined,
@@ -57,6 +66,8 @@ export class ProjectComponent {
   });
 
   constructor() {
+    // Without an answer the button simply stays hidden.
+    this.projectService.canCreate().then((value) => this.canCreate.set(value), () => undefined);
     effect(() => {
       const project = this.selectedProject();
       if (project) untracked(() => void this.loadTasks(project.id));
@@ -69,6 +80,18 @@ export class ProjectComponent {
       untracked(() => void this.list.reload());
     });
   }
+
+  openForm(project: Project | null) { this.note.set(''); this.editing.set({ project }); }
+
+  async handleSaved(id: EntityId, created: boolean) {
+    this.editing.set(null);
+    this.selectedProjectId.set(id);
+    await this.list.reload();
+    this.note.set(created && !this.list.items().some((project) => project.id === id) ? 'Đã tạo dự án. Bộ lọc hiện tại đang ẩn dự án này.' : created ? 'Đã tạo dự án.' : 'Đã lưu dự án.');
+  }
+
+  statusLabel(status?: string) { return PROJECT_STATUS_LABELS[status ?? ''] ?? 'Chưa rõ'; }
+  memberNames(project: Project) { return project.members.map((member) => member.name || 'Không rõ tên').join(', ') || 'Chưa có'; }
 
   async loadTasks(projectId: EntityId) {
     const ticket = ++this.taskTicket;

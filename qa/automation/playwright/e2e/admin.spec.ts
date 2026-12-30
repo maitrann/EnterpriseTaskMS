@@ -59,6 +59,7 @@ test.describe('TC-UI-ADMIN-USERS', () => {
 
     if (await lockBtn.count() > 0) {
       await lockBtn.click();
+      await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Khóa tài khoản', exact: true }).click();
       await expect(page.locator('.notice.success')).toBeVisible();
       await expect(row.locator('p-tag')).toContainText('Đã khóa');
       await row.getByRole('button', { name: 'Mở khóa' }).click();
@@ -112,6 +113,7 @@ test.describe('TC-UI-ADMIN-USERS', () => {
     await expect(addedChip.first()).toBeVisible();
     // Cleanup: go lai de qa.watcher giu role goc
     await addedChip.locator('button').first().click();
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Gỡ vai trò', exact: true }).click();
     await expect(addedChip).toHaveCount(0);
     await loginViaApi(page.request, ACCOUNTS.watcher.email, ACCOUNTS.watcher.pwd, true);
     await shot(page, 'TC-UI-ADM-05');
@@ -139,6 +141,7 @@ test.describe('TC-UI-ADMIN-USERS', () => {
     const addedChip = scopeCell.locator('.chip').filter({ hasText: optText });
     await expect(addedChip.first()).toBeVisible();
     await addedChip.locator('button').first().click();
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Gỡ phạm vi', exact: true }).click();
     await expect(addedChip).toHaveCount(0);
     await shot(page, 'TC-UI-ADM-06');
   });
@@ -258,6 +261,7 @@ test.describe('TC-UI-ADMIN-DEPARTMENTS', () => {
     try {
     const busyRow = await findDepartmentRow(page, busyName);
     await busyRow.getByRole('button', { name: 'Vô hiệu hóa' }).click();
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Ngừng hoạt động', exact: true }).click();
     await expect(page.locator('.notice.error')).toBeVisible();
 
     // (2) THANH CONG: Tao phong nhap khong co task/child -> vo hieu OK -> notice success
@@ -271,6 +275,7 @@ test.describe('TC-UI-ADMIN-DEPARTMENTS', () => {
     // Tim theo ten qua cac trang (khong gia dinh phong moi nam o Trang 1).
     const newRow = await findDepartmentRow(page, draftName);
     await newRow.getByRole('button', { name: 'Vô hiệu hóa' }).click();
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Ngừng hoạt động', exact: true }).click();
     await expect(page.locator('.notice.success')).toBeVisible();
     await expect(newRow.getByRole('button', { name: 'Vô hiệu hóa' })).toBeDisabled();
 

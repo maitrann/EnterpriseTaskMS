@@ -34,14 +34,19 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
               (code, type, title, description, requester_department_id, requester_user_id, target_department_id,
                priority, status, due_date, sla_policy_key, sla_started_at, sla_due_at, form_values, latest_message, note)
             VALUES
-              (@code, @type::inter_request_type, @title, @description, @requesterDepartmentId, @requesterUserId, @targetDepartmentId,
+              (-- Requests of the same second get -2, -3...
+               (SELECT @code || CASE WHEN count(*) = 0 THEN '' ELSE '-' || count(*) + 1 END FROM inter_department_requests WHERE code = @code OR code LIKE @code || '-%'),
+               @type::inter_request_type, @title, @description, @requesterDepartmentId, @requesterUserId, @targetDepartmentId,
                @priority::request_priority_code, 'new', @dueDate, @type::inter_request_type, now(),
                (@dueDate::date + time '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh', @formValues::jsonb, @latestMessage, @note)
             RETURNING id;
             """;
 
         // A transaction lets the audit context (actor, correlation id, IP) reach the audit trigger.
-        var id = await ExecuteInTransactionAsync(() => ExecuteScalarAsync<Guid>(sql,
+        var id = await ExecuteInTransactionAsync(async () =>
+        {
+            await ExecuteAsync("SELECT pg_advisory_xact_lock(7312415);", [], cancellationToken);
+            return await ExecuteScalarAsync<Guid>(sql,
             [
                 ("@code", code),
                 ("@type", request.Type.Trim().ToLowerInvariant()),
@@ -56,7 +61,8 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
                 ("@latestMessage", request.Note ?? request.Description),
                 ("@note", request.Note)
             ],
-            cancellationToken), cancellationToken);
+            cancellationToken);
+        }, cancellationToken);
 
         return new InterDepartmentRequestCreateResult(InterDepartmentRequestCommandResult.Success, id);
     }
@@ -138,12 +144,13 @@ public sealed class PostgresInterDepartmentRequestCommands(ApplicationDbContext 
                 closed_at = CASE WHEN @status = 'closed' THEN now() ELSE closed_at END,
                 updated_at = now(),
                 latest_message = 'Trạng thái phiếu đã được cập nhật.'
-            WHERE id = @id;
+            WHERE id = @id AND status = @current::inter_request_status;
             """,
-            [("@id", requestId), ("@status", nextStatus)],
+            [("@id", requestId), ("@status", nextStatus), ("@current", access.Status)],
             cancellationToken), cancellationToken);
 
-        return affected > 0 ? InterDepartmentRequestCommandResult.Success : InterDepartmentRequestCommandResult.NotFound;
+        // Someone else changed it in between.
+        return affected > 0 ? InterDepartmentRequestCommandResult.Success : InterDepartmentRequestCommandResult.InvalidState;
     }
 
     public async Task<InterDepartmentRequestCreateResult> AddMessageAsync(UserScope scope, Guid requestId, AddRequestMessageRequest request, CancellationToken cancellationToken)

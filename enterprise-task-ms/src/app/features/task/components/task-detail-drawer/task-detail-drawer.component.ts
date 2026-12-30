@@ -3,7 +3,7 @@ import { TaskDependenciesComponent } from '../task-dependencies/task-dependencie
 import { TaskCommentsComponent } from '../task-comments/task-comments.component';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
-import { Component, computed, EventEmitter, Input, Output, signal, ViewChild } from '@angular/core';
+import { Component, computed, EventEmitter, inject, Input, Output, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -24,19 +24,22 @@ import {
 import { TaskActivityTimelineComponent } from '../task-activity-timeline/task-activity-timeline.component';
 import { TaskAuditTimelineComponent } from '../task-audit-timeline/task-audit-timeline.component';
 
+import { DialogDirective } from '../../../../shared/ui/dialog/dialog.directive';
+import { ConfirmService } from '../../../../core/services/confirm.service';
 import { labelClass } from '../../../../core/utils/task-label';
 import { getTaskDueLabel, getTaskDueState } from '../../../../core/utils/task-due';
 
 @Component({
   selector: 'app-task-detail-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskAuditTimelineComponent, TaskCommentsComponent, TaskAttachmentsComponent, TaskDependenciesComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskAuditTimelineComponent, TaskCommentsComponent, TaskAttachmentsComponent, TaskDependenciesComponent, DialogDirective],
   templateUrl: './task-detail-drawer.component.html',
   styleUrl: './task-detail-drawer.component.scss'
 })
 export class TaskDetailDrawerComponent {
   constructor(private readonly taskService: TaskService, private readonly auth: AuthService) {}
 
+  private readonly confirm = inject(ConfirmService);
   private readonly current = signal<Task>(undefined!);
   private readonly options = signal<TaskFormOptions | null>(null);
 
@@ -159,7 +162,15 @@ export class TaskDetailDrawerComponent {
       'Đã thêm nhiệm vụ con.', () => { this.newSubtaskTitle.set(''); this.newSubtaskProgress.set(0); });
   }
   toggleSubtask(subtask: SubTask) { return this.run(this.taskService.toggleSubtaskDone(this.task.id, subtask.id), 'Đã cập nhật nhiệm vụ con.'); }
-  deleteSubtask(id: EntityId) { return this.run(this.taskService.deleteSubtask(this.task.id, id), 'Đã xóa nhiệm vụ con.'); }
+  async deleteSubtask(subtask: SubTask) {
+    if (!(await this.confirm.ask({ title: 'Xóa nhiệm vụ con?', message: `"${subtask.title}" sẽ bị xóa khỏi công việc này và không khôi phục được.`, confirm: 'Xóa' }))) return;
+    await this.run(this.taskService.deleteSubtask(this.task.id, subtask.id), 'Đã xóa nhiệm vụ con.');
+  }
+  /** Everything typed here and not sent yet. */
+  drafts(comment: string) {
+    return [comment, this.newSubtaskTitle(), this.rejectReason(), this.extensionReason(), this.transferReason(), this.completionNote(), this.cancelReason(), this.extensionReviewNote()]
+      .map((text) => text.trim()).join('');
+  }
   acceptTask() { return this.run(this.taskService.acceptTask(this.task.id), 'Đã nhận việc.'); }
   rejectAcceptance() { return this.run(this.taskService.rejectAcceptance(this.task.id, this.rejectReason()), 'Đã từ chối tiếp nhận.', () => this.rejectReason.set('')); }
   sendFeedback() { return this.run(this.taskService.addTaskFeedback(this.task.id, this.feedbackDraft()), 'Đã gửi phản hồi.', () => this.feedbackDraft.set('')); }

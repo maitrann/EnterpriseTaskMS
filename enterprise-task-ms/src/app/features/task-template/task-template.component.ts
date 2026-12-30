@@ -9,6 +9,7 @@ import { TaskService } from '../../core/services/task.service';
 import { RepeatKind, TaskTemplate, TaskTemplateService, WEEKDAYS, repeatLabel } from '../../core/services/task-template.service';
 import { labelClass } from '../../core/utils/task-label';
 import { CustomSelectComponent, CustomSelectOption } from '../../shared/ui/custom-select/custom-select.component';
+import { DialogDirective } from '../../shared/ui/dialog/dialog.directive';
 import { LoadingPanelComponent } from '../../shared/ui/loading-panel/loading-panel.component';
 import { memberOptions } from '../task/components/task-member-options';
 
@@ -35,7 +36,7 @@ interface TemplateDraft {
 @Component({
   selector: 'app-task-template',
   standalone: true,
-  imports: [FormsModule, RouterLink, CustomSelectComponent, LoadingPanelComponent],
+  imports: [FormsModule, RouterLink, CustomSelectComponent, LoadingPanelComponent, DialogDirective],
   templateUrl: './task-template.component.html',
   styleUrls: ['../task/components/task-create-modal/task-create-modal.component.scss', './task-template.component.scss']
 })
@@ -69,7 +70,7 @@ export class TaskTemplateComponent {
   readonly urgencyOptions = computed<CustomSelectOption[]>(() => [this.none, ...(this.formOptions().urgencyLevels ?? [])]);
   readonly priorityOptions = computed<CustomSelectOption[]>(() => this.formOptions().priorities ?? []);
   readonly departmentOptions = computed<CustomSelectOption[]>(() => (this.formOptions().departments ?? []).map((item) => ({ value: item.id, label: item.label })));
-  readonly projectOptions = computed<CustomSelectOption[]>(() => [{ value: null, label: 'Chưa chọn' }, ...this.projects.getProjectOptions()]);
+  readonly projectOptions = computed<CustomSelectOption[]>(() => [{ value: null, label: 'Chưa chọn' }, ...this.projects.getProjectOptions().filter((project) => !project.ended || project.value === this.draft()?.projectId)]);
   readonly peopleOptions = computed<CustomSelectOption[]>(() => memberOptions(this.formOptions().users ?? [], this.draft()?.departmentId, this.formOptions().departments ?? []));
   readonly assigneeOptions = computed<CustomSelectOption[]>(() => [{ value: null, label: 'Chưa chọn' }, ...this.peopleOptions()]);
 

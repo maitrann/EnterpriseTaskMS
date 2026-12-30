@@ -14,6 +14,7 @@ import { EntityId } from '../../../../core/models/common-id.model';
 import { memberOptions } from '../task-member-options';
 import { TaskFormOptions, TaskMemberOption } from '../../../../core/models/task-form.model';
 import { Task } from '../../../../core/models/task.model';
+import { DialogDirective } from '../../../../shared/ui/dialog/dialog.directive';
 import {
   CustomSelectComponent,
   CustomSelectOption
@@ -22,7 +23,7 @@ import {
 @Component({
   selector: 'app-task-edit-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, DialogDirective],
   templateUrl: './task-edit-modal.component.html',
   styleUrl: './task-edit-modal.component.scss'
 })

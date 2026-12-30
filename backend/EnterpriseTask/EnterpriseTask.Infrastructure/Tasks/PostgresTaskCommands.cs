@@ -65,7 +65,7 @@ public sealed partial class PostgresTaskCommands(ApplicationDbContext dbContext,
         if(department is not null && !await ExecuteScalarAsync<bool>("SELECT EXISTS(SELECT 1 FROM departments WHERE id=@id AND is_active);",[("@id",department)],token)) return true;
         if(priority is not null && !await ExecuteScalarAsync<bool>("SELECT EXISTS(SELECT 1 FROM task_priorities WHERE id=@id);",[("@id",priority)],token)) return true;
         return project is not null && !await ExecuteScalarAsync<bool>("""
-            SELECT EXISTS(SELECT 1 FROM projects p WHERE p.id=@project AND (
+            SELECT EXISTS(SELECT 1 FROM projects p WHERE p.id=@project AND p.status NOT IN ('completed','cancelled') AND (
               p.owner_id=@actor OR p.created_by=@actor OR EXISTS(SELECT 1 FROM project_members m WHERE m.project_id=p.id AND m.user_id=@actor)
               OR EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=@actor AND r.code IN ('admin','director'))
               OR p.department_id IN (SELECT department_id FROM profiles WHERE id=@actor UNION SELECT department_id FROM user_department_scopes WHERE user_id=@actor)
