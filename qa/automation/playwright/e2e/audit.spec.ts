@@ -78,7 +78,8 @@ test.describe.serial('Central audit and timeline (P2-03)', () => {
     const filter = page.getByRole('button', { name: 'Lọc', exact: true });
     await expect(filter).toBeEnabled();
     await filter.click();
-    await expect(page.locator('p-table tbody tr').first()).toContainText(task.id);
+    // The table shows the short form of the id.
+    await expect(page.locator('p-table tbody tr').first()).toContainText(task.id.slice(0, 8));
     await page.screenshot({ path: info.outputPath('admin-audit.png'), fullPage: true });
   });
 

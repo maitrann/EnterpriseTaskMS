@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { type Page } from '@playwright/test';
-import { loginAs, shot, loginViaApi, ACCOUNTS, API_BASE } from '../fixtures/auth';
+import { loginAs, shot, loginViaApi, dueIn, ACCOUNTS, API_BASE } from '../fixtures/auth';
 
 /** Tim dong phong ban theo ten, lat qua cac trang cua bang (PrimeNG paginator). */
 async function findDepartmentRow(page: Page, name: string) {
@@ -80,7 +80,10 @@ test.describe('TC-UI-ADMIN-USERS', () => {
     await page.goto('/admin/users');
     const selfRow = page.locator('tr').filter({ has: page.locator('.self-pill') });
     await expect(selfRow).toContainText('Đang đăng nhập');
-    await expect(selfRow.locator('.actions-cell button')).toBeDisabled();
+    // Own details may be corrected; locking yourself out or resetting your own password here may not.
+    await expect(selfRow.getByRole('button', { name: 'Sửa' })).toBeEnabled();
+    await expect(selfRow.getByRole('button', { name: 'Khóa' })).toBeDisabled();
+    await expect(selfRow.getByRole('button', { name: 'Đặt lại mật khẩu' })).toHaveCount(0);
     const buttons = selfRow.locator('.management-cell button');
     const btnCount = await buttons.count();
     for (let i = 0; i < btnCount; i++) {
@@ -251,7 +254,7 @@ test.describe('TC-UI-ADMIN-DEPARTMENTS', () => {
     expect(busyId, 'tim duoc id phong busy vua tao').not.toBeNull();
     const taskRes = await page.request.post(`${API_BASE}/tasks`, {
       headers: { Authorization: `Bearer ${admin.accessToken}` },
-      data: { title: `PW-TASK-BUSY-${busyCode}`, departmentId: busyId, priorityId: 2, dueDate: '2026-12-31' }
+      data: { title: `PW-TASK-BUSY-${busyCode}`, departmentId: busyId, priorityId: 2, dueDate: dueIn(14) }
     });
     expect(taskRes.ok(), 'tao task active trong phong busy').toBeTruthy();
     await page.reload();

@@ -1,6 +1,6 @@
-# UI / E2E Test Cases — ETMS (chạy thủ công trên trình duyệt)
+# UI / E2E Test Cases — ETMS
 
-Bộ test case kiểm thử **giao diện** (thao tác trên màn hình, text/toast/trạng thái/màu/điều hướng) — bổ sung cho bộ API ở thư mục cha. Mỗi ca có checkbox `- [ ]` để tick khi chạy.
+Bộ test case kiểm thử **giao diện** (thao tác trên màn hình, text/toast/trạng thái/màu/điều hướng) — bổ sung cho bộ API ở thư mục cha. Mỗi ca có checkbox `- [ ]` để tick khi chạy tay. Hầu hết đã có kịch bản tự động, xem `../../automation/playwright/README.md`.
 
 ## Môi trường
 - Frontend: **http://localhost:4200** (chạy `npm start` trong `enterprise-task-ms`). Truy cập bằng `localhost`, KHÔNG dùng `127.0.0.1` (CORS).
@@ -15,8 +15,11 @@ Bộ test case kiểm thử **giao diện** (thao tác trên màn hình, text/to
 | `TC-UI-TASKBOARD.md` | Bảng công việc (Kanban) | `/tasks` |
 | `TC-UI-TASKDETAIL.md` | Drawer chi tiết + Create/Edit modal | `/tasks` (drawer) |
 | `TC-UI-PROJECTS.md` | Dự án | `/projects` |
-| `TC-UI-DEPARTMENTS.md` | Phòng ban (màn hình mẫu) | `/departments` |
+| `TC-UI-DEPARTMENTS.md` | Phòng ban | `/departments` |
 | `TC-UI-IDR.md` | Yêu cầu liên phòng ban | `/inter-department-requests` |
+| `TC-UI-COMMENTS.md` | Bình luận trong chi tiết công việc | `/tasks` (drawer) |
+| `TC-UI-ACCOUNTS.md` | Tạo tài khoản, đổi và đặt lại mật khẩu | `/admin/users`, menu tài khoản |
+| `TC-UI-PLANNING.md` | Gia hạn, thứ tự việc, lịch, mẫu, báo cáo, dự án, khôi phục, sửa bình luận | nhiều màn |
 | `TC-UI-ADMIN.md` | Quản trị User + Department | `/admin/users`, `/admin/departments` |
 
 ## Cách ghi evidence
@@ -25,8 +28,6 @@ Mỗi ca khi chạy: chụp màn hình trạng thái kết quả, lưu vào `../
 ## Quy ước mức ưu tiên
 P1 = luồng chính/bảo mật hiển thị; P2 = chức năng phụ; P3 = trạng thái rỗng/giao diện.
 
-## Lưu ý phạm vi (tính năng chưa có runtime — không tính FAIL)
-- **Thông báo**: chuông ở header có **badge tĩnh "3"**, không có danh sách/realtime → chỉ kiểm hiển thị tĩnh.
-- **Tìm kiếm ở header**: ô search tổng chỉ là giao diện, chưa nối chức năng.
-- **Màn "Phòng ban" (`/departments`)**: số liệu thật từ API, nhưng nút "Thêm phòng ban mẫu"/"Xem chi tiết" chưa hoạt động. Quản lý phòng ban thật ở `/admin/departments`.
-- File đính kèm, báo cáo/xuất, AI: chưa có.
+## Lưu ý phạm vi (chưa có — không tính FAIL)
+- Email (kể cả quên mật khẩu), các tính năng AI, xuất PDF.
+- Tệp đính kèm cho yêu cầu liên phòng, và đính kèm ngay khi tạo công việc.

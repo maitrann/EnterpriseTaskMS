@@ -2,7 +2,11 @@ import { Page, APIRequestContext } from '@playwright/test';
 import * as path from 'path';
 import * as fs from 'fs';
 
-export const API_BASE = 'https://localhost:7154/api';
+/** Set by scripts/Test-Playwright.ps1 to the throw-away API; the default is a locally started one. */
+export const API_BASE = process.env.ETMS_API_BASE || 'https://localhost:7154/api';
+
+/** A date some days from today, as yyyy-MM-dd. Fixed dates turn overdue sooner or later. */
+export const dueIn = (days: number): string => new Date(Date.now() + (days * 24 + 7) * 3600_000).toISOString().slice(0, 10);
 
 /** Synthetic account identities; real passwords live in ignored local configuration or env. */
 type QaAccount = { email: string; pwd: string; role: string };
@@ -25,7 +29,10 @@ export const ACCOUNTS: Record<string, QaAccount> = Object.fromEntries(
 
 type LoginResponse = { accessToken: string; refreshToken: string; user: unknown };
 
-const TOKEN_CACHE_FILE = path.resolve(__dirname, '..', '.token-cache.json');
+// Tokens of one server mean nothing to another.
+const TOKEN_CACHE_FILE = process.env.ETMS_PW_ARTIFACTS
+  ? path.join(process.env.ETMS_PW_ARTIFACTS, 'token-cache.json')
+  : path.resolve(__dirname, '..', '.token-cache.json');
 
 function loadDiskCache(): Record<string, LoginResponse> {
   try {
@@ -70,6 +77,11 @@ export async function loginViaApi(request: APIRequestContext, email: string, pwd
   tokenCache.delete(cacheKey);
   const p = (async () => {
     let res = await request.post(`${API_BASE}/auth/login`, { data: { email, password: pwd } });
+    // The server allows 10 sign-ins a minute; wait for the next minute instead of failing an unrelated case.
+    for (let i = 0; i < 13 && res.status() === 429; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      res = await request.post(`${API_BASE}/auth/login`, { data: { email, password: pwd } });
+    }
     if (!res.ok() && res.status() >= 500) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       res = await request.post(`${API_BASE}/auth/login`, { data: { email, password: pwd } });
@@ -125,123 +137,69 @@ async function authedGet(request: APIRequestContext, token: string, p: string) {
 async function authedPost(request: APIRequestContext, token: string, p: string, body: unknown) {
   return request.post(`${API_BASE}${p}`, { headers: { Authorization: `Bearer ${token}` }, data: body as object });
 }
-async function authedPut(request: APIRequestContext, token: string, p: string, body: unknown) {
-  return request.put(`${API_BASE}${p}`, { headers: { Authorization: `Bearer ${token}` }, data: body as object });
+/** Calls the API as one of the QA accounts. */
+export async function apiAs(request: APIRequestContext, roleKey: string, method: 'get' | 'post' | 'put' | 'delete', p: string, data?: object) {
+  const { accessToken } = await loginViaApi(request, ACCOUNTS[roleKey].email, ACCOUNTS[roleKey].pwd);
+  return request[method](`${API_BASE}${p}`, { headers: { Authorization: `Bearer ${accessToken}` }, ...(data ? { data } : {}) });
+}
+export async function userId(request: APIRequestContext, roleKey: string): Promise<string> {
+  return ((await loginViaApi(request, ACCOUNTS[roleKey].email, ACCOUNTS[roleKey].pwd)).user as { id: string }).id;
+}
+export async function departmentId(request: APIRequestContext, code: string): Promise<number> {
+  const all = (await (await apiAs(request, 'admin', 'get', '/departments')).json()) as Array<{ id: number; code?: string }>;
+  const found = all.find((d) => (d.code || '').toUpperCase() === code);
+  if (!found) throw new Error(`Seed: no department ${code}`);
+  return found.id;
+}
+
+/** Creates an IT task given to empIt. Throws when refused: a case without its data proves nothing. */
+export async function createTask(request: APIRequestContext, title: string, extra: object = {}, by = 'admin'): Promise<string> {
+  const res = await apiAs(request, by, 'post', '/tasks', {
+    title, departmentId: await departmentId(request, 'IT'), assigneeId: await userId(request, 'empIt'),
+    taskType: 'operations', priorityId: 2, dueDate: dueIn(14), ...extra
+  });
+  if (!res.ok()) throw new Error(`Seed: creating "${title}" answered ${res.status()} ${await res.text()}`);
+  return ((await res.json()) as { id: string }).id;
 }
 
 /**
- * Tao (idempotent) 2 task seed cho cac ca tuong tac:
- *  - PW-TASK-001  : phong IT, gan cho empIt (de employee.IT nhin thay), status 2 (Da phan cong) -> TB-08, TD-04/05/08/09/10/11/13.
- *  - PW-TASK-CLOSED: di het workflow den 'Da dong' (status 6) -> TD-14.
- * Goi trong test.beforeAll(async ({ request }) => { await ensureSeedTasks(request); }).
- * Tra ve id (hoac null neu that bai, de test fail ro rang thay vi skip im lang).
+ * Fresh seed tasks for the board and detail cases; the ones of earlier cases are archived first.
+ *  - PW-TASK-001: IT, given to empIt, watched by watcher, "assigned".
+ *  - PW-TASK-CLOSED: walked to "closed" (TD-14).
+ *  - PW-TASK-ARCHIVE: archived by TD-12.
  */
-export async function ensureSeedTasks(
-  request: APIRequestContext
-): Promise<{ task001Id: string | null; closedId: string | null; archiveId: string | null }> {
-  const admin = await loginViaApi(request, ACCOUNTS.admin.email, ACCOUNTS.admin.pwd);
-  const empIt = await loginViaApi(request, ACCOUNTS.empIt.email, ACCOUNTS.empIt.pwd);
-  const empItId = (empIt.user as { id?: string }).id ?? null;
-  const watcher = await loginViaApi(request, ACCOUNTS.watcher.email, ACCOUNTS.watcher.pwd);
-  const watcherId = (watcher.user as { id?: string }).id ?? null;
+export async function ensureSeedTasks(request: APIRequestContext): Promise<{ task001Id: string; closedId: string; archiveId: string }> {
+  for (const prefix of ['PW-TASK-001', 'PW-TASK-CLOSED', 'PW-TASK-ARCHIVE']) {
+    const old = (await (await apiAs(request, 'admin', 'get', `/tasks?pageSize=100&search=${prefix}`)).json()) as { items: Array<{ id: string }> };
+    for (const task of old.items) await apiAs(request, 'admin', 'post', `/tasks/${task.id}/archive`);
+  }
+  const task001Id = await createTask(request, 'PW-TASK-001 (seed e2e)', { watcherIds: [await userId(request, 'watcher')] });
+  const closedId = await createTask(request, 'PW-TASK-CLOSED (seed e2e)');
+  for (const statusId of [3, 5, 6]) {
+    const res = await apiAs(request, 'admin', 'post', `/tasks/${closedId}/status`, { statusId });
+    if (!res.ok()) throw new Error(`Seed: PW-TASK-CLOSED stopped before status ${statusId}: ${res.status()}`);
+  }
+  return { task001Id, closedId, archiveId: await createTask(request, 'PW-TASK-ARCHIVE (seed e2e)') };
+}
 
-  const depRes = await authedGet(request, admin.accessToken, '/departments');
-  const deps = depRes.ok() ? ((await depRes.json()) as Array<{ id: number; code?: string }>) : [];
-  const itDeptId = deps.find((d) => (d.code || '').toUpperCase() === 'IT')?.id ?? 1;
-
-  const findByPrefix = async (prefix: string): Promise<{ id: string; statusId: number; revision: number; title: string } | null> => {
-    const r = await authedGet(request, admin.accessToken, `/tasks?page=1&pageSize=10&search=${encodeURIComponent(prefix)}`);
-    if (!r.ok()) return null;
-    const j = (await r.json()) as { items?: Array<{ id: string; title: string; statusId: number; revision: number }> };
-    const found = j.items?.find((t) => (t.title || '').startsWith(prefix));
-    return found ? { id: found.id, statusId: found.statusId, revision: found.revision, title: found.title } : null;
+/** Sends a request from IT (empIt) to HR and walks it to the wanted status as the HR manager. */
+export async function createRequest(request: APIRequestContext, title: string, status: 'new' | 'received' | 'processing' | 'done' = 'new', extra: object = {}): Promise<string> {
+  const must = async (res: Promise<import('@playwright/test').APIResponse>) => {
+    const done = await res;
+    if (!done.ok()) throw new Error(`Seed: request "${title}" answered ${done.status()} ${await done.text()}`);
+    return done;
   };
-
-  // PW-TASK-001 (IT, assigned to empIt, watched by watcher, status 2 - Assigned)
-  let t001 = await findByPrefix('PW-TASK-001');
-  let task001Id: string | null = null;
-  if (!t001 || t001.statusId !== 2 || t001.title !== 'PW-TASK-001 (seed e2e)') {
-    if (t001) {
-      await authedPut(request, admin.accessToken, `/tasks/${t001.id}`, {
-        title: `PW-OLD-${Date.now().toString().slice(-4)}`,
-        departmentId: itDeptId,
-        statusId: t001.statusId,
-        expectedRevision: t001.revision,
-        progress: 0
-      });
-    }
-    const c = await authedPost(request, admin.accessToken, '/tasks', {
-      title: 'PW-TASK-001 (seed e2e)',
-      departmentId: itDeptId,
-      projectId: 'ff509987-d181-4027-81a2-cbf279bde178',
-      assigneeId: empItId,
-      watcherIds: watcherId ? [watcherId] : [],
-      taskType: 'feature',
-      priorityId: 2,
-      dueDate: '2026-12-31'
-    });
-    task001Id = c.ok() ? ((await c.json()) as { id: string }).id : null;
-  } else {
-    task001Id = t001.id;
-    // Ensure watcher is assigned
-    if (watcherId) {
-      await authedPut(request, admin.accessToken, `/tasks/${task001Id}`, {
-        title: t001.title,
-        departmentId: itDeptId,
-        projectId: 'ff509987-d181-4027-81a2-cbf279bde178',
-        statusId: 2,
-        expectedRevision: t001.revision,
-        assigneeId: empItId,
-        taskType: 'feature',
-        priorityId: 2,
-        dueDate: '2026-12-31',
-        watcherIds: [watcherId],
-        progress: 0
-      });
-    }
-  }
-
-  // PW-TASK-CLOSED (created as assigned; walk in_progress->completed->closed = 3,5,6)
-  let tClosed = await findByPrefix('PW-TASK-CLOSED');
-  let closedId: string | null = null;
-  if (!tClosed || tClosed.statusId !== 6) {
-    const c = await authedPost(request, admin.accessToken, '/tasks', {
-      title: 'PW-TASK-CLOSED (seed e2e)',
-      departmentId: itDeptId,
-      assigneeId: empItId,
-      taskType: 'feature',
-      priorityId: 2,
-      dueDate: '2026-12-31'
-    });
-    closedId = c.ok() ? ((await c.json()) as { id: string }).id : null;
-    if (closedId) {
-      for (const statusId of [3, 5, 6]) {
-        const r = await authedPost(request, admin.accessToken, `/tasks/${closedId}/status`, { statusId });
-        if (!r.ok()) { console.warn(`[seed] PW-TASK-CLOSED dung o status ${statusId}: ${r.status()}`); break; }
-      }
-    }
-  } else {
-    closedId = tClosed.id;
-  }
-
-  // PW-TASK-ARCHIVE (IT, de ACTIVE - TD-12 se tu archive). Neu run truoc da archive, list khong thay -> tao moi.
-  let archiveId: string | null = null;
-  const tArch = await findByPrefix('PW-TASK-ARCHIVE');
-  if (tArch) {
-    archiveId = tArch.id;
-  } else {
-    const c = await authedPost(request, admin.accessToken, '/tasks', {
-      title: 'PW-TASK-ARCHIVE (seed e2e)',
-      departmentId: itDeptId,
-      assigneeId: empItId,
-      taskType: 'feature',
-      priorityId: 2,
-      dueDate: '2026-12-31'
-    });
-    archiveId = c.ok() ? ((await c.json()) as { id: string }).id : null;
-  }
-
-  return { task001Id, closedId, archiveId };
+  const created = await must(apiAs(request, 'empIt', 'post', '/inter-department-requests', {
+    type: 'recruitment', title, description: 'Phiếu kiểm thử', requesterDepartmentId: await departmentId(request, 'IT'),
+    targetDepartmentId: await departmentId(request, 'HR'), priority: 'medium', dueDate: dueIn(7), formValues: {}, note: null, ...extra
+  }));
+  const { id } = (await created.json()) as { id: string };
+  if (status === 'new') return id;
+  await must(apiAs(request, 'mgrHr', 'post', `/inter-department-requests/${id}/acknowledge`));
+  if (status === 'received') return id;
+  await must(apiAs(request, 'mgrHr', 'post', `/inter-department-requests/${id}/assign-owner`, { ownerId: await userId(request, 'empHr') }));
+  if (status === 'done') await must(apiAs(request, 'mgrHr', 'post', `/inter-department-requests/${id}/status`, { status: 'done' }));
+  return id;
 }
 
 /**
@@ -277,7 +235,7 @@ export async function ensureSeedDepartments(
         title: 'PW-TASK-BUSY (seed e2e)',
         departmentId: busyDeptId,
         priorityId: 2,
-        dueDate: '2026-12-31'
+        dueDate: dueIn(14)
       });
     }
   }
@@ -323,7 +281,7 @@ export async function seedFreshSubtaskTask(
     assigneeId: empItId,
     taskType: 'feature',
     priorityId: 2,
-    dueDate: '2026-12-31'
+    dueDate: dueIn(14)
   });
   const id = c.ok() ? ((await c.json()) as { id: string }).id : null;
   return { id, title };

@@ -57,9 +57,8 @@ Cập nhật: **30/12/2026**. Người mới vào dự án nên đọc trang nà
 
 Thứ tự đề xuất, có thể đổi:
 
-1. Chạy lại bộ Playwright đầy đủ trên cơ sở dữ liệu riêng.
-2. Quay video giới thiệu.
-3. Đưa app lên mạng, nếu cần cho người khác dùng thử.
+1. Quay video giới thiệu.
+2. Đưa app lên mạng, nếu cần cho người khác dùng thử.
 
 **Đã cân nhắc và không làm:** sprint, story point và burndown (không hợp với công việc văn phòng); tự tạo cột và quy trình riêng (đụng vào phân quyền, nhắc hạn và số liệu hiện có).
 
@@ -69,7 +68,7 @@ Thứ tự đề xuất, có thể đổi:
 - **Quyền do máy chủ quyết định.** Giao diện chỉ ẩn những gì máy chủ sẽ từ chối. Mọi số liệu dùng chung `PostgresTaskQueries.ScopeSql` và `TaskMetricSql`; không viết định nghĩa "trễ hạn" thứ hai.
 - **Ngày tính theo giờ Việt Nam**, dùng `BusinessDate`.
 - **Đừng đọc signal khi gọi API bên trong `effect()`** của Angular nếu không bọc `untracked()`: trang sẽ tải lại không dừng. Lỗi này đã xảy ra một lần.
-- **Test:** `pwsh scripts/Test-Integration.ps1 -Browser` cho máy chủ, `npm test` cho giao diện. Tắt API trước khi build lại trên Windows.
+- **Test:** `pwsh scripts/Test-Integration.ps1 -Browser` cho máy chủ, `npm test` cho giao diện, `pwsh scripts/Test-Playwright.ps1` cho cả app trên trình duyệt. Tắt API trước khi build lại trên Windows.
 - **Dữ liệu demo:** [reset-demo-data.sql](../scripts/demo-data/reset-demo-data.sql) xóa dữ liệu nghiệp vụ hiện có, đọc kỹ đầu file.
 
 ## Nợ kỹ thuật
@@ -78,14 +77,14 @@ Thứ tự đề xuất, có thể đổi:
 - Yêu cầu liên phòng chưa có cột "thời điểm hoàn tất", nên thời gian trễ của phiếu đã xong nhưng chưa đóng tính theo lần cập nhật cuối.
 - Nhắc hạn và công việc lặp lại chỉ chạy khi API đang bật. Bật lại thì công việc lặp chỉ tạo bù kỳ gần nhất.
 - Khi một kỳ lặp không tạo được việc, app chỉ báo trên trang mẫu, chưa gửi thông báo.
-- Bộ test Playwright trên Supabase thật chạy đầy đủ lần cuối ngày 14/12/2026, trước nhiều thay đổi giao diện. Cần chạy lại trên một cơ sở dữ liệu riêng cho QA, vì nó tạo dữ liệu rác.
+- Bộ Playwright (103 ca) chạy đủ và đạt ngày 31/12/2026 trên môi trường dùng xong bỏ, với phần đăng nhập và lưu tệp của Supabase được giả lập. Bộ này chạy bằng tay, chưa nằm trong CI.
 - Mỗi lần gọi Supabase từ máy cá nhân thường mất khoảng 0,5–2 giây, đôi khi lâu hơn.
 - Lọc ngày ở nhật ký hệ thống tính theo giờ UTC, lệch 7 tiếng so với giờ Việt Nam.
 - Tín hiệu cập nhật bảng gửi tới mọi người đang mở app. Nếu có rất nhiều người dùng, nên chia theo phòng ban.
 - Sau khi đổi mật khẩu hoặc chuyển phòng ban, mã truy cập đã cấp vẫn dùng được cho tới khi hết hạn (mặc định 60 phút).
 - App nhắc nhưng chưa bắt buộc đổi mật khẩu tạm.
 - Chưa đo tải khi nhiều người dùng cùng lúc.
-- Màn quản lý người dùng, phòng ban và đăng nhập chưa có test giao diện riêng.
+- Màn quản lý người dùng, phòng ban và đăng nhập chỉ được kiểm bằng Playwright, chưa có test riêng cho từng component.
 - Vài file rỗng còn lại từ khung ban đầu: `role.guard.ts`, `company.service.ts`, `team.service.ts`, `priority-color.pipe.ts`.
 
 ## Cách giữ trang này đúng

@@ -48,3 +48,6 @@ Route `/inter-department-requests`. Màn hình lấy dữ liệu theo đúng tà
   - Thao tác: Mở "Cập nhật trạng thái", để người khác đổi trạng thái phiếu, rồi bấm "Lưu trạng thái" (hoặc ngắt mạng trước khi lưu).
   - Kết quả mong đợi: Hộp thoại vẫn mở, hiện "Chưa lưu…" hoặc "Chưa xác nhận được…"; không có thông báo thành công; nội dung đã gõ còn nguyên.
   - Tự động: `BrowserTaskTests` và `inter-department-request.component.spec.ts`.
+- [ ] **TC-UI-IDR-10 — Người gửi sửa rồi rút phiếu** · P1
+  - Thao tác: Người gửi sửa mô tả của phiếu mới, rồi rút phiếu; xem một phiếu đã được tiếp nhận.
+  - Kết quả mong đợi: Phiếu chuyển sang "Đã rút" và bên nhận không tiếp nhận được nữa; phiếu đã tiếp nhận thì không sửa được nhưng vẫn rút được.

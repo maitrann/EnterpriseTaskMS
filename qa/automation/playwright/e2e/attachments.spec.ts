@@ -40,7 +40,7 @@ test.describe.serial('Secure task attachments', () => {
     await loginAs(page, 'admin'); await open(page);
     const area = page.locator('app-task-attachments');
     await area.locator('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer: bytes });
-    const saved = page.waitForResponse(r => r.url() === url() && r.request().method() === 'POST');
+    const saved = page.waitForResponse(r => r.url().endsWith(`/tasks/${task.id}/attachments`) && r.request().method() === 'POST');
     await area.getByRole('button', { name: 'Tải lên', exact: true }).click();
     await expect(area.getByRole('progressbar')).toBeVisible();
     const response = await saved; expect(response.status()).toBe(201);

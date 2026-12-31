@@ -53,8 +53,8 @@ Mở từ `/tasks`: bấm thẻ → **drawer chi tiết**; nút "Tạo công vi�
 
 - [ ] **TC-UI-TD-09 — Employee không chuyển người** · P1
   - Tài khoản: `qa.employee.it`
-  - Thao tác: Thử "Chuyển người xử lý".
-  - Kết quả mong đợi: Bị từ chối (hiện lỗi 403 / không thực hiện được). Ghi nhận cách UI báo.
+  - Thao tác: Mở một công việc được giao cho mình; gọi thẳng API chuyển người.
+  - Kết quả mong đợi: Không có ô "Chuyển xử lý"; API trả 403.
   - Evidence: `TC-UI-TD-09.png`
 
 - [ ] **TC-UI-TD-10 — Nhiệm vụ con + tiến độ cha** · P1
