@@ -41,7 +41,7 @@
             @if (!row.canDownload) { <small>Chưa có nội dung lưu trữ cho tệp cũ này.</small> }
           </div>
           <button type="button" class="icon" aria-label="Tải xuống" title="Tải xuống" [disabled]="!!busyId() || !row.canDownload" (click)="download(row)"><i class="pi" [class.pi-download]="busyId() !== row.id" [class.pi-spinner]="busyId() === row.id" [class.pi-spin]="busyId() === row.id" aria-hidden="true"></i></button>
-          @if (data.canDelete && row.canDownload) {
+          @if (row.canDelete) {
             <button type="button" class="icon danger" aria-label="Xóa" title="Xóa" [disabled]="!!busyId()" (click)="pendingDelete.set(row)"><i class="pi pi-trash" aria-hidden="true"></i></button>
           }
           @if (pendingDelete()?.id === row.id) {

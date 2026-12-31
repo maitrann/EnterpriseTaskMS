@@ -79,6 +79,11 @@ public sealed class UserAccountTests(PostgresFixture postgres)
         var here = await SignInAsync(person, "moi@test.invalid", "matkhau-dau");
         var elsewhere = await SignInAsync(person, "moi@test.invalid", "matkhau-dau");
         person.DefaultRequestHeaders.Authorization = new("Bearer", here.Access);
+        // The temporary password opens nothing but the way to replace it.
+        async Task<bool> MustChangeAsync() => JsonDocument.Parse(await person.GetStringAsync("/api/auth/me")).RootElement.GetProperty("mustChangePassword").GetBoolean();
+        Assert.True(await MustChangeAsync());
+        foreach (var path in new[] { "/api/tasks", "/api/projects", "/api/notifications", "/api/inter-department-requests" })
+            await RefusedAsync("MustChangePassword", await person.GetAsync(path), HttpStatusCode.Forbidden);
         Task<HttpResponseMessage> ChangeAsync(string current, string next) => person.PostAsJsonAsync("/api/auth/password", new { currentPassword = current, newPassword = next, refreshToken = here.Refresh });
         await RefusedAsync("WrongPassword", await ChangeAsync("sai-mat-khau", "matkhau-moi"));
         await RefusedAsync("SamePassword", await ChangeAsync("matkhau-dau", "matkhau-dau"));
@@ -87,6 +92,9 @@ public sealed class UserAccountTests(PostgresFixture postgres)
         Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT count(*) FROM auth_refresh_sessions WHERE user_id='{id}' AND revoked_at IS NULL"));
         identity.Next = IdentityOutcome.Done;
         Assert.Equal(HttpStatusCode.NoContent, (await ChangeAsync("matkhau-dau", "matkhau-moi")).StatusCode);
+
+        Assert.False(await MustChangeAsync());
+        Assert.Equal(HttpStatusCode.OK, (await person.GetAsync("/api/tasks")).StatusCode);
 
         // This session goes on; the other one, and the old password, no longer work.
         Assert.Equal(HttpStatusCode.OK, (await person.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = here.Refresh })).StatusCode);
@@ -138,6 +146,9 @@ public sealed class UserAccountTests(PostgresFixture postgres)
         await SessionAsync();
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/users/{TestDatabase.Employee}/password", new { newPassword = "tam-thoi-123" })).StatusCode);
         Assert.Equal((0L, "tam-thoi-123"), (await OpenAsync(), identity.Passwords[TestDatabase.Employee]));
+        using (var reset = factory.CreateApiClient(TestDatabase.Employee, "employee", hr))
+            await RefusedAsync("MustChangePassword", await reset.GetAsync("/api/tasks"), HttpStatusCode.Forbidden);
+        await db.ExecuteAsync("UPDATE profiles SET must_change_password = FALSE");
         await RefusedAsync("OwnAccount", await admin.PostAsJsonAsync($"/api/users/{TestDatabase.Admin}/password", new { newPassword = "tam-thoi-123" }));
         using var employee = factory.CreateApiClient(TestDatabase.Employee, "employee", hr);
         Assert.Equal(HttpStatusCode.Forbidden, (await employee.PostAsJsonAsync($"/api/users/{TestDatabase.Owner}/password", new { newPassword = "tam-thoi-123" })).StatusCode);

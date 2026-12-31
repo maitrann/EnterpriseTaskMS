@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/guards/auth.guard';
+import { authGuard, firstPasswordGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -11,6 +11,12 @@ export const routes: Routes = [
     path: 'forgot-password',
     loadComponent: () =>
       import('./features/auth/forgot-password.component').then((m) => m.ForgotPasswordComponent)
+  },
+  {
+    path: 'first-password',
+    canActivate: [firstPasswordGuard],
+    loadComponent: () =>
+      import('./features/auth/first-password.component').then((m) => m.FirstPasswordComponent)
   },
   {
     path: '', canActivate: [authGuard],

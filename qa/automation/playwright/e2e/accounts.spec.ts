@@ -34,9 +34,10 @@ test.describe('TC-UI-ACCOUNTS', () => {
 
     const context = await browser.newContext(), user = await context.newPage();
     await signIn(user, email, temporary);
-    await expect(user).toHaveURL(/\/dashboard/);
-    await user.locator('.user-card').click();
-    await user.getByRole('button', { name: 'Đổi mật khẩu' }).click();
+    // Nothing else opens before the temporary password is replaced.
+    await expect(user).toHaveURL(/\/first-password/);
+    await user.goto('/tasks');
+    await expect(user).toHaveURL(/\/first-password/);
     const change = user.locator('app-change-password');
     const fill = async (current: string) => { await user.fill('#password-current', current); await user.fill('#password-next', own); await user.fill('#password-again', own); };
     await fill('sai-mat-khau');
@@ -44,8 +45,15 @@ test.describe('TC-UI-ACCOUNTS', () => {
     await expect(change.getByRole('alert')).toContainText('Mật khẩu hiện tại chưa đúng.');
     await fill(temporary);
     await change.locator('button[type=submit]').click();
-    await expect(change.getByRole('status')).toContainText('Đã đổi mật khẩu.');
+    await expect(user).toHaveURL(/\/dashboard/);
+    await expect(user.locator('.kpi-grid strong').first()).toBeVisible();
     await shot(user, 'TC-UI-ACC-01');
+    // Later changes start from the user menu.
+    await user.locator('.user-card').click();
+    await user.getByRole('button', { name: 'Đổi mật khẩu' }).click();
+    await user.fill('#password-current', own); await user.fill('#password-next', own + 'x'); await user.fill('#password-again', own + 'x');
+    await change.locator('button[type=submit]').click();
+    await expect(change.getByRole('status')).toContainText('Đã đổi mật khẩu.');
     await context.close();
 
     // The administrator sets a new one; the person's own no longer works.
@@ -56,10 +64,10 @@ test.describe('TC-UI-ACCOUNTS', () => {
     await form.getByRole('button', { name: 'Đặt mật khẩu' }).click();
     await expect(form).toHaveCount(0);
     const again = await (await browser.newContext()).newPage();
-    await signIn(again, email, own);
+    await signIn(again, email, own + 'x');
     await expect(again.locator('.error-box')).toBeVisible();
     await signIn(again, email, reset);
-    await expect(again).toHaveURL(/\/dashboard/);
+    await expect(again).toHaveURL(/\/first-password/);
     await again.context().close();
   });
 

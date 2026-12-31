@@ -7,7 +7,7 @@ import { AttachmentService } from '../../../../core/services/attachment.service'
 import { Attachment, AttachmentPage } from '../../../../core/models/attachment.model';
 
 const row: Attachment = { id: 'file-a', taskId: 'task-a', fileName: '<img src=x onerror=alert(1)>.txt', fileSize: 100,
-  contentType: 'text/plain', uploadedBy: 'actor', uploaderName: 'Nguyễn An', createdAt: '2026-11-07T08:00:00Z', status: 'available', canDownload: true };
+  contentType: 'text/plain', uploadedBy: 'actor', uploaderName: 'Nguyễn An', createdAt: '2026-11-07T08:00:00Z', status: 'available', canDownload: true, canDelete: true };
 const page: AttachmentPage = { items: [row], total: 1, page: 1, pageSize: 25, canUpload: true, canDelete: true, maxBytes: 10485760, allowedExtensions: ['.pdf', '.txt'] };
 
 describe('Secure task attachments', () => {
@@ -28,7 +28,7 @@ describe('Secure task attachments', () => {
     expect(el.textContent).toContain('Nguyễn An'); expect(el.textContent).toContain('07/11/2026');
     const c = f.componentInstance; await c.confirmDelete(); expect(api.delete).not.toHaveBeenCalled();
     c.pendingDelete.set(row); api.delete.mockResolvedValue(undefined); await c.confirmDelete();
-    expect(api.delete).toHaveBeenCalledWith('task-a', 'file-a'); expect(c.notice()).toBe('Đã xóa tệp.');
+    expect(api.delete).toHaveBeenCalledWith('task-a', 'file-a', 'tasks'); expect(c.notice()).toBe('Đã xóa tệp.');
   });
   it('rejects oversize/unsupported/empty files locally without sending bytes', async () => {
     const c = (await setup()).componentInstance;

@@ -67,7 +67,8 @@ public sealed record AuditLogQuery
     {
         var to = To ?? DateTimeOffset.UtcNow;
         var from = From ?? to.AddDays(-30);
-        return (from, to);
+        // PostgreSQL takes instants in UTC only; callers send the day of their own time zone.
+        return (from.ToUniversalTime(), to.ToUniversalTime());
     }
 }
 

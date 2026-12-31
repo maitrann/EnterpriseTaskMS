@@ -64,6 +64,26 @@ export class AuthService {
     return this.isLoggedIn();
   }
 
+  /** The temporary password was replaced: the application opens. */
+  passwordChanged() {
+    this.setMustChangePassword(false);
+    return this.router.navigate(['/dashboard']);
+  }
+
+  /** The server refused a request because the password is temporary, for example after a reset while signed in. */
+  requirePasswordChange() {
+    if (this.user()?.mustChangePassword) return;
+    this.setMustChangePassword(true);
+    void this.router.navigate(['/first-password']);
+  }
+
+  private setMustChangePassword(mustChangePassword: boolean) {
+    const user = this.user();
+    if (!user) return;
+    this.user.set({ ...user, mustChangePassword });
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(this.user()));
+  }
+
   isAdmin() {
     return this.hasRoleCode('admin') || (this.user()?.role?.toLowerCase() ?? '').includes('admin');
   }

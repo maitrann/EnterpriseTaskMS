@@ -1,4 +1,5 @@
 using EnterpriseTask.Api.Auth;
+using EnterpriseTask.Api.Middleware;
 using EnterpriseTask.Application.Auth;
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Infrastructure;
@@ -72,12 +73,17 @@ builder.Services
                 }
 
                 var validator = context.HttpContext.RequestServices.GetRequiredService<IUserSessionValidator>();
-                if (!await validator.IsValidAsync(
+                var state = await validator.CheckAsync(
                     userId,
                     ClaimsPrincipalScopeReader.GetRoleCodes(context.Principal!),
-                    context.HttpContext.RequestAborted))
+                    context.HttpContext.RequestAborted);
+                if (state == UserSessionState.Invalid)
                 {
                     context.Fail("The authenticated user session is no longer valid.");
+                }
+                else if (state == UserSessionState.MustChangePassword)
+                {
+                    context.Principal!.AddIdentity(new([new(TemporaryPasswordMiddleware.ClaimType, "true")]));
                 }
             }
         };
@@ -199,6 +205,7 @@ app.UseCors("Frontend");
 app.UseMiddleware<EnterpriseTask.Api.Middleware.AuditRequestMiddleware>();
 
 app.UseAuthentication();
+app.UseMiddleware<TemporaryPasswordMiddleware>();
 // After authentication, because the mutation limit is counted per user.
 app.UseRateLimiter();
 app.UseAuthorization();

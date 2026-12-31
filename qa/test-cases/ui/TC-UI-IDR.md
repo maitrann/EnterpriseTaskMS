@@ -51,3 +51,6 @@ Route `/inter-department-requests`. Màn hình lấy dữ liệu theo đúng tà
 - [ ] **TC-UI-IDR-10 — Người gửi sửa rồi rút phiếu** · P1
   - Thao tác: Người gửi sửa mô tả của phiếu mới, rồi rút phiếu; xem một phiếu đã được tiếp nhận.
   - Kết quả mong đợi: Phiếu chuyển sang "Đã rút" và bên nhận không tiếp nhận được nữa; phiếu đã tiếp nhận thì không sửa được nhưng vẫn rút được.
+- [ ] **TC-UI-IDR-11 — Tệp đính kèm của phiếu** · P1
+  - Thao tác: Người gửi tạo phiếu kèm tệp; bên nhận mở phiếu và tải tệp; người gửi rút phiếu.
+  - Kết quả mong đợi: Bên nhận tải được đúng nội dung nhưng không xóa được tệp của bên gửi; phiếu đã rút thì vẫn xem được tệp nhưng không thêm được nữa.

@@ -77,8 +77,8 @@ export class AdminAuditComponent {
     try {
       const result = await this.audit.auditLogs({
         action: this.action, entityName: this.entityName, entityId: this.entityId, actorId: this.actorId,
-        from: this.fromDate ? `${this.fromDate}T00:00:00Z` : undefined,
-        to: this.toDate ? `${this.toDate}T23:59:59Z` : undefined,
+        from: this.fromDate ? vietnamInstant(this.fromDate, '00:00:00.000') : undefined,
+        to: this.toDate ? vietnamInstant(this.toDate, '23:59:59.999') : undefined,
         page: this.page(), pageSize: this.pageSize()
       });
       this.rows.set(result.items);
@@ -91,6 +91,11 @@ export class AdminAuditComponent {
       this.loading.set(false);
     }
   }
+}
+
+/** The log is read by the Vietnamese calendar (UTC+7), like every deadline. */
+function vietnamInstant(day: string, time: string): string {
+  return new Date(`${day}T${time}+07:00`).toISOString();
 }
 
 export function messageFor(error: unknown): string {

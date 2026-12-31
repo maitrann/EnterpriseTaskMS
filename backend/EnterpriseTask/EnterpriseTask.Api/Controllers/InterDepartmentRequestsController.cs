@@ -1,5 +1,6 @@
 using EnterpriseTask.Application.Common;
 using EnterpriseTask.Application.InterDepartmentRequests;
+using EnterpriseTask.Application.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -96,6 +97,27 @@ public sealed class InterDepartmentRequestsController(
     {
         return ToActionResult(await requestCommands.CloseAsync(currentUser.GetRequiredScope(), id, cancellationToken));
     }
+
+    [HttpGet("{id:guid}/attachments")]
+    public Task<ActionResult> GetAttachments(Guid id, [FromQuery] TaskAttachmentPageQuery query, [FromServices] ITaskAttachmentService attachments, CancellationToken token)
+        => this.ListAttachmentsAsync(AttachmentOwner.OfRequest(id), query, attachments, token);
+
+    [HttpPost("{id:guid}/attachments")]
+    [Consumes("multipart/form-data")]
+    [StreamingMultipart]
+    [EnableRateLimiting("AttachmentUpload")]
+    [RequestSizeLimit(AttachmentEndpoints.RequestLimit)]
+    public Task<ActionResult> UploadAttachment(Guid id, [FromServices] ITaskAttachmentService attachments, [FromServices] AttachmentLimits limits, CancellationToken token)
+        => this.UploadAttachmentAsync(AttachmentOwner.OfRequest(id), nameof(GetAttachments), attachments, limits, token);
+
+    [HttpGet("{id:guid}/attachments/{attachmentId:guid}/download")]
+    public Task<ActionResult> DownloadAttachment(Guid id, Guid attachmentId, [FromServices] ITaskAttachmentService attachments, CancellationToken token)
+        => this.DownloadAttachmentAsync(AttachmentOwner.OfRequest(id), attachmentId, attachments, token);
+
+    [HttpDelete("{id:guid}/attachments/{attachmentId:guid}")]
+    [EnableRateLimiting("ApiMutation")]
+    public Task<ActionResult> DeleteAttachment(Guid id, Guid attachmentId, [FromServices] ITaskAttachmentService attachments, CancellationToken token)
+        => this.DeleteAttachmentAsync(AttachmentOwner.OfRequest(id), attachmentId, attachments, token);
 
     private IActionResult ToActionResult(InterDepartmentRequestCommandResult result)
     {

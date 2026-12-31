@@ -252,12 +252,13 @@ public sealed class JwtAuthService(ApplicationDbContext dbContext, IConfiguratio
                    p.avatar_url,
                    p.department_id,
                    p.is_active,
-                   p.created_at
+                   p.created_at,
+                   p.must_change_password
             FROM profiles p
             LEFT JOIN user_roles ur ON ur.user_id = p.id
             LEFT JOIN roles r ON r.id = ur.role_id
             {{whereClause}}
-            GROUP BY p.id, p.employee_code, p.email, p.full_name, p.avatar_url, p.department_id, p.is_active, p.created_at
+            GROUP BY p.id, p.employee_code, p.email, p.full_name, p.avatar_url, p.department_id, p.is_active, p.created_at, p.must_change_password
             LIMIT 1;
             """;
     }
@@ -274,7 +275,8 @@ public sealed class JwtAuthService(ApplicationDbContext dbContext, IConfiguratio
             reader.GetNullableInt64("department_id"),
             reader.GetBooleanValue("is_active"),
             reader.GetDateTimeOffsetValue("created_at"),
-            reader.GetStringValue("role_codes"));
+            reader.GetStringValue("role_codes"),
+            reader.GetBooleanValue("must_change_password"));
     }
 
     private static RefreshSessionRow MapRefreshSessionRow(System.Data.Common.DbDataReader reader)
@@ -299,7 +301,8 @@ public sealed class JwtAuthService(ApplicationDbContext dbContext, IConfiguratio
             user.AvatarUrl,
             user.DepartmentId,
             user.IsActive,
-            user.CreatedAt);
+            user.CreatedAt,
+            user.MustChangePassword);
     }
 
     private sealed record UserLoginRow(
@@ -312,7 +315,8 @@ public sealed class JwtAuthService(ApplicationDbContext dbContext, IConfiguratio
         long? DepartmentId,
         bool IsActive,
         DateTimeOffset CreatedAt,
-        string RoleCodes);
+        string RoleCodes,
+        bool MustChangePassword);
 
     private sealed record RefreshSessionRow(
         Guid Id,

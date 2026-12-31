@@ -1,4 +1,4 @@
-<div class="modal-backdrop" [appDialog]="[draft(), noteFields.tag()]" #dialog="appDialog" [dialogBusy]="saving" (dismiss)="close.emit()">
+<div class="modal-backdrop" [appDialog]="[draft(), noteFields.tag(), fileNames()]" #dialog="appDialog" [dialogBusy]="saving" (dismiss)="close.emit()">
   <section class="modal">
     <header class="modal-header">
       <div class="header-copy">
@@ -228,11 +228,11 @@
       <section class="form-section surface-card-muted">
         <div class="section-head">
           <h4>Đính kèm và gắn thẻ</h4>
-          <p>Thêm thẻ để dễ tìm kiếm và phân loại công việc.</p>
+          <p>Gửi kèm tài liệu và thêm thẻ để dễ tìm kiếm.</p>
         </div>
 
         <div class="field-grid">
-          <div class="field-stack"><span class="field-label">Tệp đính kèm</span><p>Chưa hỗ trợ tải tệp khi tạo công việc.</p></div>
+          <div class="field-stack"><span class="field-label">Tệp đính kèm</span><app-file-picker [(files)]="files" hint="Tệp được tải lên ngay sau khi tạo." /></div>
 
           <div class="field-stack">
             <label class="field-label" for="tag-name">Thẻ</label>
@@ -242,9 +242,9 @@
                 class="text-field"
                 [ngModel]="noteFields.tag()"
                 (ngModelChange)="noteFields.tag.set($event)"
-                (keyup.enter)="addToken('tags', 'tag')"
+                (keyup.enter)="addTag()"
                 placeholder="Ví dụ: Báo cáo tuần" />
-              <button class="ui-button-ghost" type="button" (click)="addToken('tags', 'tag')">Thêm thẻ</button>
+              <button class="ui-button-ghost" type="button" (click)="addTag()">Thêm thẻ</button>
             </div>
 
             <div class="token-list" *ngIf="draft().tags.length">
@@ -252,7 +252,7 @@
                 class="token-chip token-chip-tag"
                 type="button"
                 *ngFor="let tag of draft().tags"
-                (click)="removeToken('tags', tag)">
+                (click)="removeTag(tag)">
                 {{ tag }} <span>x</span>
               </button>
             </div>
@@ -268,7 +268,7 @@
       <div class="footer-actions">
         <button class="ui-button-ghost" type="button" (click)="dialog.requestClose()">Đóng</button>
         <button class="ui-button-primary" type="button" [disabled]="saving || !!validationMessage()" [attr.aria-busy]="saving || null" (click)="createTask()">
-          {{ saving ? 'Đang lưu...' : 'Tạo công việc' }}
+          {{ saving ? (files().length ? 'Đang lưu và tải tệp...' : 'Đang lưu...') : 'Tạo công việc' }}
         </button>
       </div>
     </footer>

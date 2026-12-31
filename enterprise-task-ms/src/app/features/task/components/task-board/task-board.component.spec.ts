@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AttachmentService } from '../../../../core/services/attachment.service';
 import { TaskService } from '../../../../core/services/task.service';
 import { ProjectService } from '../../../../core/services/project.service';
 import { Task } from '../../../../core/models/task.model';
@@ -13,6 +14,8 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { RealtimeNotificationService } from '../../../../core/services/realtime-notification.service';
 
 const task: Task = { id: 'id', code: 'CV', title: 'Bản nháp', progress: 0, createdAt: new Date() };
+const uploadAll = vi.fn();
+
 describe('TaskBoard edit lifecycle', () => {
   let board: TaskBoardComponent;
   const updateTask = vi.fn();
@@ -33,6 +36,7 @@ describe('TaskBoard edit lifecycle', () => {
       { provide: RealtimeNotificationService, useValue: { tasksChanged$ } },
       { provide: TaskBoardSettingsService, useValue: settings },
       { provide: TaskTemplateService, useValue: { list: vi.fn().mockResolvedValue([]) } },
+      { provide: AttachmentService, useValue: { uploadAll } },
       { provide: ProjectService, useValue: { getProjectOptions: () => [] } }
     ] }).overrideComponent(TaskBoardComponent, { set: { template: '', imports: [] } });
     board = TestBed.createComponent(TaskBoardComponent).componentInstance;
@@ -162,5 +166,16 @@ describe('TaskBoard edit lifecycle', () => {
     expect(board.editingTask()).toBeNull(); expect(board.selectedTask()).toEqual(saved);
     expect(board.transitionMessage()).toBe('Đã lưu thay đổi.');
     expect(board.transitionOk()).toBe(true);
+  });
+
+  it('says which files did not arrive without presenting the saved task as a failure', async () => {
+    const board = TestBed.createComponent(TaskBoardComponent).componentInstance;
+    const createTask = vi.fn().mockResolvedValue({ success: true, task: { id: 'new' } });
+    Object.assign(TestBed.inject(TaskService), { createTask });
+    const input = { title: 'Có tệp', watcherIds: [], tags: [], files: [new File(['a'], 'a.pdf'), new File(['b'], 'b.pdf')] };
+    uploadAll.mockResolvedValueOnce(['b.pdf']); await board.createTask(input);
+    expect(uploadAll).toHaveBeenCalledWith('new', input.files); expect(board.isCreateModalOpen()).toBe(false); expect(board.createError()).toBe('');
+    expect(board.transitionMessage()).toContain('Đã tạo công việc, nhưng chưa tải lên được b.pdf'); expect(board.transitionOk()).toBe(false);
+    uploadAll.mockResolvedValueOnce([]); await board.createTask(input); expect(board.transitionOk()).toBe(true);
   });
 });

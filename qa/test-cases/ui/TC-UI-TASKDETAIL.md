@@ -7,7 +7,7 @@ Mở từ `/tasks`: bấm thẻ → **drawer chi tiết**; nút "Tạo công vi�
 - [ ] **TC-UI-TD-01 — Mở modal tạo** · P1
   - Tài khoản: `qa.manager.it`
   - Thao tác: Bấm "Tạo công việc".
-  - Kết quả mong đợi: Modal "Tạo công việc mới"; có "Mã công việc" điền sẵn, trạng thái khởi tạo "Mới tạo", người tạo "Tài khoản đang đăng nhập"; nhóm trường: Thông tin cơ bản, Phân công xử lý, Mốc thời gian & ưu tiên, Đính kèm & gắn thẻ; ô Tệp đính kèm ghi "Chưa hỗ trợ tải tệp khi tạo công việc."
+  - Kết quả mong đợi: Modal "Tạo công việc mới"; có "Mã công việc" điền sẵn, trạng thái khởi tạo "Mới tạo", người tạo "Tài khoản đang đăng nhập"; nhóm trường: Thông tin cơ bản, Phân công xử lý, Mốc thời gian & ưu tiên, Đính kèm & gắn thẻ; ô Tệp đính kèm nhận tối đa 5 tệp
   - Evidence: `TC-UI-TD-01.png`
 
 - [ ] **TC-UI-TD-02 — Tạo công việc hợp lệ** · P1

@@ -103,8 +103,8 @@ export class TaskService {
     } finally { this.busy.set(false); }
   }
   createTask(input: CreateTaskInput): Promise<TaskActionResult> {
-    if (input.attachmentNames.length) return Promise.resolve({ success: false, message: 'Chưa hỗ trợ tải tệp khi tạo công việc.' });
-    return this.command(null, () => this.taskApi.createTask({ ...input,
+    const { files: _, ...task } = input;
+    return this.command(null, () => this.taskApi.createTask({ ...task,
       startDate: this.toApiDate(input.startDate), dueDate: this.toApiDate(input.dueDate) }));
   }
   changeStatus(id: EntityId, statusId: number, note?: string) { return this.command(id, () => this.taskApi.updateStatus(id, { statusId, note })); }

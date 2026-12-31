@@ -47,6 +47,17 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('leaves Escape to an open dropdown, but not to one that is only fading out', async () => {
+    const { host, escape } = await setup();
+    const list = document.body.appendChild(document.createElement('div'));
+    list.innerHTML = '<span role="combobox" aria-expanded="true"></span><div class="p-select-overlay"></div>';
+    try {
+      await escape(); expect(host.open()).toBe(true);
+      list.firstElementChild!.setAttribute('aria-expanded', 'false');
+      await escape(); expect(host.open()).toBe(false);
+    } finally { list.remove(); }
+  });
+
   it('asks before dropping what was typed, and Escape on the question keeps it', async () => {
     const { host, root, settle, escape, press } = await setup();
     host.text.set('mới'); await settle();

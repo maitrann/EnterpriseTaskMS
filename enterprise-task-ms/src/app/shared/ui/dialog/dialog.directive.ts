@@ -76,8 +76,9 @@ export class DialogDirective implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onEscape(event: KeyboardEvent) {
-    // An open dropdown, or a field with its own use of Escape, comes first.
-    if (event.defaultPrevented || DialogDirective.open.at(-1) !== this || document.querySelector('.p-select-overlay, .p-multiselect-overlay')) return;
+    // An open dropdown, or a field with its own use of Escape, comes first. A dropdown that was just closed
+    // stays on the page while it fades, so its own state counts and not its panel.
+    if (event.defaultPrevented || DialogDirective.open.at(-1) !== this || document.querySelector('[role=combobox][aria-expanded=true]')) return;
     event.preventDefault();
     void this.requestClose();
   }

@@ -11,5 +11,12 @@ export const authGuard: CanActivateFn = () => {
     return false;
   }
 
-  return true;
+  return auth.user()?.mustChangePassword ? router.createUrlTree(['/first-password']) : true;
+};
+
+/** Only for people who still have a temporary password. */
+export const firstPasswordGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  if (!auth.isAuthenticated()) return inject(Router).createUrlTree(['/login']);
+  return auth.user()?.mustChangePassword ? true : inject(Router).createUrlTree(['/dashboard']);
 };

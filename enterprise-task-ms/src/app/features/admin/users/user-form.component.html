@@ -36,7 +36,7 @@
                 <input id="user-password" name="password" class="text-field" autocomplete="off" spellcheck="false" [maxlength]="max" [ngModel]="draft().password" (ngModelChange)="set('password', $event)" />
                 <button class="ui-button-ghost" type="button" (click)="newPassword()">Tạo mã khác</button>
               </div>
-              <small class="field-helper">Hãy chép lại trước khi lưu: app không cho xem lại mật khẩu này. Nhắc người dùng tự đổi sau khi đăng nhập.</small></div>
+              <small class="field-helper">Hãy chép lại trước khi lưu: app không cho xem lại mật khẩu này. Người dùng phải đổi mật khẩu này ở lần đăng nhập đầu tiên.</small></div>
           }
         </div>
       </div>

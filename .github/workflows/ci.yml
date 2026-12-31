@@ -69,3 +69,44 @@ jobs:
               }
             }
           }
+
+  playwright:
+    name: Playwright end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            enterprise-task-ms/package-lock.json
+            qa/automation/playwright/package-lock.json
+      - run: npm ci
+        working-directory: enterprise-task-ms
+      - run: npm ci
+        working-directory: qa/automation/playwright
+      - name: Trust a development certificate for localhost
+        run: |
+          dotnet dev-certs https --export-path "$RUNNER_TEMP/localhost.crt" --format PEM --no-password
+          sudo cp "$RUNNER_TEMP/localhost.crt" /usr/local/share/ca-certificates/etms-localhost.crt
+          sudo update-ca-certificates
+      - name: Playwright on a disposable database, API and web server
+        shell: pwsh
+        run: |
+          $bin = Get-ChildItem /usr/lib/postgresql/*/bin/postgres | Sort-Object FullName | Select-Object -Last 1
+          if (-not $bin) { throw 'PostgreSQL is not installed on this runner.' }
+          ./scripts/Test-Playwright.ps1 -PostgresBin $bin.DirectoryName *>&1 | Tee-Object -FilePath test-output.log
+          $code = $LASTEXITCODE
+          # Show the outcome on the run page, so a failure can be read without opening the log.
+          $run = '.test-artifacts/playwright/run.log'
+          $lines = @(Get-Content (@('test-output.log', $run) | Where-Object { Test-Path $_ }))
+          $lines | Select-String '^\s+\d+ (passed|failed|skipped|did not run)' | Select-Object -Unique | ForEach-Object { "::notice::$($_.Line.Trim())" }
+          if ($code -ne 0) {
+            $lines | Select-String '^\s+\d+\) |Error:|error (CS|NU|MSB)\d+|Error Message' -Context 0, 3 | Select-Object -First 9 | ForEach-Object { "::error::$((@($_.Line) + $_.Context.PostContext | ForEach-Object { $_.Trim() }) -join ' | ')" }
+          }
+          exit $code

@@ -10,7 +10,7 @@ namespace EnterpriseTask.Infrastructure.Tasks;
 public sealed class SupabaseAttachmentStorage(HttpClient http, IConfiguration config) : IAttachmentStorage
 {
     public string Bucket => config["Supabase:StorageBucket"] ?? "task-attachments";
-    private static readonly Regex KeyPattern = new(@"^tasks/[0-9a-f]{32}/[0-9a-f]{32}/[0-9a-f]{32}$", RegexOptions.CultureInvariant);
+    private static readonly Regex KeyPattern = new(@"^(tasks|requests)/[0-9a-f]{32}/[0-9a-f]{32}/[0-9a-f]{32}$", RegexOptions.CultureInvariant);
     private HttpRequestMessage Request(HttpMethod method, string path)
     {
         var url = config["Supabase:Url"];

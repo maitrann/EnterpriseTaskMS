@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnDestroy, Output, inject, signal } from '@angular/core';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { Subscription } from 'rxjs';
-import { Attachment, AttachmentPage } from '../../../../core/models/attachment.model';
+import { Attachment, AttachmentOwnerKind, AttachmentPage } from '../../../../core/models/attachment.model';
 import { EntityId } from '../../../../core/models/common-id.model';
 import { AttachmentService } from '../../../../core/services/attachment.service';
 
@@ -16,6 +16,15 @@ export class TaskAttachmentsComponent implements OnDestroy {
   private version = 0;
   private uploadSubscription?: Subscription;
   private destroyed = false;
+  /** Set as a plain attribute, so that it is known before the first list is read. */
+  @Input() kind: AttachmentOwnerKind = 'tasks';
+  private state: unknown;
+  /** Reads the list again when it changes: what may be done with the files can depend on it. */
+  @Input() set ownerState(value: unknown) {
+    const again = this.state !== undefined && this.state !== value;
+    this.state = value;
+    if (again) void this.load();
+  }
   @Input({ required: true }) set taskId(id: EntityId) {
     if (id === this.id) return;
     this.uploadSubscription?.unsubscribe(); this.id = id; this.version++;
@@ -37,7 +46,7 @@ export class TaskAttachmentsComponent implements OnDestroy {
     const id = this.id; if (id == null) return;
     const version = ++this.version; this.loading.set(true); this.error.set('');
     try {
-      const result = await this.api.list(id, page);
+      const result = await this.api.list(id, page, this.kind);
       if (id === this.id && version === this.version && !this.destroyed) this.page.set(result);
     } catch {
       if (id === this.id && version === this.version && !this.destroyed) {
@@ -70,7 +79,7 @@ export class TaskAttachmentsComponent implements OnDestroy {
     const id = this.id; const file = this.file();
     if (id == null || !file || this.uploading() || !this.page()?.canUpload) return;
     this.uploading.set(true); this.progress.set(null); this.error.set(''); this.notice.set('');
-    this.uploadSubscription = this.api.upload(id, file).subscribe({
+    this.uploadSubscription = this.api.upload(id, file, this.kind).subscribe({
       next: event => {
         if (id !== this.id || this.destroyed) return;
         if (event.type === HttpEventType.UploadProgress) this.progress.set(event.total ? Math.min(100, Math.round(event.loaded * 100 / event.total)) : null);
@@ -90,7 +99,7 @@ export class TaskAttachmentsComponent implements OnDestroy {
     const id = this.id; if (id == null || this.busyId() || !row.canDownload) return;
     this.busyId.set(row.id); this.error.set('');
     try {
-      const blob = await this.api.download(id, row.id); if (id !== this.id || this.destroyed) return;
+      const blob = await this.api.download(id, row.id, this.kind); if (id !== this.id || this.destroyed) return;
       const url = URL.createObjectURL(blob); const link = document.createElement('a');
       link.href = url; link.download = row.fileName; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) { if (id === this.id && !this.destroyed) this.error.set(this.message(error)); }
@@ -98,10 +107,10 @@ export class TaskAttachmentsComponent implements OnDestroy {
   }
   async confirmDelete() {
     const id = this.id; const row = this.pendingDelete();
-    if (id == null || !row || this.busyId() || !this.page()?.canDelete) return;
+    if (id == null || !row || this.busyId() || !row.canDelete) return;
     this.busyId.set(row.id); this.error.set(''); this.notice.set('');
     try {
-      await this.api.delete(id, row.id); if (id !== this.id || this.destroyed) return;
+      await this.api.delete(id, row.id, this.kind); if (id !== this.id || this.destroyed) return;
       this.pendingDelete.set(null); this.notice.set('Đã xóa tệp.'); this.changed.emit();
       await this.load(1);
     } catch (error) {
@@ -115,7 +124,7 @@ export class TaskAttachmentsComponent implements OnDestroy {
   private message(error: unknown) {
     const status = error instanceof HttpErrorResponse ? error.status : 0;
     return status === 403 ? 'Bạn không có quyền thực hiện thao tác với tệp.'
-      : status === 404 ? 'Tệp hoặc công việc không còn khả dụng với tài khoản của bạn.'
+      : status === 404 ? 'Tệp không còn khả dụng với tài khoản của bạn.'
       : status === 400 || status === 413 ? 'Tệp rỗng, quá lớn hoặc dữ liệu không hợp lệ.'
       : status === 415 ? 'Loại hoặc nội dung tệp không hợp lệ.'
       : status === 409 ? 'Tệp đã đổi trạng thái. Vui lòng tải lại danh sách.'

@@ -33,7 +33,8 @@ export interface CreateTaskInput {
   priorityId?: BigIntId;
   urgencyLevel?: string;
   securityLevel?: string;
-  attachmentNames: string[];
+  /** Sent after the task exists. */
+  files?: File[];
   tags: string[];
   estimatedHours?: number;
   projectId?: EntityId;

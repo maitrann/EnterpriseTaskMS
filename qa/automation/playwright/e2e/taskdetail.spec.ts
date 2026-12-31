@@ -29,7 +29,7 @@ test.describe('TC-UI-TASKDETAIL', () => {
     await expect(page.getByText('Mã công việc')).toBeVisible();
     await expect(page.getByText('Trạng thái khởi tạo')).toBeVisible();
     await expect(page.getByText('Người tạo')).toBeVisible();
-    await expect(page.getByText('Chưa hỗ trợ tải tệp khi tạo công việc.')).toBeVisible();
+    await expect(page.locator('.modal app-file-picker')).toBeVisible();
     await page.locator('.modal-header .close-btn').click();
     await shot(page, 'TC-UI-TD-01');
   });
@@ -43,9 +43,15 @@ test.describe('TC-UI-TASKDETAIL', () => {
     await pickSelect(page, 'Loại công việc');
     await pickSelect(page, 'Phòng ban phụ trách');
     await pickSelect(page, 'Người xử lý chính');
+    await page.locator('app-file-picker input[type=file]').setInputFiles([
+      { name: 'bien-ban.txt', mimeType: 'text/plain', buffer: Buffer.from('Biên bản họp') },
+      { name: 'virus.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') }
+    ]);
+    await expect(page.locator('app-file-picker [role=alert]')).toContainText('virus.exe');
     await page.locator('.modal-footer').getByRole('button', { name: 'Tạo công việc' }).click();
     await expect(page.locator('.modal')).toHaveCount(0);
     await expect(page.locator('.board')).toContainText(taskName);
+    await expect(page.locator('.drawer app-task-attachments .file-name')).toHaveText('bien-ban.txt');
     await shot(page, 'TC-UI-TD-02');
   });
 

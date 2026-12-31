@@ -15,7 +15,8 @@ import {
   RequestType
 } from '../models/inter-department-request.model';
 
-export type RequestActionResult = { success: boolean; message: string };
+/** id: of a new request. */
+export type RequestActionResult = { success: boolean; message: string; id?: string };
 
 @Injectable({ providedIn: 'root' })
 export class InterDepartmentRequestService {
@@ -117,8 +118,8 @@ export class InterDepartmentRequestService {
     if (this.saving()) return { success: false, message: 'Đang lưu thao tác trước. Vui lòng chờ.' };
     this.saving.set(true);
     try {
-      await firstValueFrom(this.http[method](`${API_BASE_URL}/inter-department-requests${path}`, body));
-      return { success: true, message: done };
+      const receipt = await firstValueFrom(this.http[method](`${API_BASE_URL}/inter-department-requests${path}`, body)) as { id?: string } | null;
+      return { success: true, message: done, id: receipt?.id };
     } catch (error) {
       return { success: false, message: this.describe(error) };
     } finally {
