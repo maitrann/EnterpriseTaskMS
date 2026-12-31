@@ -18,6 +18,9 @@ import {
   RequestStatus,
   RequestType
 } from '../../core/models/inter-department-request.model';
+import { AttachmentService } from '../../core/services/attachment.service';
+import { FilePickerComponent } from '../../shared/ui/file-picker/file-picker.component';
+import { TaskAttachmentsComponent } from '../task/components/task-attachments/task-attachments.component';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { AuthService } from '../../core/services/auth.service';
 import { InterDepartmentRequestService, RequestActionResult } from '../../core/services/inter-department-request.service';
@@ -79,7 +82,7 @@ const REQUEST_TYPE_TEMPLATES: Record<RequestType, RequestFieldTemplate[]> = {
 @Component({
   standalone: true,
   selector: 'app-inter-department-request',
-  imports: [CommonModule, FormsModule, CustomSelectComponent, ServerListControlsComponent, ServerListPagerComponent, LoadingPanelComponent, DialogDirective],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, ServerListControlsComponent, ServerListPagerComponent, LoadingPanelComponent, DialogDirective, FilePickerComponent, TaskAttachmentsComponent],
   templateUrl: './inter-department-request.component.html',
   styleUrl: './inter-department-request.component.scss'
 })
@@ -90,7 +93,11 @@ export class InterDepartmentRequestComponent {
 
   readonly list = new ServerListState<InterDepartmentRequest>('inter-department-requests');
   readonly currentUser = this.authService.user;
-  readonly saving = this.requestService.saving;
+  private readonly attachments = inject(AttachmentService);
+  private readonly uploading = signal(false);
+  readonly files = signal<File[]>([]);
+  readonly fileNames = computed(() => this.files().map((file) => file.name));
+  readonly saving = computed(() => this.requestService.saving() || this.uploading());
   /** The session only carries the department id; the name comes from the same list as the form. */
   readonly currentDepartmentName = computed(() => {
     const id = this.currentUser()?.departmentId;
@@ -185,6 +192,7 @@ export class InterDepartmentRequestComponent {
   openCreateModal() {
     this.correcting.set(null);
     this.createForm.set(this.getInitialForm());
+    this.files.set([]);
     this.clearMessages();
     this.isCreateModalOpen.set(true);
   }
@@ -268,7 +276,23 @@ export class InterDepartmentRequestComponent {
     }
 
     const target = this.correcting();
-    if (await this.run(target ? this.requestService.updateRequest(target.id, form) : this.requestService.createRequest(form))) this.isCreateModalOpen.set(false);
+    if (this.saving()) return;
+    let failed: string[] = [];
+    const save = target ? this.requestService.updateRequest(target.id, form) : this.requestService.createRequest(form).then(async (result) => {
+      if (result.success && this.files().length) failed = await this.sendFiles(result.id);
+      return result;
+    });
+    if (!(await this.run(save))) return;
+    this.isCreateModalOpen.set(false);
+    // The request itself is saved, so this is not a reason to send it again.
+    if (failed.length) this.actionError.set(`Đã tạo phiếu, nhưng chưa tải lên được ${failed.join(', ')}. Hãy mở phiếu và thêm lại tệp.`);
+  }
+
+  private async sendFiles(id?: string) {
+    if (!id) return this.fileNames();
+    this.uploading.set(true);
+    try { return await this.attachments.uploadAll(id, this.files(), 'inter-department-requests'); }
+    finally { this.uploading.set(false); }
   }
 
   openDetail(request: InterDepartmentRequest) {

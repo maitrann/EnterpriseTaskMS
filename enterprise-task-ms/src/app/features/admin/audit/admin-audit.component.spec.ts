@@ -20,7 +20,7 @@ describe('Admin audit log (P2-03)', () => {
     TestBed.configureTestingModule({ imports: [AdminAuditComponent], providers: [{ provide: AuditService, useValue: api }] });
   });
 
-  it('sends only filled filters with an inclusive day range and shows rows', async () => {
+  it('sends only filled filters with an inclusive range of Vietnamese days and shows rows', async () => {
     api.auditLogs.mockResolvedValue({ items: [row], totalItems: 1, page: 1, pageSize: 20, totalPages: 1 });
     const component = TestBed.createComponent(AdminAuditComponent).componentInstance;
     component.action = 'user.';
@@ -28,7 +28,7 @@ describe('Admin audit log (P2-03)', () => {
     component.toDate = '2026-12-12';
     await component.search();
     expect(api.auditLogs).toHaveBeenCalledWith(expect.objectContaining({
-      action: 'user.', from: '2026-12-01T00:00:00Z', to: '2026-12-12T23:59:59Z', page: 1, pageSize: 20
+      action: 'user.', from: '2026-11-30T17:00:00.000Z', to: '2026-12-12T16:59:59.999Z', page: 1, pageSize: 20
     }));
     expect(component.rows()).toEqual([row]);
     expect(component.totalItems()).toBe(1);

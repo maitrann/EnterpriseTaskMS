@@ -1,6 +1,8 @@
-import { inject } from '@angular/core';
+import { Injector, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { catchError, switchMap, throwError } from 'rxjs';
+
+import { AuthService } from '../services/auth.service';
 
 import {
   API_BASE_URL,
@@ -17,6 +19,7 @@ type RefreshResponse = {
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const http = inject(HttpClient);
+  const injector = inject(Injector);
   const token = localStorage.getItem(AUTH_TOKEN_KEY);
 
   if (!token || !request.url.startsWith(API_BASE_URL)) {
@@ -31,6 +34,10 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
 
   return next(authorizedRequest).pipe(
     catchError((error: unknown) => {
+      if (error instanceof HttpErrorResponse && error.status === 403 && error.error?.type === 'account:MustChangePassword') {
+        injector.get(AuthService).requirePasswordChange();
+      }
+
       if (!(error instanceof HttpErrorResponse)
         || error.status !== 401
         || request.url.endsWith('/auth/login')

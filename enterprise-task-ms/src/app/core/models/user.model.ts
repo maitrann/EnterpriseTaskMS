@@ -10,6 +10,8 @@ export interface User {
   departmentId?: BigIntId;
   isActive: boolean;
   createdAt: Date;
+  /** Signed in with a password an administrator chose; the server answers nothing else until it is replaced. */
+  mustChangePassword?: boolean;
 }
 
 export interface PagedResult<T> {

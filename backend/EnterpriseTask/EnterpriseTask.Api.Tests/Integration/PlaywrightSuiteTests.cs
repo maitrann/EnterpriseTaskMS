@@ -110,7 +110,7 @@ public sealed class PlaywrightSuiteTests(PostgresFixture postgres)
             INSERT INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='admin' AND p.code='task.archive';
             CREATE TABLE IF NOT EXISTS embedding_index(id bigint); -- needs pgvector in production; the demo script only empties it
             """);
-        await db.ExecuteAsync(TestDatabase.ReadMigration("0008_secure_task_attachments.sql"));
+        await db.ExecuteAsync(TestDatabase.ReadMigration("0008_secure_task_attachments.sql") + TestDatabase.ReadMigration("0019_request_attachments.sql"));
 
         await db.ExecuteAsync("INSERT INTO auth.users(id,email) SELECT gen_random_uuid(), v||'@etms.local' FROM unnest(ARRAY['qa.admin','qa.director','qa.manager.it','qa.manager.hr','qa.employee.it','qa.employee.hr','qa.watcher','qa.locked']) v;");
         foreach (var person in DemoPeople.Select(value => value.Split('|')))

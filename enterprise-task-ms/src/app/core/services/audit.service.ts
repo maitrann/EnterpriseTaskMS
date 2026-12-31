@@ -93,6 +93,8 @@ const ACTION_LABELS: Record<string, string> = {
   'inter_request.status_changed': 'đổi trạng thái phiếu',
   'inter_request.owner_assigned': 'phân công người xử lý phiếu',
   'inter_request.message_added': 'gửi trao đổi trên phiếu',
+  'inter_request.attachment_added': 'thêm tệp vào phiếu',
+  'inter_request.attachment_deleted': 'xóa tệp của phiếu',
   'inter_request.closed': 'đóng phiếu',
   'inter_request.updated': 'cập nhật phiếu'
 };

@@ -34,7 +34,7 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
             INSERT INTO permissions(code,name,module) VALUES ('task.archive','Lưu trữ công việc','Task');
             INSERT INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='admin' AND p.code='task.archive';
             """);
-        await db.ExecuteAsync(TestDatabase.ReadMigration("0008_secure_task_attachments.sql"));
+        await db.ExecuteAsync(TestDatabase.ReadMigration("0008_secure_task_attachments.sql") + TestDatabase.ReadMigration("0019_request_attachments.sql"));
         await db.ExecuteAsync($$"""
             INSERT INTO auth.users(id) VALUES ('{{Director}}'),('{{Watcher}}');
             INSERT INTO profiles(id) VALUES ('{{Director}}'),('{{Watcher}}') ON CONFLICT DO NOTHING;

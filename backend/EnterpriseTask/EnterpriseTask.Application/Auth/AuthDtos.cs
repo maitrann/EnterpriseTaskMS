@@ -15,6 +15,7 @@ public sealed record AuthUserDto(
     string? AvatarUrl,
     long? DepartmentId,
     bool IsActive,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    bool MustChangePassword);
 
 public sealed record LoginResponse(string AccessToken, DateTimeOffset ExpiresAt, AuthUserDto User, string RefreshToken);

@@ -19,7 +19,7 @@ public sealed class PostgresUserAccounts(ApplicationDbContext dbContext, IIdenti
             if (await identity.VerifyPasswordAsync(email, request.CurrentPassword, cancellationToken) != userId) return AccountOutcome.WrongPassword;
         }
         catch (HttpRequestException) { return AccountOutcome.Unavailable; }
-        return await SetPasswordAsync(userId, request.NewPassword, "user.password_changed", Clean(request.RefreshToken), cancellationToken);
+        return await SetPasswordAsync(userId, request.NewPassword, "user.password_changed", Clean(request.RefreshToken), false, cancellationToken);
     }
 
     public async Task<AccountOutcome> ResetPasswordAsync(Guid actorUserId, Guid userId, ResetPasswordRequest request, CancellationToken cancellationToken)
@@ -27,17 +27,18 @@ public sealed class PostgresUserAccounts(ApplicationDbContext dbContext, IIdenti
         // Changing one's own password asks for the current one.
         if (actorUserId == userId) return AccountOutcome.OwnAccount;
         if (!await ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM profiles WHERE id = @id);", [("@id", userId)], cancellationToken)) return AccountOutcome.NotFound;
-        return await SetPasswordAsync(userId, request.NewPassword, "user.password_reset", null, cancellationToken);
+        return await SetPasswordAsync(userId, request.NewPassword, "user.password_reset", null, true, cancellationToken);
     }
 
     // Sessions end and the change is logged first; both are undone when the password is not accepted.
-    private async Task<AccountOutcome> SetPasswordAsync(Guid userId, string password, string action, string? keepToken, CancellationToken cancellationToken)
+    private async Task<AccountOutcome> SetPasswordAsync(Guid userId, string password, string action, string? keepToken, bool temporary, CancellationToken cancellationToken)
     {
         try
         {
             return await ExecuteInTransactionAsync(async () =>
             {
                 await EndSessionsAsync(userId, keepToken, cancellationToken);
+                await ExecuteAsync("UPDATE profiles SET must_change_password = @temporary WHERE id = @id;", [("@id", userId), ("@temporary", temporary)], cancellationToken);
                 await ExecuteAsync("INSERT INTO audit_logs(action, entity_name, entity_id, department_id) SELECT @action, 'user', id::text, department_id FROM profiles WHERE id = @id;",
                     [("@id", userId), ("@action", action)], cancellationToken);
                 var outcome = await identity.SetPasswordAsync(userId, password, cancellationToken);
@@ -75,9 +76,9 @@ public sealed class PostgresUserAccounts(ApplicationDbContext dbContext, IIdenti
                 created = id;
                 await ExecuteAsync(
                     """
-                    INSERT INTO profiles(id, email, full_name, employee_code, job_title, department_id) VALUES (@id, @email, @name, @code, @job, @department)
+                    INSERT INTO profiles(id, email, full_name, employee_code, job_title, department_id, must_change_password) VALUES (@id, @email, @name, @code, @job, @department, TRUE)
                     ON CONFLICT (id) DO UPDATE SET email = excluded.email, full_name = excluded.full_name, employee_code = excluded.employee_code, job_title = excluded.job_title,
-                      department_id = excluded.department_id, updated_at = now();
+                      department_id = excluded.department_id, must_change_password = TRUE, updated_at = now();
                     INSERT INTO audit_logs(action, entity_name, entity_id, new_value, department_id)
                     VALUES ('user.created', 'user', @id::text, jsonb_build_object('email', @email::text, 'fullName', @name::text, 'employeeCode', @code::text, 'jobTitle', @job::text), @department);
                     INSERT INTO user_roles(user_id, role_id) VALUES (@id, @role) ON CONFLICT DO NOTHING;

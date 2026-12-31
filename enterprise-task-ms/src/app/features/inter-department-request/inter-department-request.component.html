@@ -160,7 +160,7 @@
   <app-server-list-pager [state]="list" />
 </div>
 
-<div class="modal-backdrop" *ngIf="isCreateModalOpen()" [appDialog]="createForm()" #createDialog="appDialog" [dialogBusy]="saving()" (dismiss)="closeCreateModal()">
+<div class="modal-backdrop" *ngIf="isCreateModalOpen()" [appDialog]="[createForm(), fileNames()]" #createDialog="appDialog" [dialogBusy]="saving()" (dismiss)="closeCreateModal()">
   <section class="create-modal surface-card">
     <div class="modal-head">
       <div>
@@ -262,6 +262,11 @@
         placeholder="Nhập ghi chú giao tiếp đầu tiên giữa bên gửi và bên xử lý"></textarea>
     </label>
 
+    <div class="form-field-stack full-width" *ngIf="!correcting()">
+      <span>Tệp đính kèm</span>
+      <app-file-picker [(files)]="files" hint="Cả hai phòng ban đều xem được." />
+    </div>
+
     <p class="ds-muted-text" *ngIf="correcting()">Loại yêu cầu và bên nhận không đổi được. Nếu gửi nhầm, hãy rút phiếu và tạo phiếu mới.</p>
     <div class="ds-load-error" role="alert" *ngIf="actionError()">{{ actionError() }}</div>
 
@@ -351,6 +356,10 @@
           <strong>{{ entry[1] }}</strong>
         </div>
       </div>
+    </div>
+
+    <div class="detail-section">
+      <app-task-attachments kind="inter-department-requests" [taskId]="selectedRequest()!.id" [ownerState]="selectedRequest()!.status"></app-task-attachments>
     </div>
 
     <div class="detail-section">

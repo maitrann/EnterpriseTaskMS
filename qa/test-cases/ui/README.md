@@ -30,4 +30,3 @@ P1 = luồng chính/bảo mật hiển thị; P2 = chức năng phụ; P3 = tr�
 
 ## Lưu ý phạm vi (chưa có — không tính FAIL)
 - Email (kể cả quên mật khẩu), các tính năng AI, xuất PDF.
-- Tệp đính kèm cho yêu cầu liên phòng, và đính kèm ngay khi tạo công việc.

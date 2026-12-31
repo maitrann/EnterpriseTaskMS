@@ -82,6 +82,21 @@ describe('Inter-department requests', () => {
     sent.flush(null);
   });
 
+  it('sends chosen files after the request exists, and says when one did not arrive', async () => {
+    const { component } = await open(request());
+    component.openCreateModal(); component.updateTargetDepartment('1'); component.updateTextField('title', 'Mua dây'); component.updateTextField('description', 'Hai cuộn');
+    component.files.set([new File(['a'], 'bao-gia.pdf')]);
+    const done = component.createRequest();
+    http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/inter-department-requests')).flush({ id: 'r7' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(component.saving()).toBe(true);
+    http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/inter-department-requests/r7/attachments')).flush(null, { status: 503, statusText: 'Unavailable' });
+    await new Promise((resolve) => setTimeout(resolve)); list(request());
+    await done;
+    expect(component.isCreateModalOpen()).toBe(false); expect(component.saving()).toBe(false);
+    expect(component.actionError()).toContain('Đã tạo phiếu, nhưng chưa tải lên được bao-gia.pdf');
+  });
+
   it('does not report success or change the request until the server has confirmed', async () => {
     const { component } = await open(request());
     const pending = component.acknowledgeRequest(component.list.items()[0]);

@@ -97,7 +97,7 @@ describe('TaskService persistent edit', () => {
   it('creates only after acknowledgement and uses the server UUID', async () => {
     const pending = new Promise<{id:string}>(resolve => setTimeout(() => resolve({id}), 10));
     api.createTask.mockReturnValue(pending);
-    const result = service.createTask({ title: 'Tạo mới', watcherIds: [], attachmentNames: [], tags: [] });
+    const result = service.createTask({ title: 'Tạo mới', watcherIds: [], tags: [] });
     expect(service.tasks()).toHaveLength(1);
     expect((await result).success).toBe(true);
     expect(service.tasks()).toHaveLength(1); // Same receipt ID upserts, no fake numeric row.

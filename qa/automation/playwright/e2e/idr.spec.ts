@@ -184,4 +184,41 @@ test.describe('TC-UI-IDR', () => {
     await expect(other.getByRole('button', { name: 'Rút phiếu' })).toBeVisible();
     await shot(page, 'TC-UI-IDR-10');
   });
+
+  test('TC-UI-IDR-11 gui tep kem phieu, ben nhan tai duoc; rut phieu thi khong them tep duoc', async ({ page, browser }) => {
+    const title = `PW-REQ-F-${Date.now()}`, area = (p: any) => p.locator('.detail-modal app-task-attachments');
+    await loginAs(page, 'empIt');
+    await page.goto('/inter-department-requests');
+    await page.getByRole('button', { name: 'Tạo phiếu yêu cầu' }).click();
+    const form = page.locator('.create-modal');
+    await form.locator('input[placeholder="Nhập tiêu đề ngắn gọn cho yêu cầu"]').fill(title);
+    await form.locator('textarea').first().fill('Có báo giá kèm theo');
+    await pickIdrSelect(page, '.create-modal', 'Bên nhận', 'Nhân sự');
+    await form.locator('app-file-picker input[type=file]').setInputFiles({ name: 'bao-gia.txt', mimeType: 'text/plain', buffer: Buffer.from('Báo giá: 9.500.000 đ') });
+    await form.getByRole('button', { name: 'Lưu phiếu' }).click();
+    await expect(form).toHaveCount(0);
+
+    const other = await (await browser.newContext()).newPage();
+    await loginAs(other, 'mgrHr');
+    await (await openCard(other, title)).getByRole('button', { name: 'Chi tiết' }).click();
+    await expect(area(other).locator('.file-name')).toHaveText('bao-gia.txt');
+    await expect(area(other).getByRole('button', { name: 'Xóa', exact: true })).toHaveCount(0); // not the uploader
+    const pending = other.waitForEvent('download');
+    await area(other).getByRole('button', { name: 'Tải xuống', exact: true }).click();
+    const chunks: Buffer[] = [];
+    for await (const chunk of (await (await pending).createReadStream())!) chunks.push(Buffer.from(chunk));
+    expect(Buffer.concat(chunks).toString()).toBe('Báo giá: 9.500.000 đ');
+    await shot(other, 'TC-UI-IDR-11');
+    await other.context().close();
+
+    const list = (await (await apiAs(page.request, 'empIt', 'get', `/inter-department-requests?search=${title}`)).json()) as { items: Array<{ id: string }> };
+    expect((await apiAs(page.request, 'mgrHr', 'get', `/inter-department-requests/${list.items[0].id}/attachments`)).status()).toBe(200);
+    // Withdrawn: the files stay readable but nothing can be added.
+    await (await openCard(page, title)).getByRole('button', { name: 'Chi tiết' }).click();
+    await expect(area(page).locator('input[type=file]')).toBeAttached();
+    await page.locator('.detail-modal').getByRole('button', { name: 'Rút phiếu' }).click();
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Rút phiếu', exact: true }).click();
+    await expect(area(page).locator('input[type=file]')).toHaveCount(0);
+    await expect(area(page).locator('.file-name')).toHaveText('bao-gia.txt');
+  });
 });

@@ -65,3 +65,7 @@ Adds two notification types and four triggers. Requires 0007 and 0010. Applied t
 ## Corrections (0017)
 
 Adds edited and deleted marks to comments, the `cancelled` request status, and replaces two notification functions. Requires 0007, 0010 and 0015. Apply it before running this version of the API: comment reads use the new columns. Applied to the project database on 2026-12-30. See [P3-08](../../../../../docs/progress/P3-08.md).
+
+## Temporary passwords (0018) and request attachments (0019)
+
+0018 adds `profiles.must_change_password` (false for existing accounts). Every signed-in request reads it, so apply it before running this version of the API. 0019 requires 0008 and 0010; it widens one check constraint, adds an access function and replaces the attachment event trigger function. Applied to the project database on 2026-12-31. See [P3-09](../../../../../docs/progress/P3-09.md).

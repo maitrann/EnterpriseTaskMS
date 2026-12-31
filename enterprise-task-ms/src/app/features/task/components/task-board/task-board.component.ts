@@ -24,6 +24,7 @@ import { labelClass } from '../../../../core/utils/task-label';
 import { getTaskDueState } from '../../../../core/utils/task-due';
 import { ProjectService } from '../../../../core/services/project.service';
 import { RealtimeNotificationService } from '../../../../core/services/realtime-notification.service';
+import { AttachmentService } from '../../../../core/services/attachment.service';
 import { TaskService } from '../../../../core/services/task.service';
 import { TaskTemplate, TaskTemplateService } from '../../../../core/services/task-template.service';
 import {
@@ -69,6 +70,7 @@ export class TaskBoardComponent {
   private readonly templateService = inject(TaskTemplateService);
   readonly templates = signal<TaskTemplate[]>([]);
   private readonly taskService = inject(TaskService);
+  private readonly attachments = inject(AttachmentService);
   private readonly statusPresets = {
     focus: [
       TASK_STATUS_IDS.MOI_TAO,
@@ -432,9 +434,13 @@ export class TaskBoardComponent {
     try {
       const result = await this.taskService.createTask(payload);
       if (!result.success) { this.createError.set(result.message ?? 'Không thể tạo công việc.'); return; }
+      // The task is saved from here on: a file that does not arrive must not look like a failed task.
+      const files = payload.files ?? [];
+      const failed = result.task ? await this.attachments.uploadAll(result.task.id, files) : files.map((file) => file.name);
       this.isCreateModalOpen.set(false);
       if (result.task) this.selectedTask.set(result.task);
-      this.showNote(result.message ?? 'Đã tạo công việc.', true);
+      if (failed.length) this.showNote(`Đã tạo công việc, nhưng chưa tải lên được ${failed.join(', ')}. Hãy thêm lại ở phần Tệp đính kèm của công việc.`);
+      else this.showNote(result.message ?? 'Đã tạo công việc.', true);
     } finally { this.creating.set(false); }
   }
 

@@ -33,6 +33,17 @@ describe('Accounts', () => {
     await form.save(); expect(form.done()).toBe(true); expect(form.draft().next).toBe('');
   });
 
+  it('asks for a new password in place of a temporary one, and offers only to sign out instead', async () => {
+    const fixture = TestBed.createComponent(ChangePasswordComponent), form = fixture.componentInstance, changed = vi.fn();
+    fixture.componentRef.setInput('first', true); form.changed.subscribe(changed); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('mật khẩu tạm do quản trị viên đặt');
+    expect(root.querySelector('.close-btn')).toBeNull(); expect(root.querySelector('.footer-actions')!.textContent).toContain('Đăng xuất');
+    form.set('current', 'tam-thoi-1'); form.set('next', 'cua-rieng-toi'); form.set('again', 'cua-rieng-toi');
+    vi.mocked(service.changePassword).mockRejectedValueOnce(refused('SamePassword')); await form.save(); expect(changed).not.toHaveBeenCalled();
+    await form.save(); expect(changed).toHaveBeenCalledOnce(); expect(form.done()).toBe(false);
+  });
+
   it('creates an account with the least rights chosen, and keeps the form after a refusal', async () => {
     const fixture = TestBed.createComponent(UserFormComponent);
     fixture.componentRef.setInput('mode', 'create');

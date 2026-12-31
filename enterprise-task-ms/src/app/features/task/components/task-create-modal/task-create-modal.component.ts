@@ -11,6 +11,7 @@ import {
   CustomSelectComponent,
   CustomSelectOption
 } from '../../../../shared/ui/custom-select/custom-select.component';
+import { FilePickerComponent } from '../../../../shared/ui/file-picker/file-picker.component';
 import { DialogDirective } from '../../../../shared/ui/dialog/dialog.directive';
 import { TaskTemplate } from '../../../../core/services/task-template.service';
 import { memberOptions } from '../task-member-options';
@@ -29,7 +30,6 @@ type TaskDraft = {
   urgencyLevel: string;
   securityLevel: string;
   estimatedHours: number | null;
-  attachmentNames: string[];
   tags: string[];
   projectId: EntityId | null;
   source: string;
@@ -38,7 +38,7 @@ type TaskDraft = {
 @Component({
   selector: 'app-task-create-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent, DialogDirective],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, DialogDirective, FilePickerComponent],
   templateUrl: './task-create-modal.component.html',
   styleUrl: './task-create-modal.component.scss'
 })
@@ -71,16 +71,18 @@ export class TaskCreateModalComponent {
     urgencyLevel: '',
     securityLevel: '',
     estimatedHours: null,
-    attachmentNames: [],
     tags: [],
     projectId: null,
     source: ''
   });
 
   readonly noteFields = {
-    attachment: signal(''),
     tag: signal('')
   };
+
+  readonly files = signal<File[]>([]);
+  /** Files have no content for the comparison that notices unsaved input, so their names stand for them. */
+  readonly fileNames = computed(() => this.files().map((file) => file.name));
 
   readonly validationMessage = computed(() => {
     const draft = this.draft();
@@ -174,28 +176,15 @@ export class TaskCreateModalComponent {
     this.draft.update((draft) => ({ ...draft, [field]: value }));
   }
 
-  addToken(field: 'attachmentNames' | 'tags', noteField: 'attachment' | 'tag') {
-    const raw = this.noteFields[noteField]().trim();
-    if (!raw) {
-      return;
-    }
-
-    this.draft.update((draft) => {
-      if (draft[field].includes(raw)) {
-        return draft;
-      }
-
-      return { ...draft, [field]: [...draft[field], raw] };
-    });
-
-    this.noteFields[noteField].set('');
+  addTag() {
+    const tag = this.noteFields.tag().trim();
+    if (!tag) return;
+    if (!this.draft().tags.includes(tag)) this.updateField('tags', [...this.draft().tags, tag]);
+    this.noteFields.tag.set('');
   }
 
-  removeToken(field: 'attachmentNames' | 'tags', value: string) {
-    this.draft.update((draft) => ({
-      ...draft,
-      [field]: draft[field].filter((item) => item !== value)
-    }));
+  removeTag(tag: string) {
+    this.updateField('tags', this.draft().tags.filter((item) => item !== tag));
   }
 
   createTask() {
@@ -219,7 +208,7 @@ export class TaskCreateModalComponent {
       urgencyLevel: draft.urgencyLevel || undefined,
       securityLevel: draft.securityLevel || undefined,
       estimatedHours: draft.estimatedHours ?? undefined,
-      attachmentNames: [],
+      files: this.files(),
       tags: draft.tags,
       projectId: draft.projectId ?? undefined,
       parentTaskId: undefined,

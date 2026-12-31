@@ -48,7 +48,7 @@ public sealed class SupabaseAttachmentStorageTests
         await Assert.ThrowsAsync<AttachmentStorageException>(()=>storage.PutAsync(Key,[1],"text/plain",default));
         await Assert.ThrowsAsync<AttachmentStorageException>(()=>storage.ReadAsync(Key,10,default));
         Assert.All(handler.Requests,r=>Assert.Contains("/bucket/",r.Path));
-        handler.Requests.Clear();await Assert.ThrowsAsync<AttachmentStorageException>(()=>storage.PutAsync("../../escape",[1],"text/plain",default));Assert.Empty(handler.Requests);
+        handler.Requests.Clear();await Assert.ThrowsAsync<AttachmentStorageException>(()=>storage.PutAsync(Key.Replace("tasks/","other/"),[1],"text/plain",default));await Assert.ThrowsAsync<AttachmentStorageException>(()=>storage.PutAsync("../../escape",[1],"text/plain",default));Assert.Empty(handler.Requests);
     }
     [Fact]
     public async Task MapsProviderFailuresAndRejectsOversizedDownloads()
