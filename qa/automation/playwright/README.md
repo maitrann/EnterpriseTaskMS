@@ -1,6 +1,18 @@
-# ETMS UI E2E (Playwright) — starter
+# ETMS UI E2E (Playwright)
 
-Bộ khung để Antigravity (hoặc bạn) mở rộng thành bộ UI test đầy đủ theo `../../test-cases/ui/`.
+Kịch bản theo `../../test-cases/ui/`, thao tác trên app thật như người dùng.
+
+## Chạy trên môi trường riêng (nên dùng)
+```powershell
+./scripts/Test-Playwright.ps1                                   # chạy cả bộ
+./scripts/Test-Playwright.ps1 -Arguments 'e2e/login.spec.ts'    # chạy 1 file
+```
+Lệnh này dựng PostgreSQL tạm có dữ liệu demo, API và web riêng, chạy bằng Microsoft Edge rồi xóa hết. Không đụng tới Supabase, và app đang mở ở cổng 7154/4200 vẫn dùng bình thường. Cần chạy `npm ci` trong thư mục này và `enterprise-task-ms`, cùng chứng chỉ phát triển của .NET (`dotnet dev-certs https --trust`). Kết quả nằm trong `.test-artifacts/playwright` (nhật ký, báo cáo HTML, ảnh và trace của ca hỏng).
+
+**Giới hạn:** phần đăng nhập và lưu tệp của Supabase được giả lập, nên bộ này không kiểm tra giới hạn tần suất, quy tắc mật khẩu hay chính sách lưu trữ của Supabase thật. Bộ này chưa chạy trong CI.
+
+## Chạy trên máy chủ đang mở
+> Các ca tạo, khóa và xóa dữ liệu thật. Đừng chạy cả bộ trên cơ sở dữ liệu demo.
 
 ## Cài đặt
 ```powershell

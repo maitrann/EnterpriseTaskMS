@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginAs, loginViaApi, ACCOUNTS, API_BASE, shot } from '../fixtures/auth';
+import { loginAs, loginViaApi, ACCOUNTS, API_BASE, dueIn, shot } from '../fixtures/auth';
 
 /**
  * TC-UI-COMMENTS (P2-01) — bình luận / mention / internal-note visibility.
@@ -20,7 +20,7 @@ async function seedCommentTask(request: any): Promise<{ id: string; title: strin
   const c = await request.post(`${API_BASE}/tasks`, {
     headers: { Authorization: `Bearer ${admin.accessToken}` },
     data: { title, departmentId: itDeptId, assigneeId: (empIt.user as any).id,
-      watcherIds: [(watcher.user as any).id], taskType: 'feature', priorityId: 2, dueDate: '2026-12-31' }
+      watcherIds: [(watcher.user as any).id], taskType: 'feature', priorityId: 2, dueDate: dueIn(14) }
   });
   const id = (await c.json()).id as string;
   return { id, title };

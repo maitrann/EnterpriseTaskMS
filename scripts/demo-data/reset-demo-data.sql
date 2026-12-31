@@ -349,7 +349,8 @@ UPDATE public.task_comments SET updated_at = NULL;
 UPDATE public.projects SET updated_at = NULL;
 UPDATE public.inter_department_requests r SET updated_at = x.updated FROM times x WHERE x.id = r.id;
 UPDATE public.notifications SET is_read = TRUE, read_at = created_at + interval '3 hours' WHERE created_at < now() - interval '3 days';
-SELECT setval('public.task_code_seq', 36, true);
+-- Only older databases have this counter; codes now follow the highest one in use.
+SELECT setval(to_regclass('public.task_code_seq'), 36, true) WHERE to_regclass('public.task_code_seq') IS NOT NULL;
 SET LOCAL session_replication_role = origin;
 ALTER TABLE public.audit_logs ENABLE TRIGGER trg_audit_logs_append_only;
 COMMIT;

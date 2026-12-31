@@ -20,7 +20,7 @@ Routes `/admin/users`, `/admin/departments` (adminGuard). Dùng `qa.admin`. Thô
   - Evidence: `TC-UI-ADM-03.png`
 
 - [ ] **TC-UI-ADM-04 — Không thao tác trên chính mình** · P1
-  - Kết quả mong đợi: Ở dòng admin đang đăng nhập, các nút Khóa/Gán role/Gán scope/xóa role đều **bị disable** (chống tự khóa / mất quyền).
+  - Kết quả mong đợi: Ở dòng admin đang đăng nhập, các nút Khóa/Gán role/Gán scope/xóa role đều **bị disable** (chống tự khóa / mất quyền); không có nút "Đặt lại mật khẩu"; nút "Sửa" vẫn dùng được.
   - Evidence: `TC-UI-ADM-04.png`
 
 - [ ] **TC-UI-ADM-05 — Gán / gỡ role** · P1

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginAs, shot, ensureSeedTasks, seedFreshSubtaskTask, API_BASE, loginViaApi, ACCOUNTS } from '../fixtures/auth';
+import { apiAs, createTask, userId, loginAs, shot, ensureSeedTasks, seedFreshSubtaskTask } from '../fixtures/auth';
 
 async function pickSelect(page: any, labelText: string, optionName?: string) {
   const field = page.locator('.field-stack').filter({ has: page.locator('label.field-label', { hasText: labelText }) });
@@ -155,27 +155,18 @@ test.describe('TC-UI-TASKDETAIL', () => {
     await shot(page, 'TC-UI-TD-08');
   });
 
-  test('TC-UI-TD-09 employee khong chuyen nguoi -> 403', async ({ page }) => {
+  test('TC-UI-TD-09 employee khong co o chuyen nguoi, may chu cung tu choi', async ({ page }) => {
+    // A task of its own: TD-08 gives PW-TASK-001 to someone else, and then the employee no longer sees it.
+    const title = `PW-OWN-${Date.now()}`, id = await createTask(page.request, title);
     await loginAs(page, 'empIt');
-    await page.goto('/tasks?view=all');
-    const targetCard = page.locator('.task-item', { hasText: 'PW-TASK-001' }).first();
-    await expect(targetCard).toBeVisible();
-    await targetCard.locator('.title').click();
+    await page.goto(`/tasks?view=all&search=${title}`);
+    await page.locator('.task-item', { hasText: title }).first().locator('.title').click();
     await expect(page.getByRole('heading', { name: 'Nhiệm vụ con' })).toBeVisible();
-    const transferBox = page.locator('.action-box', { hasText: 'Chuyển xử lý' });
-    await transferBox.locator('app-custom-select .p-select').click();
-    const overlay = page.locator('.p-select-overlay').last();
-    await overlay.waitFor({ state: 'visible' });
-    const options = overlay.locator('.p-select-option');
-    if (await options.count() > 1) {
-      await options.nth(1).click();
-    } else {
-      await options.first().click();
-    }
-    await transferBox.locator('textarea[placeholder="Lý do chuyển người xử lý"]').fill('Employee thu chuyen');
-    await transferBox.getByRole('button', { name: 'Chuyển người xử lý' }).click();
-    await expect(page.locator('.action-message')).toBeVisible();
-    await expect(page.locator('.action-message')).toContainText('không có quyền');
+    // The actions are there, except the one an employee may not do.
+    await expect(page.locator('.action-box', { hasText: 'Gia hạn' })).toBeVisible();
+    await expect(page.locator('.action-box', { hasText: 'Chuyển xử lý' })).toHaveCount(0);
+    const refused = await apiAs(page.request, 'empIt', 'post', `/tasks/${id}/assignee`, { assigneeId: await userId(page.request, 'mgrIt'), reason: 'Thử vượt quyền' });
+    expect(refused.status()).toBe(403);
     await shot(page, 'TC-UI-TD-09');
   });
 
@@ -277,22 +268,6 @@ test.describe('TC-UI-TASKDETAIL', () => {
     await page.goto('/tasks?search=PW-TASK-ARCHIVE');
     await page.waitForLoadState('networkidle');
 
-    // Nếu chưa có PW-TASK-ARCHIVE trên board (do run trước đã archive), seed lại 1 task
-    if (await page.locator('.task-item', { hasText: 'PW-TASK-ARCHIVE' }).count() === 0) {
-      const adminAuth = await loginViaApi(page.request, ACCOUNTS.admin.email, ACCOUNTS.admin.pwd);
-      await page.request.post(`${API_BASE}/tasks`, {
-        headers: { Authorization: `Bearer ${adminAuth.accessToken}` },
-        data: {
-          title: 'PW-TASK-ARCHIVE (seed e2e)',
-          departmentId: 1,
-          priorityId: 2,
-          dueDate: '2026-12-31'
-        }
-      });
-      await page.reload();
-      await page.waitForLoadState('networkidle');
-    }
-
     const archiveCard = page.locator('.task-item', { hasText: 'PW-TASK-ARCHIVE' }).first();
     await expect(archiveCard).toBeVisible();
     await archiveCard.locator('.title').click();
@@ -302,7 +277,7 @@ test.describe('TC-UI-TASKDETAIL', () => {
     await archiveBtn.click();
     // Hộp xác nhận hiện
     await expect(
-      page.getByText('Công việc sẽ được ẩn khỏi danh sách. Dữ liệu và lịch sử vẫn được giữ lại.')
+      page.getByText('Công việc sẽ được ẩn khỏi danh sách. Dữ liệu và lịch sử vẫn được giữ lại, và bạn có thể khôi phục ở mục Công việc đã lưu trữ.')
     ).toBeVisible();
     await page.getByRole('button', { name: 'Xác nhận lưu trữ' }).click();
     // Sau khi archive: thẻ biến mất khỏi board

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginAs, shot, ensureSeedTasks } from '../fixtures/auth';
+import { apiAs, loginAs, shot, ensureSeedTasks } from '../fixtures/auth';
 
 async function pickSelect(page: any, labelText: string, optionName?: string) {
   const field = page.locator('label.field-label', { hasText: labelText }).locator('xpath=..');
@@ -16,8 +16,9 @@ async function pickSelect(page: any, labelText: string, optionName?: string) {
  * Luu y: quyen keo / sua / tao do may chu tra ve (canUpdate, canEdit, permissions), xem TB-09.
  */
 test.describe('TC-UI-TASKBOARD', () => {
+  let seeded: Awaited<ReturnType<typeof ensureSeedTasks>>;
   test.beforeAll(async ({ request }) => {
-    await ensureSeedTasks(request);
+    seeded = await ensureSeedTasks(request);
   });
 
   test('TC-UI-TB-01 hien thi bang + tong so', async ({ page }) => {
@@ -143,10 +144,13 @@ test.describe('TC-UI-TASKBOARD', () => {
   });
 
   test('TC-UI-TB-10 phan vung theo scope (mgrHr khong thay task IT)', async ({ page }) => {
+    // The task must exist for its own department first; otherwise an empty board proves nothing.
+    expect((await apiAs(page.request, 'mgrIt', 'get', `/tasks/${seeded.task001Id}`)).status()).toBe(200);
+    expect((await apiAs(page.request, 'mgrHr', 'get', `/tasks/${seeded.task001Id}`)).status()).toBe(404);
     await loginAs(page, 'mgrHr');
-    await page.goto('/tasks');
-    await expect(page.locator('.board')).toBeVisible();
-    await expect(page.locator('.task-item').filter({ hasText: 'PW-TASK-001' })).toHaveCount(0);
+    await page.goto('/tasks?view=all&search=PW-TASK-001');
+    await expect(page.getByText('Không có công việc phù hợp với bộ lọc.')).toBeVisible();
+    await expect(page.locator('.task-item')).toHaveCount(0);
     await shot(page, 'TC-UI-TB-10');
   });
 });
