@@ -1,4 +1,4 @@
-<div class="modal-backdrop" [appDialog]="[draft(), noteFields.tag(), fileNames()]" #dialog="appDialog" [dialogBusy]="saving" (dismiss)="close.emit()">
+<div class="modal-backdrop" [appDialog]="[draft(), noteFields.tag(), fileNames(), quickText()]" #dialog="appDialog" [dialogBusy]="saving" (dismiss)="close.emit()">
   <section class="modal">
     <header class="modal-header">
       <div class="header-copy">
@@ -15,6 +15,28 @@
     </header>
 
     <div class="modal-body" [attr.inert]="saving ? '' : null">
+      <section class="form-section surface-card-muted quick">
+        <label class="field-label" for="quick-task">Nhập nhanh bằng một câu</label>
+        <div class="token-input-row">
+          <input
+            id="quick-task"
+            class="text-field"
+            maxlength="300"
+            [ngModel]="quickText()"
+            (ngModelChange)="quickText.set($event)"
+            (keydown.enter)="$event.preventDefault(); readSentence()"
+            placeholder="Soạn hợp đồng thuê xe, giao cho Quân trước thứ 6, gấp" />
+          <button class="ui-button-ghost" type="button" [disabled]="!quickText().trim()" (click)="readSentence()">Điền form</button>
+        </div>
+        <div role="status" *ngIf="understood() as result">
+          <p class="assign-hint" *ngIf="result.filled.length">Đã điền: {{ result.filled.join(' · ') }}. Bạn kiểm tra lại rồi lưu.</p>
+          <p class="assign-hint" *ngFor="let note of result.notes">{{ note }}</p>
+          <p class="assign-hint choices" *ngIf="result.choices.length">{{ result.choices.length > 1 ? 'Giao cho ai?' : 'Có phải người này xử lý?' }}
+            <button class="ui-button-ghost" type="button" *ngFor="let person of result.choices" (click)="chooseAssignee(person)">{{ person.label }}{{ person.departmentName ? ' · ' + person.departmentName : '' }}</button>
+          </p>
+        </div>
+      </section>
+
       <section class="form-section surface-card-muted" *ngIf="templates.length">
         <div class="field-stack">
           <span class="field-label">Điền nhanh từ mẫu</span>
@@ -59,6 +81,7 @@
               [ngModel]="draft().title"
               (ngModelChange)="updateField('title', $event)"
               placeholder="Ví dụ: Tổng hợp báo cáo vận hành quý 2" />
+            <app-similar-tasks [text]="draft().title"></app-similar-tasks>
           </div>
 
           <div class="field-stack field-span-2">

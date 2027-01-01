@@ -24,6 +24,15 @@ public sealed class TaskSuggestionQuery
 /// <param name="Assignees">Null when this reader may not assign, or no usable department is chosen.</param>
 public sealed record TaskSuggestionsDto(IReadOnlyList<AssigneeSuggestion>? Assignees, PrioritySuggestion? Priority);
 
+public sealed record SimilarTaskDto(Guid Id, string Code, string Title, long? StatusId, DateOnly? DueDate, string? AssigneeName);
+
+public sealed class SimilarTaskQuery
+{
+    [Required, StringLength(300, MinimumLength = 2)] public string Text { get; init; } = "";
+    /// <summary>duplicate: open tasks whose title says the same. typing: any task the text may have meant.</summary>
+    [RegularExpression("^(duplicate|typing)$")] public string Mode { get; init; } = "duplicate";
+}
+
 /// <summary>Rule-based advice. Reads only; every number comes from tasks the reader may open.</summary>
 public interface ITaskSuggestions
 {
@@ -32,6 +41,9 @@ public interface ITaskSuggestions
 
     /// <summary>Tasks that are not late yet but likely to be, the most likely first.</summary>
     Task<IReadOnlyList<TaskAtRiskDto>> GetAtRiskAsync(Guid actorUserId, CancellationToken cancellationToken);
+
+    /// <summary>At most three tasks, the closest first.</summary>
+    Task<IReadOnlyList<SimilarTaskDto>> FindSimilarAsync(Guid actorUserId, SimilarTaskQuery query, CancellationToken cancellationToken);
 
     /// <summary>Null when TaskId does not exist for this reader.</summary>
     Task<TaskSuggestionsDto?> SuggestAsync(Guid actorUserId, TaskSuggestionQuery query, CancellationToken cancellationToken);

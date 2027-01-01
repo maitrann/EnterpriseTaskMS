@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { TaskCreateModalComponent } from './task-create-modal.component';
 
@@ -33,6 +33,23 @@ describe('TaskCreateModalComponent', () => {
     component.applyTemplate('t');
     expect(component.draft()).toMatchObject({ title: 'Báo cáo 01/2027', departmentId: 1, assigneeId: 'a', collaboratorIds: ['b'], projectId: null, startDate: '2027-01-04', dueDate: '2027-01-09', priorityId: 2, tags: ['Định kỳ'] });
     expect(component.missingToAssign()).toEqual([]);
+  });
+
+  it('fills the form from a sentence, keeps other fields and asks who is meant', () => {
+    vi.useFakeTimers({ now: new Date(2027, 0, 1) });
+    try {
+      const fixture = setup(), component = fixture.componentInstance, root = fixture.nativeElement as HTMLElement;
+      component.updateField('description', 'Giữ nguyên');
+      component.quickText.set('Đặt phòng họp cho Bình thứ 4, gấp');
+      component.readSentence(); fixture.detectChanges();
+      expect(component.draft()).toMatchObject({ title: 'Đặt phòng họp cho Bình', dueDate: '2027-01-06', priorityId: 3, urgencyLevel: 'high', assigneeId: null, description: 'Giữ nguyên' });
+      expect(root.querySelector('.quick [role=status]')!.textContent).toContain('06/01/2027');
+      root.querySelector<HTMLButtonElement>('.choices button')!.click(); fixture.detectChanges();
+      expect(component.draft()).toMatchObject({ assigneeId: 'b', departmentId: 1 });
+      expect(root.querySelector('.choices')).toBeNull();
+      component.quickText.set('ngày mai'); component.readSentence();
+      expect(component.draft()).toMatchObject({ title: 'Đặt phòng họp cho Bình', dueDate: '2027-01-02', priorityId: 3 });
+    } finally { vi.useRealTimers(); }
   });
 
   it('says what is missing before the work can go straight to its assignee', () => {

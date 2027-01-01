@@ -32,6 +32,7 @@ Cập nhật: **01/01/2027**. Người mới vào dự án nên đọc trang nà
 | P3-08 | Đổi mật khẩu; quản trị viên tạo, sửa tài khoản và đặt lại mật khẩu; sửa, xóa bình luận; khôi phục công việc đã lưu trữ; sửa, rút phiếu liên phòng | [P3-08](progress/P3-08.md) |
 | P3-09 | Tệp đính kèm cho phiếu liên phòng và ngay khi tạo công việc, tạo phiếu; bắt buộc đổi mật khẩu tạm; Playwright chạy trong CI | [P3-09](progress/P3-09.md) |
 | P3-10 | Gợi ý dựa trên quy tắc, không dùng AI: nguy cơ trễ hạn kèm lý do, người nên nhận việc, mức ưu tiên (ngoài roadmap gốc) | [P3-10](progress/P3-10.md) |
+| P3-11 | Tìm không dấu và chịu gõ sai ở mọi danh sách; báo việc trùng khi tạo; tạo việc từ một câu tiếng Việt (ngoài roadmap gốc) | [P3-11](progress/P3-11.md) |
 | Giao diện | Nền sáng/tối, điện thoại, dấu đang tải, tiếng Việt thống nhất | |
 | CI | Mỗi lần push đều build, chạy test với PostgreSQL tạm và bộ Playwright, không cần khóa bí mật | [ci.yml](../.github/workflows/ci.yml) |
 
@@ -43,13 +44,13 @@ Cập nhật: **01/01/2027**. Người mới vào dự án nên đọc trang nà
 | P2-04 Thông báo | Lưu lại, đếm chưa đọc, hiện ngay qua SignalR | **Email** (đã quyết định hoãn 14/12/2026), nên quên mật khẩu thì phải nhờ quản trị viên đặt lại; người dùng chưa chọn được loại thông báo muốn nhận |
 | P3-02 Dashboard | Số liệu theo phạm vi của từng người | Màn hình riêng cho giám đốc. Xu hướng theo thời gian đã có ở trang Báo cáo |
 | P3-03 Báo cáo | Công việc, Excel | PDF; báo cáo cho yêu cầu liên phòng |
-| Tìm kiếm | Tìm trong từng danh sách; ô trên cùng tìm công việc | Tìm một lần ra cả dự án, yêu cầu và người |
+| Tìm kiếm | Tìm không dấu trong từng danh sách, hỏi lại khi gõ sai; ô trên cùng tìm công việc | Tìm một lần ra cả dự án, yêu cầu và người |
 
 ## Chưa làm
 
 | Mã | Hạng mục | Ghi chú |
 | --- | --- | --- |
-| P4-01 đến P4-03 | AI: soạn công việc, tóm tắt, gợi ý ưu tiên và rủi ro | Không dùng mô hình tốn phí (quyết định 01/01/2027). Gợi ý ưu tiên và rủi ro đã có bằng quy tắc ở P3-10; soạn công việc và tóm tắt chưa làm |
+| P4-01 đến P4-03 | AI: soạn công việc, tóm tắt, gợi ý ưu tiên và rủi ro | Không dùng mô hình tốn phí (quyết định 01/01/2027). Gợi ý ưu tiên và rủi ro đã có bằng quy tắc ở P3-10; soạn công việc từ một câu có ở P3-11, chỉ hiểu các cách viết định sẵn; tóm tắt chưa làm |
 | P5-01 đến P5-05 | AI: gợi ý người nhận, tìm theo ngữ nghĩa, chatbot, tự phân loại, tạo việc từ email | Gợi ý người nhận đã có bằng quy tắc ở P3-10. Các mục còn lại chưa có kế hoạch làm |
 | Đưa app lên mạng | | Địa chỉ API trong `app.constants.ts` và CORS trong `Program.cs` đang ghi cứng `localhost`. Cần thêm tài khoản demo bị giới hạn quyền |
 
@@ -68,6 +69,7 @@ Video giới thiệu: đã quyết định chưa cần (01/01/2027).
 
 - **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0019`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
 - **Quyền do máy chủ quyết định.** Giao diện chỉ ẩn những gì máy chủ sẽ từ chối. Mọi số liệu dùng chung `PostgresTaskQueries.ScopeSql` và `TaskMetricSql`; không viết định nghĩa "trễ hạn" thứ hai. Số liệu cho gợi ý cũng phải qua `ScopeSql`, nếu không sẽ lộ việc bảo mật qua con số.
+- **Tìm kiếm** dùng `ListQuerySql.Match` với `SearchParameters`, không viết `ILIKE` riêng: nếu không, danh sách đó sẽ lại phân biệt dấu.
 - **Ngày tính theo giờ Việt Nam**, dùng `BusinessDate`.
 - **Đừng đọc signal khi gọi API bên trong `effect()`** của Angular nếu không bọc `untracked()`: trang sẽ tải lại không dừng. Lỗi này đã xảy ra một lần.
 - **Test:** `pwsh scripts/Test-Integration.ps1 -Browser` cho máy chủ, `npm test` cho giao diện, `pwsh scripts/Test-Playwright.ps1` cho cả app trên trình duyệt. Tắt API trước khi build lại trên Windows.
@@ -79,7 +81,7 @@ Video giới thiệu: đã quyết định chưa cần (01/01/2027).
 - Yêu cầu liên phòng chưa có cột "thời điểm hoàn tất", nên thời gian trễ của phiếu đã xong nhưng chưa đóng tính theo lần cập nhật cuối.
 - Nhắc hạn và công việc lặp lại chỉ chạy khi API đang bật. Bật lại thì công việc lặp chỉ tạo bù kỳ gần nhất.
 - Khi một kỳ lặp không tạo được việc, app chỉ báo trên trang mẫu, chưa gửi thông báo.
-- Bộ Playwright (108 ca) chạy trong CI mỗi lần push, trên môi trường dùng xong bỏ. Phần đăng nhập và lưu tệp của Supabase được giả lập nên không được kiểm ở đây.
+- Bộ Playwright (113 ca) chạy trong CI mỗi lần push, trên môi trường dùng xong bỏ. Phần đăng nhập và lưu tệp của Supabase được giả lập nên không được kiểm ở đây.
 - Mỗi lần gọi Supabase từ máy cá nhân thường mất khoảng 0,5–2 giây, đôi khi lâu hơn.
 - Tín hiệu cập nhật bảng gửi tới mọi người đang mở app. Nếu có rất nhiều người dùng, nên chia theo phòng ban.
 - Sau khi đổi mật khẩu hoặc chuyển phòng ban, mã truy cập đã cấp vẫn dùng được cho tới khi hết hạn (mặc định 60 phút).

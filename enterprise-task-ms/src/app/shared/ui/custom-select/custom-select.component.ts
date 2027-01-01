@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 
+import { fold } from '../../../core/utils/fold';
+
 export interface CustomSelectOption<T = string | number | null> {
   value: T;
   label: string;
@@ -19,7 +21,11 @@ export interface CustomSelectOption<T = string | number | null> {
   styleUrl: './custom-select.component.scss'
 })
 export class CustomSelectComponent {
-  @Input() options: Array<CustomSelectOption> = [];
+  /** The same options with their text without marks, which the filter also reads. */
+  searchable: Array<CustomSelectOption & { folded: string }> = [];
+  @Input() set options(options: Array<CustomSelectOption>) {
+    this.searchable = options.map((option) => ({ ...option, folded: fold(`${option.label} ${option.description ?? ''}`) }));
+  }
   @Input() value: string | number | null | Array<string | number> = null;
   @Input() multiple = false;
   @Input() placeholder = 'Chưa chọn';

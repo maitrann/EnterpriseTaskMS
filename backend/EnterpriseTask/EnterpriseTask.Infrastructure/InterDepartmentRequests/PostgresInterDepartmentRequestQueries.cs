@@ -25,7 +25,7 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
                       AND uds.department_id IN (r.requester_department_id, r.target_department_id)
                ))
             AND (@id::uuid IS NULL OR r.id=@id)
-            AND (@search::text IS NULL OR {ListQuerySql.Fold("r.title")} LIKE @search ESCAPE '\' OR {ListQuerySql.Fold("r.code")} LIKE @search ESCAPE '\' OR {ListQuerySql.Fold("r.description")} LIKE @search ESCAPE '\')
+            AND {ListQuerySql.Match("r.title", "r.code", "r.description")}
             AND (@filterDepartment::bigint IS NULL OR r.target_department_id=@filterDepartment)
             AND (@owner::uuid IS NULL OR r.owner_id=@owner)
             AND (@status::text IS NULL OR r.status::text=@status)
@@ -35,7 +35,7 @@ public sealed class PostgresInterDepartmentRequestQueries(ApplicationDbContext d
             """;
     }
     private static (string Name,object? Value)[] Parameters(UserScope scope, ScopedListQuery query, Guid? id) => [("@id",id),("@userId",scope.UserId),("@departmentId",scope.DepartmentId),("@isElevated",scope.CanSeeAllData),("@isManager",scope.IsManager),
-            ("@search",ListQuerySql.Search(query.Search)),("@filterDepartment",query.DepartmentId),("@owner",query.OwnerId),("@status",query.Status),
+            ..ListQuerySql.SearchParameters(query.Search),("@filterDepartment",query.DepartmentId),("@owner",query.OwnerId),("@status",query.Status),
             ("@type",query.Type),("@priority",query.Priority),("@dueFrom",query.DueFrom),("@dueTo",query.DueTo),
             ("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)];
     private static string BuildReadSql(ScopedListQuery query)

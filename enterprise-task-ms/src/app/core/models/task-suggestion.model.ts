@@ -6,6 +6,8 @@ export type TaskRiskLevel = 'unknown' | 'low' | 'medium' | 'high' | 'finished';
 export interface TaskRisk { level: TaskRiskLevel; reasons: SuggestionReason[]; }
 export interface TaskAtRisk extends TaskRisk { id: EntityId; code: string; title: string; dueDate: string; progress: number; assigneeName: string | null; }
 
+export interface SimilarTask { id: EntityId; code: string; title: string; statusId: number | null; dueDate: string | null; assigneeName: string | null; }
+
 export interface TaskSuggestionQuery {
   taskId?: EntityId | null;
   departmentId?: number | null;

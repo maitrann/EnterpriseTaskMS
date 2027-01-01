@@ -16,7 +16,7 @@ public sealed class PostgresProjectQueries(ApplicationDbContext dbContext) : Pos
             (@isElevated OR p.department_id=@departmentId OR p.owner_id=@userId OR p.created_by=@userId
               OR EXISTS(SELECT 1 FROM project_members m WHERE m.project_id=p.id AND m.user_id=@userId)
               OR EXISTS(SELECT 1 FROM user_department_scopes s WHERE s.user_id=@userId AND s.department_id=p.department_id))
-            AND (@search::text IS NULL OR {ListQuerySql.Fold("p.name")} LIKE @search ESCAPE '\' OR {ListQuerySql.Fold("p.code")} LIKE @search ESCAPE '\' OR {ListQuerySql.Fold("p.description")} LIKE @search ESCAPE '\')
+            AND {ListQuerySql.Match("p.name", "p.code", "p.description")}
             AND (@filterDepartment::bigint IS NULL OR p.department_id=@filterDepartment)
             AND (@owner::uuid IS NULL OR p.owner_id=@owner)
             AND (@status::text IS NULL OR p.status::text=@status)
@@ -24,7 +24,7 @@ public sealed class PostgresProjectQueries(ApplicationDbContext dbContext) : Pos
             """;
     }
     private static (string Name,object? Value)[] Parameters(UserScope scope, ScopedListQuery query) => [("@userId",scope.UserId),("@departmentId",scope.DepartmentId),("@isElevated",scope.CanSeeAllData),
-            ("@search",ListQuerySql.Search(query.Search)),("@filterDepartment",query.DepartmentId),("@owner",query.OwnerId),("@status",query.Status),
+            ..ListQuerySql.SearchParameters(query.Search),("@filterDepartment",query.DepartmentId),("@owner",query.OwnerId),("@status",query.Status),
             ("@dueFrom",query.DueFrom),("@dueTo",query.DueTo),("@actorUserId",scope.UserId),("@today",BusinessDate.Today()),("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)];
     private static string BuildReadSql(ScopedListQuery query)
     {

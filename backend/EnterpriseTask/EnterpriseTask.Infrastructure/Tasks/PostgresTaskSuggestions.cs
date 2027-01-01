@@ -9,6 +9,9 @@ namespace EnterpriseTask.Infrastructure.Tasks;
 public sealed class PostgresTaskSuggestions(ApplicationDbContext dbContext, ITaskPolicyQueries policies) : PostgresQueryBase(dbContext), ITaskSuggestions
 {
     private const int MaxAtRisk = 5;
+    private const int MaxSimilar = 3;
+    /// <summary>The latest titles that are compared; older work is rarely meant.</summary>
+    private const int MaxCompared = 2000;
 
     // Every count starts from this set, so a task the reader may not open never changes a number.
     private const string VisibleSql = $"""
@@ -61,6 +64,26 @@ public sealed class PostgresTaskSuggestions(ApplicationDbContext dbContext, ITas
             .Select(item => new TaskAtRiskDto(item.Row.Id, item.Row.Code, item.Row.Title, item.Row.Facts.DueDate!.Value, item.Row.Facts.Progress,
                 item.Row.Assignee, Name(item.Risk.Level), item.Risk.Reasons))
             .ToArray();
+    }
+
+    public async Task<IReadOnlyList<SimilarTaskDto>> FindSimilarAsync(Guid actorUserId, SimilarTaskQuery query, CancellationToken cancellationToken)
+    {
+        var duplicates = query.Mode == "duplicate";
+        var tasks = await QueryAsync($"""
+            SELECT t.id, t.code, t.title, t.status_id, t.due_date,
+                   (SELECT COALESCE(p.full_name, p.email) FROM task_assignments ta JOIN profiles p ON p.id = ta.user_id
+                    WHERE ta.task_id = t.id AND ta.assignment_type = 'assignee' ORDER BY ta.assigned_at LIMIT 1) AS assignee_name
+            FROM tasks t LEFT JOIN task_statuses ts ON ts.id = t.status_id
+            WHERE {PostgresTaskQueries.ScopeSql} {(duplicates ? $"AND {TaskMetricSql.Open}" : "")}
+            ORDER BY t.created_at DESC, t.id LIMIT {MaxCompared};
+            """,
+            reader => new SimilarTaskDto(reader.GetGuidValue("id"), reader.GetStringValue("code"), reader.GetStringValue("title"), reader.GetNullableInt64("status_id"),
+                reader.GetNullableDateOnly("due_date"), reader.GetNullableString("assignee_name")),
+            [("@actorUserId", actorUserId)], cancellationToken);
+        var ranked = duplicates
+            ? tasks.Select(task => (Task: task, Rank: -TitleMatchPolicy.Likeness(query.Text, task.Title))).Where(item => -item.Rank >= TitleMatchPolicy.DuplicateFrom)
+            : tasks.Select(task => (Task: task, Cost: TitleMatchPolicy.TypingCost(query.Text, $"{task.Code} {task.Title}"))).Where(item => item.Cost is not null).Select(item => (item.Task, Rank: (double)item.Cost!.Value));
+        return ranked.OrderBy(item => item.Rank).Take(MaxSimilar).Select(item => item.Task).ToArray();
     }
 
     public async Task<TaskSuggestionsDto?> SuggestAsync(Guid actorUserId, TaskSuggestionQuery query, CancellationToken cancellationToken)

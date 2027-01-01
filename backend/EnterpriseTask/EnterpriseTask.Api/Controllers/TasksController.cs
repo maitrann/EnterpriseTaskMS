@@ -283,6 +283,11 @@ public sealed partial class TasksController(
     public async Task<ActionResult<IReadOnlyList<TaskAtRiskDto>>> GetAtRisk([FromServices] ITaskSuggestions suggestions, CancellationToken cancellationToken)
         => TryGetActorId(out var actorUserId) ? Ok(await suggestions.GetAtRiskAsync(actorUserId, cancellationToken)) : Unauthorized();
 
+    /// <summary>Open tasks that say the same as a new title, or tasks a misspelt search may have meant.</summary>
+    [HttpGet("similar")]
+    public async Task<ActionResult<IReadOnlyList<SimilarTaskDto>>> GetSimilar([FromQuery] SimilarTaskQuery query, [FromServices] ITaskSuggestions suggestions, CancellationToken cancellationToken)
+        => TryGetActorId(out var actorUserId) ? Ok(await suggestions.FindSimilarAsync(actorUserId, query, cancellationToken)) : Unauthorized();
+
     /// <summary>Advice for a form being filled in. Nothing is saved; the normal commands apply what the person chooses.</summary>
     [HttpGet("suggestions")]
     public async Task<ActionResult<TaskSuggestionsDto>> GetSuggestions([FromQuery] TaskSuggestionQuery query, [FromServices] ITaskSuggestions suggestions, CancellationToken cancellationToken)
