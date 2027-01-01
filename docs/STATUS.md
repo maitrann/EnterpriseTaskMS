@@ -1,12 +1,12 @@
 # Tiến độ dự án và việc tiếp theo
 
-Cập nhật: **30/12/2026**. Người mới vào dự án nên đọc trang này trước.
+Cập nhật: **01/01/2027**. Người mới vào dự án nên đọc trang này trước.
 
 Đây là nguồn đúng nhất về **đã làm tới đâu**. [Roadmap gốc](audit/12-implementation-roadmap.md) và [bảng đối chiếu yêu cầu](audit/11-srs-traceability-matrix.md) viết từ tháng 10/2026: vẫn dùng để xem mục tiêu và tiêu chí nghiệm thu của từng mục, nhưng nhiều dòng trạng thái trong đó đã cũ.
 
 ## Tóm tắt
 
-- **Dùng được từ đầu đến cuối:** công việc, dự án, phòng ban, phân quyền, yêu cầu liên phòng, bình luận, tệp đính kèm, thông báo, nhắc hạn, lịch, mẫu và việc lặp lại, báo cáo, nhật ký hệ thống.
+- **Dùng được từ đầu đến cuối:** công việc, dự án, phòng ban, phân quyền, yêu cầu liên phòng, bình luận, tệp đính kèm, thông báo, nhắc hạn, lịch, mẫu và việc lặp lại, báo cáo, nhật ký hệ thống, gợi ý dựa trên quy tắc.
 - **Chưa làm:** email, các tính năng AI, đưa app lên mạng.
 - App hiện chạy trên máy cá nhân, dữ liệu nằm trên Supabase.
 
@@ -31,6 +31,7 @@ Cập nhật: **30/12/2026**. Người mới vào dự án nên đọc trang nà
 | P3-07 | Tạo, sửa, kết thúc dự án và quản lý thành viên; thông báo gia hạn và trao đổi liên phòng; cửa sổ hỏi lại trước khi bỏ nội dung chưa lưu | [P3-07](progress/P3-07.md) |
 | P3-08 | Đổi mật khẩu; quản trị viên tạo, sửa tài khoản và đặt lại mật khẩu; sửa, xóa bình luận; khôi phục công việc đã lưu trữ; sửa, rút phiếu liên phòng | [P3-08](progress/P3-08.md) |
 | P3-09 | Tệp đính kèm cho phiếu liên phòng và ngay khi tạo công việc, tạo phiếu; bắt buộc đổi mật khẩu tạm; Playwright chạy trong CI | [P3-09](progress/P3-09.md) |
+| P3-10 | Gợi ý dựa trên quy tắc, không dùng AI: nguy cơ trễ hạn kèm lý do, người nên nhận việc, mức ưu tiên (ngoài roadmap gốc) | [P3-10](progress/P3-10.md) |
 | Giao diện | Nền sáng/tối, điện thoại, dấu đang tải, tiếng Việt thống nhất | |
 | CI | Mỗi lần push đều build, chạy test với PostgreSQL tạm và bộ Playwright, không cần khóa bí mật | [ci.yml](../.github/workflows/ci.yml) |
 
@@ -48,23 +49,25 @@ Cập nhật: **30/12/2026**. Người mới vào dự án nên đọc trang nà
 
 | Mã | Hạng mục | Ghi chú |
 | --- | --- | --- |
-| P4-01 đến P4-03 | AI: soạn công việc, tóm tắt, gợi ý ưu tiên và rủi ro | Chỉ có bảng dữ liệu, chưa có xử lý. Cần nhà cung cấp AI và chi phí, chưa quyết định |
-| P5-01 đến P5-05 | AI: gợi ý người nhận, tìm theo ngữ nghĩa, chatbot, tự phân loại, tạo việc từ email | Làm sau P4 |
+| P4-01 đến P4-03 | AI: soạn công việc, tóm tắt, gợi ý ưu tiên và rủi ro | Không dùng mô hình tốn phí (quyết định 01/01/2027). Gợi ý ưu tiên và rủi ro đã có bằng quy tắc ở P3-10; soạn công việc và tóm tắt chưa làm |
+| P5-01 đến P5-05 | AI: gợi ý người nhận, tìm theo ngữ nghĩa, chatbot, tự phân loại, tạo việc từ email | Gợi ý người nhận đã có bằng quy tắc ở P3-10. Các mục còn lại chưa có kế hoạch làm |
 | Đưa app lên mạng | | Địa chỉ API trong `app.constants.ts` và CORS trong `Program.cs` đang ghi cứng `localhost`. Cần thêm tài khoản demo bị giới hạn quyền |
 
 ## Kế hoạch kế tiếp
 
-Thứ tự đề xuất, có thể đổi:
+Không còn hạng mục nào bắt buộc. Có thể làm thêm khi cần:
 
-1. Quay video giới thiệu.
-2. Đưa app lên mạng, nếu cần cho người khác dùng thử.
+- Đưa app lên mạng cho người khác dùng thử.
+- Chụp lại ảnh màn hình trong README.
+
+Video giới thiệu: đã quyết định chưa cần (01/01/2027).
 
 **Đã cân nhắc và không làm:** sprint, story point và burndown (không hợp với công việc văn phòng); tự tạo cột và quy trình riêng (đụng vào phân quyền, nhắc hạn và số liệu hiện có).
 
 ## Những điểm cần biết trước khi sửa code
 
 - **Migration chỉ thêm, không sửa file cũ.** Mới nhất là `0019`. Ở máy phát triển, chạy `POST /api/dev/migrate`. Xem [hướng dẫn](../backend/EnterpriseTask/EnterpriseTask.Infrastructure/Persistence/Migrations/README.md).
-- **Quyền do máy chủ quyết định.** Giao diện chỉ ẩn những gì máy chủ sẽ từ chối. Mọi số liệu dùng chung `PostgresTaskQueries.ScopeSql` và `TaskMetricSql`; không viết định nghĩa "trễ hạn" thứ hai.
+- **Quyền do máy chủ quyết định.** Giao diện chỉ ẩn những gì máy chủ sẽ từ chối. Mọi số liệu dùng chung `PostgresTaskQueries.ScopeSql` và `TaskMetricSql`; không viết định nghĩa "trễ hạn" thứ hai. Số liệu cho gợi ý cũng phải qua `ScopeSql`, nếu không sẽ lộ việc bảo mật qua con số.
 - **Ngày tính theo giờ Việt Nam**, dùng `BusinessDate`.
 - **Đừng đọc signal khi gọi API bên trong `effect()`** của Angular nếu không bọc `untracked()`: trang sẽ tải lại không dừng. Lỗi này đã xảy ra một lần.
 - **Test:** `pwsh scripts/Test-Integration.ps1 -Browser` cho máy chủ, `npm test` cho giao diện, `pwsh scripts/Test-Playwright.ps1` cho cả app trên trình duyệt. Tắt API trước khi build lại trên Windows.
@@ -76,10 +79,11 @@ Thứ tự đề xuất, có thể đổi:
 - Yêu cầu liên phòng chưa có cột "thời điểm hoàn tất", nên thời gian trễ của phiếu đã xong nhưng chưa đóng tính theo lần cập nhật cuối.
 - Nhắc hạn và công việc lặp lại chỉ chạy khi API đang bật. Bật lại thì công việc lặp chỉ tạo bù kỳ gần nhất.
 - Khi một kỳ lặp không tạo được việc, app chỉ báo trên trang mẫu, chưa gửi thông báo.
-- Bộ Playwright (104 ca) chạy trong CI mỗi lần push, trên môi trường dùng xong bỏ. Phần đăng nhập và lưu tệp của Supabase được giả lập nên không được kiểm ở đây.
+- Bộ Playwright (108 ca) chạy trong CI mỗi lần push, trên môi trường dùng xong bỏ. Phần đăng nhập và lưu tệp của Supabase được giả lập nên không được kiểm ở đây.
 - Mỗi lần gọi Supabase từ máy cá nhân thường mất khoảng 0,5–2 giây, đôi khi lâu hơn.
 - Tín hiệu cập nhật bảng gửi tới mọi người đang mở app. Nếu có rất nhiều người dùng, nên chia theo phòng ban.
 - Sau khi đổi mật khẩu hoặc chuyển phòng ban, mã truy cập đã cấp vẫn dùng được cho tới khi hết hạn (mặc định 60 phút).
+- Trọng số của các gợi ý là phán đoán, chưa đo bằng dữ liệu thật. Xem phần Giới hạn của [P3-10](progress/P3-10.md).
 - Chưa đo tải khi nhiều người dùng cùng lúc.
 - Màn quản lý người dùng, phòng ban và đăng nhập chỉ được kiểm bằng Playwright, chưa có test riêng cho từng component.
 

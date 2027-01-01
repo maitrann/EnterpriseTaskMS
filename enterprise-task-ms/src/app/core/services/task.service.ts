@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { UpdateTaskRequest } from '../models/task-api.model';
 import { TaskListQuery } from '../models/list-page.model';
+import { TaskSuggestionQuery } from '../models/task-suggestion.model';
 import { TASK_STATUS_IDS, TASK_TERMINAL_STATUS_IDS } from '../constants/task-status.constants';
 import { EntityId } from '../models/common-id.model';
 import { CreateTaskInput } from '../models/task-form.model';
@@ -32,6 +33,8 @@ export class TaskService {
   /** background: nobody is waiting for it, so no loading bar. */
   getPage(query: TaskListQuery, background = false) { return this.taskApi.getPage(query, background); }
   getDependencies(id: EntityId) { return this.taskApi.getDependencies(id); }
+  getRisk(id: EntityId) { return this.taskApi.getRisk(id); }
+  getSuggestions(query: TaskSuggestionQuery) { return this.taskApi.getSuggestions(query); }
   addDependency(id: EntityId, dependsOnId: EntityId) {
     return this.command(id, () => this.taskApi.addDependency(id, dependsOnId), false, true,
       'Không thêm được: hai việc sẽ chờ lẫn nhau, hoặc công việc này đã kết thúc.');

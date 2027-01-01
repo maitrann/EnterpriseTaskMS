@@ -149,15 +149,15 @@ public sealed class RoleWalkthroughTests(PostgresFixture postgres)
         }
 
         // Incomplete work waits as new; complete work can be accepted at once.
-        Assert.Equal(1, (await GetAsync(manager, $"/api/tasks/{await CreateAsync(null, "2027-01-05")}")).GetProperty("statusId").GetInt32());
+        Assert.Equal(1, (await GetAsync(manager, $"/api/tasks/{await CreateAsync(null, "2099-01-05")}")).GetProperty("statusId").GetInt32());
         Assert.Equal(1, (await GetAsync(manager, $"/api/tasks/{await CreateAsync("support", null)}")).GetProperty("statusId").GetInt32());
-        var id = await CreateAsync("support", "2027-01-05");
+        var id = await CreateAsync("support", "2099-01-05");
         Assert.Equal(2, (await GetAsync(employee, $"/api/tasks/{id}")).GetProperty("statusId").GetInt32());
         Assert.Equal(HttpStatusCode.NoContent, (await employee.PostAsJsonAsync($"/api/tasks/{id}/status", new { statusId = 3 })).StatusCode);
 
         async Task<HttpStatusCode> SaveAsync(long department, int progress) => (await employee.PutAsJsonAsync($"/api/tasks/{id}", new
         {
-            title = "Đối chiếu công nợ", taskType = "support", dueDate = "2027-01-05", priorityId = 2, departmentId = department, statusId = 3, progress,
+            title = "Đối chiếu công nợ", taskType = "support", dueDate = "2099-01-05", priorityId = 2, departmentId = department, statusId = 3, progress,
             assigneeId = TestDatabase.Employee, expectedRevision = (await GetAsync(employee, $"/api/tasks/{id}")).GetProperty("revision")
         })).StatusCode;
         Assert.Equal(HttpStatusCode.NoContent, await SaveAsync(accounting, 40));

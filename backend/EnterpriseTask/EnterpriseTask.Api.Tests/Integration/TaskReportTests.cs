@@ -41,7 +41,7 @@ public sealed class TaskReportTests(PostgresFixture postgres)
         await db.ExecuteAsync($$"""
             INSERT INTO departments (company_id, code, name) VALUES (1, 'OTHER', 'Phòng khác');
             INSERT INTO roles (code, name) VALUES ('director', 'Director') ON CONFLICT DO NOTHING;
-            UPDATE tasks SET created_at='2025-01-01' WHERE id='{{TestDatabase.TaskId}}';
+            UPDATE tasks SET created_at='2025-01-01', due_date='2099-01-01' WHERE id='{{TestDatabase.TaskId}}';
             INSERT INTO tasks(code,title,department_id,created_by,status_id,due_date,created_at,completed_at,is_confidential,archived_at)
             SELECT v.code, v.title, v.department, '{{TestDatabase.Admin}}', (SELECT id FROM task_statuses WHERE code::text=v.status),
                    v.due::date, v.created::timestamptz, v.done::timestamptz, v.secret, CASE WHEN v.archived THEN now() END

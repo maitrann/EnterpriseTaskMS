@@ -1,3 +1,4 @@
+import { AtRiskPanelComponent } from './at-risk-panel.component';
 import { LoadingPanelComponent } from '../../shared/ui/loading-panel/loading-panel.component';
 import { CommonModule, DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -10,7 +11,7 @@ import { DepartmentService } from '../../core/services/department.service';
 @Component({
   standalone: true,
   selector: 'app-dashboard',
-  imports: [CommonModule, RouterModule, DatePipe, LoadingPanelComponent],
+  imports: [CommonModule, RouterModule, DatePipe, LoadingPanelComponent, AtRiskPanelComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss'
 })

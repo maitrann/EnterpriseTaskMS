@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../constants/app.constants';
 import { BACKGROUND_REQUEST } from '../interceptors/loading.interceptor';
 import { ArchivedTask, TaskDependencies } from '../models/task.model';
 import { EntityId } from '../models/common-id.model';
+import { TaskRisk, TaskSuggestionQuery, TaskSuggestions } from '../models/task-suggestion.model';
 import { TaskComment, TaskCommentPage, TaskCommentUser } from '../models/task-comment.model';
 import { TaskFormOptions } from '../models/task-form.model';
 import { TaskActivity } from '../models/task-activity.model';
@@ -118,6 +119,14 @@ export class TaskApiClient {
 
   getDependencies(taskId: EntityId) {
     return firstValueFrom(this.http.get<TaskDependencies>(`${API_BASE_URL}/tasks/${taskId}/dependencies`));
+  }
+  /** Advice beside the real content: no loading bar for it. */
+  getRisk(taskId: EntityId) {
+    return firstValueFrom(this.http.get<TaskRisk>(`${API_BASE_URL}/tasks/${taskId}/risk`, { context: new HttpContext().set(BACKGROUND_REQUEST, true) }));
+  }
+  getSuggestions(query: TaskSuggestionQuery) {
+    const params = Object.fromEntries(Object.entries(query).filter(([, value]) => value != null && value !== '')) as Record<string, string | number>;
+    return firstValueFrom(this.http.get<TaskSuggestions>(`${API_BASE_URL}/tasks/suggestions`, { params, context: new HttpContext().set(BACKGROUND_REQUEST, true) }));
   }
   addDependency(taskId: EntityId, dependsOnId: EntityId) {
     return firstValueFrom(this.http.post<void>(`${API_BASE_URL}/tasks/${taskId}/dependencies`, { dependsOnId }));

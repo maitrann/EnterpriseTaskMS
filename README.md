@@ -45,6 +45,7 @@ Authorization is enforced in the backend and SQL paths. Frontend guards are for 
 - Task reports by period, department and person for admins, directors and managers, with a five-sheet Excel export that follows the same access rules ([design](docs/progress/P3-03.md)).
 - Quick filters, private saved filters and per-department column limits that warn without blocking ([design](docs/progress/P3-05.md)).
 - Task templates and weekly or monthly recurring tasks, created once per period even after a restart ([design](docs/progress/P3-06.md)).
+- Rule-based advice, without any AI model or outside service: which tasks are likely to miss their deadline and why, who has room for new work, and a fitting priority. Each rule explains itself, counts only tasks the reader may open, and changes nothing until the person saves ([design](docs/progress/P3-10.md)).
 
 ## Current boundaries
 
@@ -92,7 +93,7 @@ npm.cmd run build
 
 GitHub Actions runs the same backend, browser and frontend checks on every push, without secrets. The integration runner creates disposable databases. Ordinary test runs explicitly skip PostgreSQL/browser tests when their opt-in settings are absent. On Windows, stop the running API before rebuilding to avoid executable/DLL locks.
 
-Latest full run (CI, 2026-12-31): **72 domain tests** and **151 API/integration tests** pass, including two browser workflows, one of which signs in as each of the five roles (skipped unless `-Browser` is given); **128 frontend tests** pass; the production build's initial bundle is about 369 kB, below the 500 kB warning budget. The Playwright suite (`qa/automation/playwright`, 14 specs, 104 tests) runs in CI through `scripts/Test-Playwright.ps1`, which starts a disposable PostgreSQL with the demo data, the real API and web app, and in-memory stand-ins for Supabase Auth and Storage. An earlier version ran against the real Supabase project on 2026-12-14. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications, P3-01 reminders, P3-03 reports, P3-04 planning tools, P3-05 board settings).
+Latest full run (CI, 2027-01-01): **105 domain tests** and **155 API/integration tests** pass, including two browser workflows, one of which signs in as each of the five roles (skipped unless `-Browser` is given); **134 frontend tests** pass; the production build's initial bundle is about 369 kB, below the 500 kB warning budget. The Playwright suite (`qa/automation/playwright`, 15 specs, 108 tests) runs in CI through `scripts/Test-Playwright.ps1`, which starts a disposable PostgreSQL with the demo data, the real API and web app, and in-memory stand-ins for Supabase Auth and Storage. An earlier version ran against the real Supabase project on 2026-12-14. Details per work item are in [docs/progress](docs/progress/) (P2-03 audit, P2-04 notifications, P3-01 reminders, P3-03 reports, P3-04 planning tools, P3-05 board settings, P3-10 rule-based advice).
 
 [QA setup](qa/README.md) includes reusable test cases, account-role examples, scripts and API collections. Real QA credentials belong in ignored local configuration; raw screenshots, response snapshots, videos and run reports stay local. Only anonymized, deliberately selected screenshots should be added to `docs/screenshots/`.
 

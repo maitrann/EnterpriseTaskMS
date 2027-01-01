@@ -241,6 +241,15 @@
         </div>
       </section>
 
+      <app-task-suggestions
+        *ngIf="!isFinished()"
+        [query]="suggestionQuery()"
+        [people]="canAssign"
+        [assigneeId]="task.assigneeId"
+        [priorityId]="task.priorityId"
+        (assignee)="task.assigneeId = $event"
+        (priority)="task.priorityId = $event"></app-task-suggestions>
+
       <section class="form-section surface-card-muted">
         <div class="section-head">
           <h4>Thẻ, đính kèm và ghi chú xử lý</h4>

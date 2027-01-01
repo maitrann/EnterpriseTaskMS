@@ -47,6 +47,8 @@
       </div>
     </section>
 
+    <app-task-risk [task]="task"></app-task-risk>
+
     <section class="overview-grid">
       <article class="overview-item surface-card-muted" *ngFor="let item of overviewItems()">
         <span>{{ item.label }}</span>
@@ -127,6 +129,7 @@
             placeholder="Chọn người xử lý"
             searchPlaceholder="Tìm người xử lý..."
             (valueChange)="transferAssigneeId.set($any($event))"></app-custom-select>
+          <app-task-suggestions *ngIf="task.departmentId" [query]="transferQuery()" [priorities]="false" [assigneeId]="transferAssigneeId()" (assignee)="transferAssigneeId.set($event)"></app-task-suggestions>
           <textarea
             class="action-input"
             [ngModel]="transferReason()"

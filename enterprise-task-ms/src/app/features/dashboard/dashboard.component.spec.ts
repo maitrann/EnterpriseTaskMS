@@ -19,6 +19,9 @@ const cards = [
   { id: 9, name: 'Pháp chế', description: '', members: 1, activeTasks: 0, completedTasks: 0, overdueTasks: 0, lead: 'Chưa phân công', onTimeRate: null, tone: 'blue' }
 ];
 
+const risks = [{ id: 'bbbb', code: 'CV-12', title: 'Lắp mạng tầng 4', dueDate: '2026-12-30', progress: 10, assigneeName: null, level: 'high',
+  reasons: [{ code: 'behind', value: 60 }, { code: 'unassigned', value: null }] }];
+
 describe('Server-side dashboard', () => {
   let http: HttpTestingController;
   const flush = (path: string, body: object | null, failed = false) => {
@@ -44,18 +47,22 @@ describe('Server-side dashboard', () => {
   }
 
   it('shows the figures of the server, not a sum of loaded rows', async () => {
-    const { root, settle } = open(DashboardComponent);
+    const { root, settle } = open(DashboardComponent); flush('tasks/risks', risks);
     flush('dashboard/summary', summary); flush('departments/cards', cards);
     await settle();
     expect([...root.querySelectorAll('.kpi-grid strong')].map((node) => node.textContent)).toEqual(['143', '120', '20', '7']);
     expect([...root.querySelectorAll('.bucket-item strong')].map((node) => node.textContent)).toEqual(['7', '4', '109']);
     expect(root.querySelector('.spotlight-card .task-id')!.getAttribute('href')).toBe('/tasks?taskId=aaaa');
     expect(text(root)).toContain('20/12/2026');
+    const risk = root.querySelector('app-at-risk-panel')!;
+    expect(risk.querySelector('a')!.getAttribute('href')).toBe('/tasks?taskId=bbbb');
+    expect(text(risk as HTMLElement)).toContain('Chưa có người xử lý · hạn 30/12/2026 · xong 10%');
+    expect(text(risk as HTMLElement)).toContain('Đã qua 60% thời gian mà tiến độ chưa theo kịp · Chưa có người xử lýNguy cơ trễ cao');
     expect([...root.querySelectorAll('.department-rate')].map((node) => node.textContent!.trim())).toEqual(['75% đúng hạn', 'Chưa có hạn']);
   });
 
   it('reports a failed load without any figure, then recovers on retry', async () => {
-    const { root, settle } = open(DashboardComponent);
+    const { root, settle } = open(DashboardComponent); flush('tasks/risks', risks);
     flush('dashboard/summary', null, true); flush('departments/cards', null, true);
     await settle();
     expect(root.querySelectorAll('[role="alert"]')).toHaveLength(2);

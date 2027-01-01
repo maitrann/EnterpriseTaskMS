@@ -3,6 +3,8 @@ import { apiAs, createTask, userId, loginAs, shot, ensureSeedTasks, seedFreshSub
 
 async function pickSelect(page: any, labelText: string, optionName?: string) {
   const field = page.locator('.field-stack').filter({ has: page.locator('label.field-label', { hasText: labelText }) });
+  // The list closed just before stays on the page while it fades; picking from it changes the wrong field.
+  await expect(page.locator('.p-select-overlay')).toHaveCount(0);
   await field.locator('app-custom-select .p-select').click();
   const overlay = page.locator('.p-select-overlay').last();
   await overlay.waitFor({ state: 'visible' });
