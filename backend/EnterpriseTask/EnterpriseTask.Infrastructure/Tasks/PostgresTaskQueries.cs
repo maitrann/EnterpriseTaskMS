@@ -81,8 +81,8 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
           OR EXISTS (SELECT 1 FROM user_department_scopes uds WHERE uds.user_id = @actorUserId AND uds.department_id = t.department_id)
           OR EXISTS (SELECT 1 FROM task_assignments mine WHERE mine.task_id = t.id AND mine.user_id = @actorUserId AND mine.assignment_type IN ('assignee', 'co_assignee')))
         """;
-    private const string FilterSql = $"""
-        (@search::text IS NULL OR translate(lower(t.title), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\' OR translate(lower(t.code), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\' OR translate(lower(t.description), 'ÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ', 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ') LIKE @search ESCAPE '\')
+    private static readonly string FilterSql = $"""
+        {ListQuerySql.Match("t.title", "t.code", "t.description")}
         AND (@department::bigint IS NULL OR t.department_id=@department)
         AND (@project::uuid IS NULL OR t.project_id=@project)
         AND (@priority::bigint IS NULL OR t.priority_id=@priority)
@@ -103,8 +103,7 @@ public sealed partial class PostgresTaskQueries(ApplicationDbContext dbContext) 
     }
     private static IReadOnlyList<(string Name,object? Value)> Parameters(Guid actor, Guid? id, TaskListQuery q)
     {
-        var search=string.IsNullOrWhiteSpace(q.Search)?null:"%"+q.Search.Trim().ToLowerInvariant().Replace("\\","\\\\").Replace("%","\\%").Replace("_","\\_")+"%";
-        return [("@actorUserId",actor),("@taskId",id),("@search",search),("@department",q.DepartmentId),
+        return [("@actorUserId",actor),("@taskId",id),..ListQuerySql.SearchParameters(q.Search),("@department",q.DepartmentId),
             ("@project",q.ProjectId),("@priority",q.PriorityId),("@statuses",q.StatusIds),("@assignee",q.AssigneeId),
             ("@tag",string.IsNullOrWhiteSpace(q.Tag)?null:q.Tag.Trim()),("@due",q.Due),("@today",BusinessDate.Today()),("@dueFrom",q.DueFrom),("@dueTo",q.DueTo),("@take",q.PageSize),("@skip",((long)q.Page-1)*q.PageSize)];
     }

@@ -21,6 +21,7 @@ Bộ test case kiểm thử **giao diện** (thao tác trên màn hình, text/to
 | `TC-UI-ACCOUNTS.md` | Tạo tài khoản, đổi và đặt lại mật khẩu | `/admin/users`, menu tài khoản |
 | `TC-UI-PLANNING.md` | Gia hạn, thứ tự việc, lịch, mẫu, báo cáo, dự án, khôi phục, sửa bình luận | nhiều màn |
 | `TC-UI-SUGGESTIONS.md` | Nguy cơ trễ, gợi ý người nhận và mức ưu tiên | `/dashboard`, `/tasks` |
+| `TC-UI-SEARCH.md` | Tìm không dấu, việc trùng, tạo việc từ một câu | `/tasks`, ô tìm kiếm trên cùng |
 | `TC-UI-ADMIN.md` | Quản trị User + Department | `/admin/users`, `/admin/departments` |
 
 ## Cách ghi evidence

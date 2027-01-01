@@ -387,6 +387,10 @@
   color: var(--etms-text-secondary);
 }
 
+.list-feedback app-similar-tasks {
+  margin-top: 10px;
+}
+
 /* The filter that is on stays visible without opening the panel. */
 .active-label {
   display: inline-flex;

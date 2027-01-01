@@ -4,7 +4,8 @@ import { FormsModule } from '@angular/forms';
 
 import {
   CreateTaskInput,
-  TaskFormOptions
+  TaskFormOptions,
+  TaskMemberOption
 } from '../../../../core/models/task-form.model';
 import { EntityId } from '../../../../core/models/common-id.model';
 import {
@@ -14,6 +15,8 @@ import {
 import { FilePickerComponent } from '../../../../shared/ui/file-picker/file-picker.component';
 import { DialogDirective } from '../../../../shared/ui/dialog/dialog.directive';
 import { TaskTemplate } from '../../../../core/services/task-template.service';
+import { parseQuickTask } from '../../../../core/utils/quick-task';
+import { SimilarTasksComponent } from '../similar-tasks/similar-tasks.component';
 import { TaskSuggestionsComponent } from '../task-suggestions/task-suggestions.component';
 import { memberOptions } from '../task-member-options';
 
@@ -39,7 +42,7 @@ type TaskDraft = {
 @Component({
   selector: 'app-task-create-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent, DialogDirective, FilePickerComponent, TaskSuggestionsComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, DialogDirective, FilePickerComponent, TaskSuggestionsComponent, SimilarTasksComponent],
   templateUrl: './task-create-modal.component.html',
   styleUrl: './task-create-modal.component.scss'
 })
@@ -176,6 +179,32 @@ export class TaskCreateModalComponent {
       estimatedHours: content.estimatedHours ?? null, tags: [...(content.tags ?? [])],
       projectId: this.projectOptions.some((project) => project.value === content.projectId) ? content.projectId! : null
     }));
+  }
+
+  readonly quickText = signal('');
+  readonly understood = signal<{ filled: string[]; notes: string[]; choices: TaskMemberOption[] } | null>(null);
+
+  /** Fills in what the sentence says and leaves every other field alone. Nothing is saved. */
+  readSentence() {
+    if (!this.quickText().trim()) return;
+    const found = parseQuickTask(this.quickText(), this.formOptions.users, new Date());
+    const filled: string[] = [];
+    this.draft.update((draft) => ({
+      ...draft, title: found.title || draft.title, dueDate: found.dueDate ?? draft.dueDate,
+      priorityId: found.priorityId ?? draft.priorityId, urgencyLevel: found.urgencyLevel ?? draft.urgencyLevel
+    }));
+    if (found.title) filled.push('tên công việc');
+    if (found.dueDate) filled.push(`hạn ${new Date(`${found.dueDate}T00:00:00`).toLocaleDateString('vi', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}`);
+    if (found.priorityId) filled.push(`ưu tiên ${(this.formOptions.priorities.find((item) => item.value === found.priorityId)?.label ?? '').toLowerCase()}`.trim());
+    this.understood.set({ filled, notes: found.notes, choices: found.choices });
+    if (found.assignee) this.chooseAssignee(found.assignee);
+    this.quickText.set('');
+  }
+
+  chooseAssignee(person: TaskMemberOption) {
+    const department = this.formOptions.departments.find((item) => item.id === person.departmentId);
+    this.draft.update((draft) => ({ ...draft, assigneeId: person.id, departmentId: draft.departmentId ?? department?.id ?? null }));
+    this.understood.update((result) => result && { ...result, filled: [...result.filled, `người xử lý ${person.label}`], choices: [] });
   }
 
   updateField<K extends keyof TaskDraft>(field: K, value: TaskDraft[K]) {

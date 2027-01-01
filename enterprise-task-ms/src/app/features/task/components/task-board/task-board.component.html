@@ -82,6 +82,7 @@
     <p role="alert" *ngIf="optionsError()">{{ optionsError() }} <button type="button" (click)="reloadOptions()">Thử lại</button></p>
     <p role="alert" *ngIf="listError()">{{ listError() }} <button type="button" (click)="loadPage()">Thử lại</button></p>
     <p *ngIf="!loading() && !listError() && total() === 0 && !calendarMonth()">Không có công việc phù hợp với bộ lọc.</p>
+    <app-similar-tasks *ngIf="!loading() && !listError() && total() === 0 && !calendarMonth() && query().search" [text]="query().search!" mode="typing" (open)="openTaskById($event)"></app-similar-tasks>
   </div>
 
   <p class="transition-note" role="status" [class.ok]="transitionOk()" *ngIf="transitionMessage()">{{ transitionMessage() }}

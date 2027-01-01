@@ -35,6 +35,7 @@ import { ColumnLimitComponent } from '../column-limit/column-limit.component';
 import { TaskViewsComponent } from '../task-views/task-views.component';
 import { ColumnLimits, SAVED_FILTER_KEYS, TaskBoardSettingsService, TaskFilters } from '../../../../core/services/task-board-settings.service';
 import { TaskCalendarComponent } from '../task-calendar/task-calendar.component';
+import { SimilarTasksComponent } from '../similar-tasks/similar-tasks.component';
 import { TaskCardComponent } from '../task-card/task-card.component';
 import { LoadingPanelComponent } from '../../../../shared/ui/loading-panel/loading-panel.component';
 import { TaskCreateModalComponent } from '../task-create-modal/task-create-modal.component';
@@ -59,6 +60,7 @@ const CALENDAR_PAGES = 5;
     TaskCardComponent,
     TaskCreateModalComponent,
     TaskDetailDrawerComponent,
+    SimilarTasksComponent,
     TaskEditModalComponent,
     LoadingPanelComponent
   ],

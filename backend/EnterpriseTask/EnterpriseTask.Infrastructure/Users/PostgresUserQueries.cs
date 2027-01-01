@@ -122,11 +122,8 @@ public sealed class PostgresUserQueries(ApplicationDbContext dbContext)
         return users.SingleOrDefault();
     }
 
-    private const string UserFilterSql = """
-        WHERE (@search::text IS NULL
-               OR p.email ILIKE '%' || @search::text || '%'
-               OR p.full_name ILIKE '%' || @search::text || '%'
-               OR p.employee_code ILIKE '%' || @search::text || '%')
+    private static readonly string UserFilterSql = $"""
+        WHERE {ListQuerySql.Match("p.full_name", "p.email", "p.employee_code")}
           AND (@departmentId::bigint IS NULL OR p.department_id = @departmentId::bigint)
           AND (@isActive::boolean IS NULL OR p.is_active = @isActive::boolean)
         """;
@@ -138,7 +135,7 @@ public sealed class PostgresUserQueries(ApplicationDbContext dbContext)
     {
         return
         [
-            ("@search", search),
+            ..ListQuerySql.SearchParameters(search),
             ("@departmentId", departmentId),
             ("@isActive", isActive)
         ];

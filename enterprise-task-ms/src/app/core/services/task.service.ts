@@ -34,6 +34,7 @@ export class TaskService {
   getPage(query: TaskListQuery, background = false) { return this.taskApi.getPage(query, background); }
   getDependencies(id: EntityId) { return this.taskApi.getDependencies(id); }
   getRisk(id: EntityId) { return this.taskApi.getRisk(id); }
+  getSimilar(text: string, mode: 'duplicate' | 'typing') { return this.taskApi.getSimilar(text.slice(0, 300), mode); }
   getSuggestions(query: TaskSuggestionQuery) { return this.taskApi.getSuggestions(query); }
   addDependency(id: EntityId, dependsOnId: EntityId) {
     return this.command(id, () => this.taskApi.addDependency(id, dependsOnId), false, true,

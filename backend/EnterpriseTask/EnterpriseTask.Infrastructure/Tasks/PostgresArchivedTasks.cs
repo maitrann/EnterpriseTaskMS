@@ -12,8 +12,8 @@ public sealed class PostgresArchivedTasks(ApplicationDbContext dbContext, ITaskA
     public async Task<ListPage<ArchivedTaskDto>?> GetAsync(UserScope scope, ScopedListQuery query, CancellationToken cancellationToken)
     {
         if (!await IsAllowedAsync(scope, cancellationToken)) return null;
-        var where = $"t.archived_at IS NOT NULL AND (@search::text IS NULL OR {ListQuerySql.Fold("t.title")} LIKE @search ESCAPE '\\' OR {ListQuerySql.Fold("t.code")} LIKE @search ESCAPE '\\')";
-        (string, object?)[] parameters = [("@search", ListQuerySql.Search(query.Search)), ("@take", query.PageSize), ("@skip", ((long)query.Page - 1) * query.PageSize)];
+        var where = $"t.archived_at IS NOT NULL AND {ListQuerySql.Match("t.title", "t.code")}";
+        (string, object?)[] parameters = [..ListQuerySql.SearchParameters(query.Search), ("@take", query.PageSize), ("@skip", ((long)query.Page - 1) * query.PageSize)];
         var total = (await QueryAsync($"SELECT count(*) FROM tasks t WHERE {where};", reader => reader.GetInt64(0), parameters, cancellationToken))[0];
         var items = await QueryAsync(
             $"""

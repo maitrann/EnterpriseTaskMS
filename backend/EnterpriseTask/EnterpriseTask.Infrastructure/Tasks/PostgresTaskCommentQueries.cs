@@ -56,13 +56,13 @@ public sealed partial class PostgresTaskQueries
         var access=(await QueryAsync("SELECT public.can_access_task_as(@actor,@task) AS access;",r=>r.GetBooleanValue("access"),[("@actor",actorUserId),("@task",taskId)],token)).Single();
         if(!access) return null;
         // Internal eligibility also limits the picker. POST always revalidates IDs.
-        const string predicate="""
+        var predicate=$"""
             p.is_active AND public.can_access_task_as(p.id,@task)
             AND (NOT @internal OR (public.can_view_task_internal_as(@actor,@task) AND public.can_view_task_internal_as(p.id,@task)))
-            AND (@search='' OR strpos(lower(coalesce(p.full_name,'')),lower(@search))>0)
+            AND {ListQuerySql.Match("p.full_name")}
             """;
-        var parameters=new (string Name,object? Value)[]{("@actor",actorUserId),("@task",taskId),("@internal",query.IsInternal),
-            ("@search",query.Search?.Trim() ?? ""),("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)};
+        (string Name,object? Value)[] parameters=[("@actor",actorUserId),("@task",taskId),("@internal",query.IsInternal),
+            ..ListQuerySql.SearchParameters(query.Search),("@take",query.PageSize),("@skip",((long)query.Page-1)*query.PageSize)];
         var count=(await QueryAsync($"SELECT count(*) AS total FROM profiles p WHERE {predicate};",r=>r.GetInt64Value("total"),parameters,token)).Single();
         var rows=await QueryAsync($"SELECT p.id,p.full_name FROM profiles p WHERE {predicate} ORDER BY p.full_name NULLS LAST,p.id LIMIT @take OFFSET @skip;",
             r=>new TaskCommentUserDto(r.GetGuidValue("id"),r.GetNullableString("full_name")),parameters,token);

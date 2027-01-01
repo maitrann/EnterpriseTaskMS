@@ -387,7 +387,7 @@ P2-02 implementation (2026-11-07): private Supabase Storage and task-scoped uplo
 
 ## Phase 4 - AI MVP
 
-> Update 2027-01-01: no paid model will be used. The goals of P4-03 (priority and risk) and P5-01 (assignee) are met by fixed rules instead, see [P3-10](../progress/P3-10.md). The rest of Phases 4 and 5 is not planned.
+> Update 2027-01-01: no paid model will be used. The goals of P4-03 (priority and risk) and P5-01 (assignee) are met by fixed rules instead, see [P3-10](../progress/P3-10.md); a simple form of P4-01 (task draft from a sentence) is in [P3-11](../progress/P3-11.md). The rest of Phases 4 and 5 is not planned.
 
 ### P4-01 - AI Provider Foundation and Smart Task Draft
 

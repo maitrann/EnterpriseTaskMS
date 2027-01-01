@@ -166,6 +166,19 @@
   gap: 10px;
 }
 
+.quick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .token-list {
   display: flex;
   flex-wrap: wrap;
