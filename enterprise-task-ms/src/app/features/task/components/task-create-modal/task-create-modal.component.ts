@@ -14,6 +14,7 @@ import {
 import { FilePickerComponent } from '../../../../shared/ui/file-picker/file-picker.component';
 import { DialogDirective } from '../../../../shared/ui/dialog/dialog.directive';
 import { TaskTemplate } from '../../../../core/services/task-template.service';
+import { TaskSuggestionsComponent } from '../task-suggestions/task-suggestions.component';
 import { memberOptions } from '../task-member-options';
 
 type TaskDraft = {
@@ -38,7 +39,7 @@ type TaskDraft = {
 @Component({
   selector: 'app-task-create-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent, DialogDirective, FilePickerComponent],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, DialogDirective, FilePickerComponent, TaskSuggestionsComponent],
   templateUrl: './task-create-modal.component.html',
   styleUrl: './task-create-modal.component.scss'
 })
@@ -148,6 +149,11 @@ export class TaskCreateModalComponent {
     const draft = this.draft();
     return [!draft.assigneeId && 'người xử lý chính', !draft.taskType && 'loại công việc', !draft.dueDate && 'hạn xử lý']
       .filter((item): item is string => !!item);
+  });
+
+  readonly suggestionQuery = computed(() => {
+    const { departmentId, taskType, dueDate, urgencyLevel } = this.draft();
+    return { departmentId, taskType, dueDate, urgencyLevel };
   });
 
   get templateOptions(): CustomSelectOption[] {

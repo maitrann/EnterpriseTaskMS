@@ -24,5 +24,5 @@ export function getTaskDueState(task: DueTask, now = new Date()): TaskDueState {
 
 export function getTaskDueLabel(task: DueTask): string {
   if (isTaskFinished(task)) return 'Đã kết thúc';
-  return { overdue: 'Trễ hạn', warning: 'Sắp đến hạn', normal: 'Đúng tiến độ' }[getTaskDueState(task)];
+  return { overdue: 'Trễ hạn', warning: 'Sắp đến hạn', normal: 'Còn hạn' }[getTaskDueState(task)];
 }

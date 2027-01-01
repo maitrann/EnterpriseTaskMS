@@ -20,6 +20,7 @@ Bộ test case kiểm thử **giao diện** (thao tác trên màn hình, text/to
 | `TC-UI-COMMENTS.md` | Bình luận trong chi tiết công việc | `/tasks` (drawer) |
 | `TC-UI-ACCOUNTS.md` | Tạo tài khoản, đổi và đặt lại mật khẩu | `/admin/users`, menu tài khoản |
 | `TC-UI-PLANNING.md` | Gia hạn, thứ tự việc, lịch, mẫu, báo cáo, dự án, khôi phục, sửa bình luận | nhiều màn |
+| `TC-UI-SUGGESTIONS.md` | Nguy cơ trễ, gợi ý người nhận và mức ưu tiên | `/dashboard`, `/tasks` |
 | `TC-UI-ADMIN.md` | Quản trị User + Department | `/admin/users`, `/admin/departments` |
 
 ## Cách ghi evidence

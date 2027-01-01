@@ -225,6 +225,14 @@
         </div>
       </section>
 
+      <app-task-suggestions
+        [query]="suggestionQuery()"
+        [people]="formOptions.permissions.canAssign"
+        [assigneeId]="draft().assigneeId"
+        [priorityId]="draft().priorityId"
+        (assignee)="updateField('assigneeId', $event)"
+        (priority)="updateField('priorityId', $event)"></app-task-suggestions>
+
       <section class="form-section surface-card-muted">
         <div class="section-head">
           <h4>Đính kèm và gắn thẻ</h4>

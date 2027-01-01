@@ -1,5 +1,7 @@
 import { TaskAttachmentsComponent } from '../task-attachments/task-attachments.component';
 import { TaskDependenciesComponent } from '../task-dependencies/task-dependencies.component';
+import { TaskRiskComponent } from '../task-risk/task-risk.component';
+import { TaskSuggestionsComponent } from '../task-suggestions/task-suggestions.component';
 import { TaskCommentsComponent } from '../task-comments/task-comments.component';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CommonModule } from '@angular/common';
@@ -32,7 +34,7 @@ import { getTaskDueLabel, getTaskDueState } from '../../../../core/utils/task-du
 @Component({
   selector: 'app-task-detail-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskAuditTimelineComponent, TaskCommentsComponent, TaskAttachmentsComponent, TaskDependenciesComponent, DialogDirective],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, TaskActivityTimelineComponent, TaskAuditTimelineComponent, TaskCommentsComponent, TaskAttachmentsComponent, TaskDependenciesComponent, TaskRiskComponent, TaskSuggestionsComponent, DialogDirective],
   templateUrl: './task-detail-drawer.component.html',
   styleUrl: './task-detail-drawer.component.scss'
 })
@@ -119,6 +121,12 @@ export class TaskDetailDrawerComponent {
   readonly extensionRequests = () => this.task.extensionRequests ?? [];
   readonly pendingExtensionRequest = () => this.extensionRequests().find(request => request.status === 'pending') ?? null;
   readonly parentCompletionSuggested = () => !!this.task.parentCompletionSuggested;
+
+  /** Who could take this task over from the person who has it now. */
+  readonly transferQuery = computed(() => {
+    const task = this.current();
+    return { taskId: task.id, departmentId: task.departmentId, taskType: task.taskType, dueDate: this.toDateInputValue(task.dueDate), excludeUserId: task.assigneeId };
+  });
 
   readonly overviewItems = () => [
     { label: 'Mã công việc', value: this.task.code || `#${this.task.id}` },

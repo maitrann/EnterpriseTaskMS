@@ -11,6 +11,9 @@ import {
   TASK_STATUS_OPTIONS
 } from '../../../../core/constants/task-status.constants';
 import { EntityId } from '../../../../core/models/common-id.model';
+import { TaskSuggestionsComponent } from '../task-suggestions/task-suggestions.component';
+import { TaskSuggestionQuery } from '../../../../core/models/task-suggestion.model';
+import { isTaskFinished } from '../../../../core/utils/task-due';
 import { memberOptions } from '../task-member-options';
 import { TaskFormOptions, TaskMemberOption } from '../../../../core/models/task-form.model';
 import { Task } from '../../../../core/models/task.model';
@@ -23,7 +26,7 @@ import {
 @Component({
   selector: 'app-task-edit-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomSelectComponent, DialogDirective],
+  imports: [CommonModule, FormsModule, CustomSelectComponent, DialogDirective, TaskSuggestionsComponent],
   templateUrl: './task-edit-modal.component.html',
   styleUrl: './task-edit-modal.component.scss'
 })
@@ -169,6 +172,17 @@ export class TaskEditModalComponent {
       return `Chưa hoàn thành được: còn ${this.task.blockedByCount} việc phải xong trước.`;
 
     return '';
+  }
+
+  isFinished() { return isTaskFinished({ ...this.task, statusId: this.originalStatusId() }); }
+
+  private lastQuery: TaskSuggestionQuery = {};
+  /** The form edits a plain object, so the same answer must stay the same object between checks. */
+  suggestionQuery() {
+    const { id, departmentId, taskType, urgencyLevel } = this.task;
+    const next: TaskSuggestionQuery = { taskId: id, departmentId, taskType, dueDate: this.dueDateValue, urgencyLevel };
+    if (JSON.stringify(next) !== JSON.stringify(this.lastQuery)) this.lastQuery = next;
+    return this.lastQuery;
   }
 
   get startDateValue() {

@@ -271,6 +271,26 @@ public sealed partial class TasksController(
         return result is null ? NotFound() : Ok(result);
     }
 
+    /// <summary>How likely the deadline is to be missed, by fixed rules (P3-10).</summary>
+    [HttpGet("{id:guid}/risk")]
+    public async Task<ActionResult<TaskRiskDto>> GetRisk(Guid id, [FromServices] ITaskSuggestions suggestions, CancellationToken cancellationToken)
+    {
+        if (!TryGetActorId(out var actorUserId)) return Unauthorized();
+        return await suggestions.GetRiskAsync(actorUserId, id, cancellationToken) is { } risk ? Ok(risk) : NotFound();
+    }
+
+    [HttpGet("risks")]
+    public async Task<ActionResult<IReadOnlyList<TaskAtRiskDto>>> GetAtRisk([FromServices] ITaskSuggestions suggestions, CancellationToken cancellationToken)
+        => TryGetActorId(out var actorUserId) ? Ok(await suggestions.GetAtRiskAsync(actorUserId, cancellationToken)) : Unauthorized();
+
+    /// <summary>Advice for a form being filled in. Nothing is saved; the normal commands apply what the person chooses.</summary>
+    [HttpGet("suggestions")]
+    public async Task<ActionResult<TaskSuggestionsDto>> GetSuggestions([FromQuery] TaskSuggestionQuery query, [FromServices] ITaskSuggestions suggestions, CancellationToken cancellationToken)
+    {
+        if (!TryGetActorId(out var actorUserId)) return Unauthorized();
+        return await suggestions.SuggestAsync(actorUserId, query, cancellationToken) is { } result ? Ok(result) : NotFound();
+    }
+
     [HttpPost("{id:guid}/dependencies")]
     [Authorize(Policy = AuthorizationPolicyNames.TaskUpdate)]
     [EnableRateLimiting("ApiMutation")]
