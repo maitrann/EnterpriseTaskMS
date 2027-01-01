@@ -15,6 +15,6 @@ The cleanup removes these paths from the Git index only; existing files remain o
 
 ## Existing-history limitation
 
-An ignore rule and `git rm --cached` do not remove earlier commits or invalidate credentials. Earlier commits contain QA passwords that have been used for local/hosted testing. Treat those values as exposed and replace them before reuse on any deployed service. This publication cleanup does not reset Auth accounts, rewrite published history or force-push. The reachable-history scan found no Supabase secret key, JWT token, private key or GitHub token matching the reviewed patterns; pattern scanning is not a guarantee that every possible secret format is absent.
+An ignore rule and `git rm --cached` do not remove earlier commits or invalidate credentials. Earlier commits contain old QA test passwords. All of them were replaced on 2027-01-01 and no longer work. Published history is not rewritten. The reachable-history scan found no Supabase secret key, JWT token, private key or GitHub token matching the reviewed patterns; pattern scanning is not a guarantee that every possible secret format is absent.
 
 If a deployed secret is ever found in history, revoke it first, then coordinate a separate history cleanup with collaborators. Do not put raw credential values in an issue, screenshot, example or commit message.

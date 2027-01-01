@@ -53,6 +53,9 @@ Thumbs.db
 /qa/scripts/Run-Smoke-Full*.ps1
 /qa/automation/playwright/seed-tokens.js
 
+# Working briefs and draft plans; results are in docs/progress
+/docs/prompts/
+
 # Machine/agent-specific tooling and obsolete screenshots
 /enterprise-task-ms/.vscode/mcp.json
 /docs/screenshots/login.png
